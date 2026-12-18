@@ -1,0 +1,568 @@
+{
+  "api_version": "1.0",
+  "categories": {
+    "const": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Boolean constant.",
+        "inputs": [
+          {
+            "name": "value",
+            "type": "Bool"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "Bool"
+          }
+        ],
+        "pure": true,
+        "title": "Bool",
+        "type": "const.bool"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Integer constant.",
+        "inputs": [
+          {
+            "name": "value",
+            "type": "Int"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "Int"
+          }
+        ],
+        "pure": true,
+        "title": "Int",
+        "type": "const.int"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Floating point constant.",
+        "inputs": [
+          {
+            "name": "value",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "Float"
+          }
+        ],
+        "pure": true,
+        "title": "Float",
+        "type": "const.float"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "String constant.",
+        "inputs": [
+          {
+            "name": "value",
+            "type": "String"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "String"
+          }
+        ],
+        "pure": true,
+        "title": "String",
+        "type": "const.string"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "2D vector constant.",
+        "inputs": [
+          {
+            "name": "value",
+            "type": "Vec2"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "Vec2"
+          }
+        ],
+        "pure": true,
+        "title": "Vec2",
+        "type": "const.vec2"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "3D vector constant.",
+        "inputs": [
+          {
+            "name": "value",
+            "type": "Vec3"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "Vec3"
+          }
+        ],
+        "pure": true,
+        "title": "Vec3",
+        "type": "const.vec3"
+      }
+    ],
+    "debug": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Logs a message to the engine output.",
+        "inputs": [
+          {
+            "name": "exec",
+            "type": "Exec"
+          },
+          {
+            "name": "message",
+            "type": "Any"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "then",
+            "type": "Exec"
+          }
+        ],
+        "pure": false,
+        "title": "Print",
+        "type": "debug.print"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": true,
+        "deprecation": "Use debug.print instead",
+        "description": "Deprecated alias of debug.print.",
+        "inputs": [
+          {
+            "name": "exec",
+            "type": "Exec"
+          },
+          {
+            "name": "message",
+            "type": "Any"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "then",
+            "type": "Exec"
+          }
+        ],
+        "pure": false,
+        "title": "Log (deprecated)",
+        "type": "debug.log"
+      }
+    ],
+    "flow": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Entry point of the blueprint event flow.",
+        "inputs": [
+          {
+            "name": "exec",
+            "type": "Exec"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "then",
+            "type": "Exec"
+          }
+        ],
+        "pure": false,
+        "title": "Start",
+        "type": "flow.start"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Branches the flow depending on a boolean condition.",
+        "inputs": [
+          {
+            "name": "exec",
+            "type": "Exec"
+          },
+          {
+            "name": "condition",
+            "type": "Bool"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "true",
+            "type": "Exec"
+          },
+          {
+            "name": "false",
+            "type": "Exec"
+          }
+        ],
+        "pure": false,
+        "title": "Branch",
+        "type": "flow.branch"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Pauses the flow for the given duration (seconds) before continuing.",
+        "inputs": [
+          {
+            "name": "exec",
+            "type": "Exec"
+          },
+          {
+            "name": "duration",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "completed",
+            "type": "Exec"
+          }
+        ],
+        "pure": false,
+        "title": "Delay",
+        "type": "flow.delay"
+      }
+    ],
+    "logic": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "a && b",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "Bool"
+          },
+          {
+            "name": "b",
+            "type": "Bool"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Bool"
+          }
+        ],
+        "pure": true,
+        "title": "And",
+        "type": "logic.and"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "a || b",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "Bool"
+          },
+          {
+            "name": "b",
+            "type": "Bool"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Bool"
+          }
+        ],
+        "pure": true,
+        "title": "Or",
+        "type": "logic.or"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "!a",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "Bool"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Bool"
+          }
+        ],
+        "pure": true,
+        "title": "Not",
+        "type": "logic.not"
+      }
+    ],
+    "math": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "a + b",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "Float"
+          },
+          {
+            "name": "b",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Float"
+          }
+        ],
+        "pure": true,
+        "title": "Add",
+        "type": "math.add"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "a - b",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "Float"
+          },
+          {
+            "name": "b",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Float"
+          }
+        ],
+        "pure": true,
+        "title": "Subtract",
+        "type": "math.sub"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "a * b",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "Float"
+          },
+          {
+            "name": "b",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Float"
+          }
+        ],
+        "pure": true,
+        "title": "Multiply",
+        "type": "math.mul"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "a / b (returns 0 on division by zero)",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "Float"
+          },
+          {
+            "name": "b",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Float"
+          }
+        ],
+        "pure": true,
+        "title": "Divide",
+        "type": "math.div"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "a > b",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "Float"
+          },
+          {
+            "name": "b",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Bool"
+          }
+        ],
+        "pure": true,
+        "title": "Greater",
+        "type": "math.greater"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "a < b",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "Float"
+          },
+          {
+            "name": "b",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Bool"
+          }
+        ],
+        "pure": true,
+        "title": "Less",
+        "type": "math.less"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "a == b",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "Float"
+          },
+          {
+            "name": "b",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Bool"
+          }
+        ],
+        "pure": true,
+        "title": "Equal",
+        "type": "math.equal"
+      }
+    ],
+    "string": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Concatenates two strings.",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "String"
+          },
+          {
+            "name": "b",
+            "type": "String"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "String"
+          }
+        ],
+        "pure": true,
+        "title": "Concat",
+        "type": "string.concat"
+      }
+    ],
+    "variable": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Stores a value into a blueprint variable.",
+        "inputs": [
+          {
+            "name": "exec",
+            "type": "Exec"
+          },
+          {
+            "name": "name",
+            "type": "String"
+          },
+          {
+            "name": "value",
+            "type": "Any"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "then",
+            "type": "Exec"
+          }
+        ],
+        "pure": false,
+        "title": "Set Variable",
+        "type": "var.set"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Reads a blueprint variable.",
+        "inputs": [
+          {
+            "name": "name",
+            "type": "String"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "Any"
+          }
+        ],
+        "pure": true,
+        "title": "Get Variable",
+        "type": "var.get"
+      }
+    ]
+  }
+}

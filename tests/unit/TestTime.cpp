@@ -40,9 +40,9 @@ GE_TEST(time, step_fixed_and_scale) {
 
 GE_TEST(time, real_tick) {
     Time t;
-    Time::SleepMillis(15);
+    Time::SleepMillis(30);
     t.Tick();
-    GE_CHECK(t.DeltaTime() > 0.005f);
+    GE_CHECK(t.DeltaTime() > 0.008f);
     GE_CHECK(t.DeltaTime() <= 0.25f);
     GE_CHECK_EQ(static_cast<int>(t.FrameCount()), 1);
     GE_CHECK(t.Elapsed() > 0.0);

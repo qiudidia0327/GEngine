@@ -67,6 +67,8 @@
 | 5002 | `BlueprintNodeUnknown` | 未知蓝图节点类型 | 节点被删除/版本不匹配 | 更新引擎或替换节点 |
 | 5003 | `BlueprintLinkInvalid` | 非法连线 | 类型不匹配 | 检查引脚类型 |
 | 5004 | `BlueprintExecFailed` | 蓝图执行失败 | 运行时异常 | 查看错误日志 |
+| 5005 | `BlueprintFormatVersionUnsupported` | 蓝图格式版本过高 | 新引擎保存的文件被旧引擎打开 | 升级引擎（不静默丢数据） |
+| 5006 | `BlueprintMigrateFailed` | 蓝图版本迁移失败 | 迁移函数链缺失 | 检查迁移注册 |
 
 ## 6xxx 物理
 

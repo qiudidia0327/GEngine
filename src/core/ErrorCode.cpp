@@ -38,6 +38,8 @@ const char* ErrorCodeName(ErrorCode code) {
         case ErrorCode::BlueprintNodeUnknown: return "BlueprintNodeUnknown";
         case ErrorCode::BlueprintLinkInvalid: return "BlueprintLinkInvalid";
         case ErrorCode::BlueprintExecFailed: return "BlueprintExecFailed";
+        case ErrorCode::BlueprintFormatVersionUnsupported: return "BlueprintFormatVersionUnsupported";
+        case ErrorCode::BlueprintMigrateFailed: return "BlueprintMigrateFailed";
         case ErrorCode::PhysicsBase: return "PhysicsBase";
         case ErrorCode::PhysicsWorldCreateFailed: return "PhysicsWorldCreateFailed";
         case ErrorCode::PhysicsBodyInvalid: return "PhysicsBodyInvalid";

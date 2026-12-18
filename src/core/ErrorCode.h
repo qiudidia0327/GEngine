@@ -58,6 +58,8 @@ enum class ErrorCode : int {
     BlueprintNodeUnknown = 5002,
     BlueprintLinkInvalid = 5003,
     BlueprintExecFailed = 5004,
+    BlueprintFormatVersionUnsupported = 5005,
+    BlueprintMigrateFailed = 5006,
 
     // ---- 6xxx physics ----
     PhysicsBase = 6000,

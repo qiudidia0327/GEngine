@@ -175,6 +175,20 @@ if(NOT MSVC)
 endif()
 
 # ---------------------------------------------------------------------------
+# ge_blueprint: graph data, node registry, interpreter VM, JSON serialization
+# ---------------------------------------------------------------------------
+set(GE_BLUEPRINT_SOURCES
+  src/blueprint/BlueprintTypes.cpp
+  src/blueprint/BlueprintGraph.cpp
+  src/blueprint/BlueprintNodeRegistry.cpp
+  src/blueprint/BlueprintBuiltins.cpp
+  src/blueprint/BlueprintVM.cpp
+  src/blueprint/BlueprintSerializer.cpp
+)
+add_library(ge_blueprint STATIC ${GE_BLUEPRINT_SOURCES})
+target_link_libraries(ge_blueprint PUBLIC ge_core ge_scene ge_scripting)
+
+# ---------------------------------------------------------------------------
 # GEEditor executable
 # ---------------------------------------------------------------------------
 set(GE_EDITOR_SOURCES
@@ -192,7 +206,7 @@ endif()
 add_executable(GEEditor ${GE_EDITOR_SOURCES})
 target_include_directories(GEEditor PRIVATE ${CMAKE_SOURCE_DIR}/tests)
 target_compile_definitions(GEEditor PRIVATE GE_ENABLE_TESTS=$<BOOL:${GE_ENABLE_TESTS}>)
-target_link_libraries(GEEditor PRIVATE ge_core ge_resource ge_audio ge_scene ge_scripting)
+target_link_libraries(GEEditor PRIVATE ge_core ge_resource ge_audio ge_scene ge_scripting ge_blueprint)
 
 if(GE_ENABLE_TESTS)
   add_custom_target(ge_tests COMMENT "GE_TEST suite is built into GEEditor")

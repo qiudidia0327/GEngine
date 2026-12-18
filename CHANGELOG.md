@@ -2,6 +2,15 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [v0.5.0] - 2026-12-18
+
+### Added
+- 阶段7 蓝图底层 `ge_blueprint`：`PinType/BlueprintValue`（Exec/Bool/Int/Float/String/Vec2/Vec3/Any 与类型兼容/数值拓宽/强制转换）；`BlueprintGraph`（节点/引脚/连线/变量，deque 存储指针稳定，连线校验去重、级联删除、`Validate`）
+- `BlueprintNodeRegistry` 单一数据源（API 版本/废弃标记/JSON 导出 → `docs/blueprint_nodes.md`）：flow.start/branch/delay、debug.print、废弃 debug.log、var.get/set、const.*、math.*、logic.*、string.concat 共 24 个节点
+- `BlueprintVM` 解释执行：exec 流、纯数据节点惰性求值、变量存储、`ScheduleDelay` 确定性延迟续行（`Update(dt)` 驱动）、深度/步数防环、错误隔离不崩
+- `BlueprintSerializer`：`.gebp` JSON（format_version + 迁移链、未知节点跳过并 Warn、非法连线丢弃、高版本拒绝）；新增错误码 5005/5006
+- 测试：56 个全绿（新增 4 个蓝图测试：注册表与图校验、开始→分支→延迟全流程与重跑、变量/数学/逻辑/废弃节点、存读一致与错误/版本处理）
+
 ## [v0.4.0] - 2026-12-18
 
 ### Added
