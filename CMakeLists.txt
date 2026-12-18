@@ -75,6 +75,31 @@ if(WIN32)
 endif()
 
 # ---------------------------------------------------------------------------
+# ge_resource: resource cache, refcounting, decoders (texture/mesh/audio), async, hot reload
+# ---------------------------------------------------------------------------
+set(GE_RESOURCE_SOURCES
+  src/resource/ResourceManager.cpp
+  src/resource/ResourceLoaders.cpp
+  src/platform/MiniaudioImpl.c
+)
+add_library(ge_resource STATIC ${GE_RESOURCE_SOURCES})
+target_include_directories(ge_resource PUBLIC ${CMAKE_SOURCE_DIR}/third_party)
+target_link_libraries(ge_resource PUBLIC ge_core)
+
+# ---------------------------------------------------------------------------
+# ge_scene: Node/Transform/Scene/lifecycle/JSON serialization (+ components base)
+# ---------------------------------------------------------------------------
+set(GE_SCENE_SOURCES
+  src/components/Component.cpp
+  src/scene/Uid.cpp
+  src/scene/Node.cpp
+  src/scene/Scene.cpp
+  src/scene/SceneSerializer.cpp
+)
+add_library(ge_scene STATIC ${GE_SCENE_SOURCES})
+target_link_libraries(ge_scene PUBLIC ge_core ge_resource)
+
+# ---------------------------------------------------------------------------
 # GEEditor executable
 # ---------------------------------------------------------------------------
 set(GE_EDITOR_SOURCES
@@ -92,7 +117,7 @@ endif()
 add_executable(GEEditor ${GE_EDITOR_SOURCES})
 target_include_directories(GEEditor PRIVATE ${CMAKE_SOURCE_DIR}/tests)
 target_compile_definitions(GEEditor PRIVATE GE_ENABLE_TESTS=$<BOOL:${GE_ENABLE_TESTS}>)
-target_link_libraries(GEEditor PRIVATE ge_core)
+target_link_libraries(GEEditor PRIVATE ge_core ge_resource ge_scene)
 
 if(GE_ENABLE_TESTS)
   add_custom_target(ge_tests COMMENT "GE_TEST suite is built into GEEditor")

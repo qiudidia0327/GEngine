@@ -6,8 +6,8 @@
 
 - [x] 1 底层基座：SDL 窗口/主循环/输入/日志/时间/数学/随机
 - [x] 2 无头模式与测试隔离：`--headless` `--run-tests` `--smoke`、NullRenderer、`run_tests_isolated.ps1`、`.qoder/rules.md`
-- [ ] 3 资源系统：缓存/引用计数/图片/OBJ/OGG/热重载/异步/降级
-- [ ] 4 节点场景核心：Node 树/Transform/生命周期/UID/JSON
+- [x] 3 资源系统：缓存/引用计数/图片/OBJ/OGG/热重载/异步/降级
+- [x] 4 节点场景核心：Node 树/Transform/生命周期/UID/JSON
 - [ ] 5 组件系统：Component/Sprite/Mesh/Material/Box2D/Audio
 - [ ] 6 Lua 绑定层：LuaVM、sol2、LuaApiRegistry、异常隔离、示例 `.gelua`
 - [ ] 7 蓝图底层：图结构/解释 VM/节点注册表/JSON/变量

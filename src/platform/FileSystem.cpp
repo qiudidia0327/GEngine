@@ -8,6 +8,32 @@
 #include <fstream>
 #include <system_error>
 
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+// windows.h maps generic file API names to A/W macros; avoid clashing with ge::fs names.
+#ifdef CopyFile
+#undef CopyFile
+#endif
+#ifdef CreateDirectory
+#undef CreateDirectory
+#endif
+#ifdef RemoveDirectory
+#undef RemoveDirectory
+#endif
+#ifdef DeleteFile
+#undef DeleteFile
+#endif
+#ifdef MoveFile
+#undef MoveFile
+#endif
+#endif
+
 namespace ge::fs {
 
 namespace fs_std = std::filesystem;
@@ -42,10 +68,26 @@ uint64_t FileSize(const std::string& path) {
 }
 
 int64_t ModifiedTimeMs(const std::string& path) {
+#if defined(_WIN32)
+    // GetFileAttributesExW gives 100ns FILETIME resolution (std::filesystem on MinGW may
+    // truncate to seconds, which breaks fast editor hot-reload detection).
+    const int wlen = MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0);
+    if (wlen <= 0) return 0;
+    std::wstring wpath(static_cast<size_t>(wlen), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, &wpath[0], wlen);
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    if (!GetFileAttributesExW(wpath.c_str(), GetFileExInfoStandard, &data)) return 0;
+    ULARGE_INTEGER ull;
+    ull.LowPart = data.ftLastWriteTime.dwLowDateTime;
+    ull.HighPart = data.ftLastWriteTime.dwHighDateTime;
+    // FILETIME: 100ns intervals since 1601-01-01 -> milliseconds since unix epoch.
+    return static_cast<int64_t>((ull.QuadPart - 116444736000000000ULL) / 10000ULL);
+#else
     std::error_code ec;
     const auto t = fs_std::last_write_time(ToPath(path), ec);
     if (ec) return 0;
     return static_cast<int64_t>(t.time_since_epoch().count());
+#endif
 }
 
 bool ReadTextFile(const std::string& path, std::string& out) {

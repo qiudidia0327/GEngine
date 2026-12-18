@@ -2,6 +2,14 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [v0.2.0] - 2026-12-18
+
+### Added
+- 阶段3 资源系统 `ge_resource`：`ResourceManager` 缓存/命中统计、`ResourceHandle<T>` 侵入式引用计数（归零卸载）、缺失/损坏资源占位降级（pin 占位）、纹理(stb_image→RGBA8)/网格(tinyobjloader)/音频(miniaudio→f32) 解码器、异步加载工作线程 + `PumpAsync/WaitAllAsync`、编辑器热重载（`PollHotReload` + 监听器 + 原位数据替换保持句柄有效）
+- 阶段4 节点场景核心 `ge_scene`：`Uid`(UUID v4 字符串)、`Transform`(欧拉角/四元数、T*R*S)、`Node` 树/脏标记世界矩阵/激活/Wait 生命周期钩子/组件容器、`Scene`（Awake→Start→FixedUpdate→Update→Render 顺序、延迟销毁、子树激活、后加节点补启动）、`SceneSerializer`（JSON + `format_version` + 迁移链 + 拒绝高版本/非法 JSON）
+- 第三方单头 vendored：nlohmann/json 3.11.3、stb_image/stb_image_write、tinyobjloader 1.0.6、miniaudio 0.11.21
+- 测试：38 个全绿（新增 12 个资源/场景测试，含异步竞态修复、热重载 mtime 纳秒精度、场景存读一致/迁移链）
+
 ## [v0.1.0] - 2026-12-18
 
 ### Added
