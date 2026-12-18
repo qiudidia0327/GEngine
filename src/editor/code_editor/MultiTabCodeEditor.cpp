@@ -152,15 +152,15 @@ bool MultiTabCodeEditor::HasDirtyTabs() const {
 }
 
 std::vector<std::string> MultiTabCodeEditor::ListProjectScripts() const {
-    const std::string root = paths::ProjectRoot();
+    // Scan only <ProjectRoot>/assets (never the whole repo) and compute relative paths by string.
+    const std::string base = fs::Normalize(fs::Absolute(paths::ProjectRoot()));
+    const std::string assetsDir = fs::JoinPath(base, "assets");
     std::vector<std::string> out;
-    for (const auto& file : fs::ListDirectory(root, true)) {
-        const std::string rel = fs::Relative(file, root);
-        if (rel.rfind("build", 0) == 0 || rel.rfind(".git", 0) == 0 ||
-            rel.rfind(".toolchain", 0) == 0 || rel.rfind("logs", 0) == 0) {
-            continue;
-        }
-        if (fs::Extension(rel) == ".gelua") out.push_back(rel);
+    if (!fs::IsDirectory(assetsDir)) return out;
+    for (const auto& file : fs::ListDirectory(assetsDir, true, ".gelua")) {
+        const std::string abs = fs::Normalize(fs::Absolute(file));
+        if (abs.size() <= base.size() + 1) continue;
+        out.push_back(abs.substr(base.size() + 1));
     }
     std::sort(out.begin(), out.end());
     return out;
@@ -367,7 +367,14 @@ void MultiTabCodeEditor::DrawScriptList(EditorContext& ctx) {
     (void)ctx;
     ImGui::TextDisabled("%s", tr("script.files").c_str());
     ImGui::Separator();
-    const std::vector<std::string> scripts = ListProjectScripts();
+    static double s_lastRefresh = -1000.0;
+    static std::vector<std::string> s_scripts;
+    const double now = ImGui::GetTime();
+    if (now - s_lastRefresh > 1.0 || s_lastRefresh < 0.0) {
+        s_scripts = ListProjectScripts();
+        s_lastRefresh = now;
+    }
+    const std::vector<std::string>& scripts = s_scripts;
     const CodeEditor* active = ActiveEditor();
     for (const auto& rel : scripts) {
         const bool selected = active != nullptr && SameScriptPath(active->Buffer().path, rel);

@@ -1,5 +1,7 @@
 #include "editor/theme/GodotTheme.h"
 
+#include "core/ErrorCode.h"
+#include "log/Logger.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
 
@@ -96,14 +98,17 @@ void GodotTheme::LoadFonts(float sizePixels) {
         "C:/Windows/Fonts/simhei.ttf",
         "C:/Windows/Fonts/simsun.ttc",
     };
-    // Project-provided font first.
+    // Project-provided font first. Use the common Chinese glyph set (~2500 glyphs) instead of
+    // the full set (~21k glyphs): rasterizing the full set blocks the first frame for seconds
+    // in Debug builds.
     const std::string projectFont =
         fs::JoinPath(paths::AssetsDir(), "fonts/NotoSansSC-Regular.otf");
     if (fs::Exists(projectFont)) {
         ImFontConfig cfg;
         cfg.OversampleH = 2;
         if (io.Fonts->AddFontFromFileTTF(projectFont.c_str(), sizePixels, &cfg,
-                                         io.Fonts->GetGlyphRangesChineseFull()) != nullptr) {
+                                         io.Fonts->GetGlyphRangesChineseSimplifiedCommon()) != nullptr) {
+            GE_INFOF("editor", ErrorCode::Ok, "UI font loaded: %s", projectFont.c_str());
             return;
         }
     }
@@ -112,11 +117,13 @@ void GodotTheme::LoadFonts(float sizePixels) {
         ImFontConfig cfg;
         cfg.OversampleH = 2;
         if (io.Fonts->AddFontFromFileTTF(path, sizePixels, &cfg,
-                                         io.Fonts->GetGlyphRangesChineseFull()) != nullptr) {
+                                         io.Fonts->GetGlyphRangesChineseSimplifiedCommon()) != nullptr) {
+            GE_INFOF("editor", ErrorCode::Ok, "UI font loaded: %s", path);
             return;
         }
     }
     io.Fonts->AddFontDefault();
+    GE_WARN("editor", ErrorCode::Ok, "No CJK UI font found; using ImGui default font");
 }
 
 } // namespace ge::editor::theme

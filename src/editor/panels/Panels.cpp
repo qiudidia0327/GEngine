@@ -46,20 +46,32 @@ SceneTreeUiState& TreeUi() {
     return state;
 }
 
-std::vector<std::string> ListProjectPrefabs() {
-    const std::string root = paths::ProjectRoot();
-    std::vector<std::string> prefabs;
-    for (const auto& file : fs::ListDirectory(root, true)) {
-        const std::string rel = fs::Relative(file, root);
-        if (rel.rfind("build", 0) == 0 || rel.rfind(".git", 0) == 0 ||
-            rel.rfind(".toolchain", 0) == 0 || rel.rfind("logs", 0) == 0 ||
-            rel.rfind("templates", 0) == 0) {
-            continue;
+// Lists project asset files under <root>/assets only (never scans .git/.toolchain/build dirs,
+// and avoids per-file std::filesystem::relative calls). Returns project-relative paths.
+std::vector<std::string> ListProjectAssetFiles(const std::string& projectRoot,
+                                               const std::vector<std::string>& extensions) {
+    std::vector<std::string> files;
+    const std::string base = fs::Normalize(fs::Absolute(projectRoot));
+    const std::string assetsDir = fs::JoinPath(base, "assets");
+    if (!fs::IsDirectory(assetsDir)) return files;
+    for (const auto& file : fs::ListDirectory(assetsDir, true)) {
+        const std::string abs = fs::Normalize(fs::Absolute(file));
+        if (abs.size() <= base.size() + 1) continue;
+        const std::string rel = abs.substr(base.size() + 1);
+        const std::string ext = fs::Extension(rel);
+        for (const auto& allowed : extensions) {
+            if (ext == allowed) {
+                files.push_back(rel);
+                break;
+            }
         }
-        if (fs::Extension(rel) == ".geprefab") prefabs.push_back(rel);
     }
-    std::sort(prefabs.begin(), prefabs.end());
-    return prefabs;
+    std::sort(files.begin(), files.end());
+    return files;
+}
+
+std::vector<std::string> ListProjectPrefabs() {
+    return ListProjectAssetFiles(paths::ProjectRoot(), {".geprefab"});
 }
 
 void DrawInstantiatePrefabItems(EditorContext& ctx, Node* parent) {
@@ -370,24 +382,21 @@ void DrawFileSystemPanel(EditorContext& ctx) {
         ImGui::End();
         return;
     }
-    static const char* kExtensions[] = {".gelua", ".gescene", ".gebp", ".geshader", ".geprefab",
-                                        ".png",   ".jpg",     ".obj",  ".ogg",      ".wav"};
+    static const std::vector<std::string> kExtensions = {
+        ".gelua", ".gescene", ".gebp", ".geshader", ".geprefab",
+        ".png",   ".jpg",     ".obj", ".ogg",       ".wav"};
     const std::string root = paths::ProjectRoot();
-    std::vector<std::string> files;
-    for (const auto& f : fs::ListDirectory(root, true)) {
-        const std::string rel = fs::Relative(f, root);
-        if (rel.rfind("build", 0) == 0 || rel.rfind(".git", 0) == 0 ||
-            rel.rfind(".toolchain", 0) == 0 || rel.rfind("logs/", 0) == 0) {
-            continue;
-        }
-        const std::string ext = fs::Extension(rel);
-        for (const char* allowed : kExtensions) {
-            if (ext == allowed) {
-                files.push_back(rel);
-                break;
-            }
-        }
+    // Refresh the (assets-only) file list at most once per second to keep the frame cheap.
+    static std::string s_cachedRoot;
+    static double s_lastRefresh = -1000.0;
+    static std::vector<std::string> s_cachedFiles;
+    const double now = ImGui::GetTime();
+    if (s_cachedRoot != root || now - s_lastRefresh > 1.0 || s_lastRefresh < 0.0) {
+        s_cachedFiles = ListProjectAssetFiles(root, kExtensions);
+        s_cachedRoot = root;
+        s_lastRefresh = now;
     }
+    const std::vector<std::string>& files = s_cachedFiles;
     for (const auto& rel : files) {
         const bool selected = (ctx.selectedAssetPath == rel);
         if (ImGui::Selectable(rel.c_str(), selected, ImGuiSelectableFlags_AllowDoubleClick)) {

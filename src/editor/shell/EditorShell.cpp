@@ -24,6 +24,7 @@
 
 #include <SDL.h>
 
+#include <chrono>
 #include <cmath>
 #include <string>
 
@@ -441,6 +442,8 @@ void EditorShell::DrawStatusBar(const ImGuiViewport* viewport, float statusHeigh
 void EditorShell::OnUpdate(float dt) {
     (void)dt;
     if (!m_active) return;
+    static bool s_loggedFirstFrame = false;
+    const auto frameStart = std::chrono::steady_clock::now();
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplSDL2_NewFrame();
     ImGui::NewFrame();
@@ -472,6 +475,13 @@ void EditorShell::OnUpdate(float dt) {
     DrawStatusBar(viewport, kStatusBarHeight);
 
     ImGui::Render();
+    if (!s_loggedFirstFrame) {
+        s_loggedFirstFrame = true;
+        const double ms = std::chrono::duration<double, std::milli>(
+                              std::chrono::steady_clock::now() - frameStart)
+                              .count();
+        GE_INFOF("editor", ErrorCode::Ok, "First UI frame rendered in %.1f ms", ms);
+    }
 }
 
 void EditorShell::OnRender(float dt) {
