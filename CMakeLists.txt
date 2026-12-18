@@ -63,15 +63,15 @@ set(GE_CORE_SOURCES
   src/render/GLRenderer.cpp
 )
 if(WIN32)
-  list(APPEND GE_CORE_SOURCES src/platform/CrashHandlerWin.cpp)
+  list(APPEND GE_CORE_SOURCES src/platform/CrashHandlerWin.cpp src/platform/HttpClientWin.cpp)
 else()
-  list(APPEND GE_CORE_SOURCES src/platform/CrashHandlerPosix.cpp)
+  list(APPEND GE_CORE_SOURCES src/platform/CrashHandlerPosix.cpp src/platform/HttpClientPosix.cpp)
 endif()
 
 add_library(ge_core STATIC ${GE_CORE_SOURCES})
 target_link_libraries(ge_core PUBLIC ge_options SDL2::SDL2-static)
 if(WIN32)
-  target_link_libraries(ge_core PUBLIC opengl32 dbghelp)
+  target_link_libraries(ge_core PUBLIC opengl32 dbghelp winhttp)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -203,6 +203,31 @@ if(NOT MSVC)
 endif()
 
 # ---------------------------------------------------------------------------
+# ge_ai: stage 15 AI agent (providers, tools, context, agent core, bridge) + 15.1 safety
+# ---------------------------------------------------------------------------
+if(GE_ENABLE_AI)
+  set(GE_AI_SOURCES
+    src/ai/AiTypes.cpp
+    src/ai/AiDiff.cpp
+    src/ai/AiConfig.cpp
+    src/ai/AiSafety.cpp
+    src/ai/MockProvider.cpp
+    src/ai/OpenAICompatProvider.cpp
+    src/ai/ToolRegistry.cpp
+    src/ai/ContextBuilder.cpp
+    src/ai/AgentCore.cpp
+    src/ai/AgentBridgeServer.cpp
+    src/ai/AiRuntime.cpp
+  )
+  add_library(ge_ai STATIC ${GE_AI_SOURCES})
+  target_include_directories(ge_ai PUBLIC ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(ge_ai PUBLIC ge_core ge_scene ge_scripting ge_blueprint)
+  if(WIN32)
+    target_link_libraries(ge_ai PUBLIC ws2_32)
+  endif()
+endif()
+
+# ---------------------------------------------------------------------------
 # ge_imgui: Dear ImGui (docking) + SDL2 / OpenGL3 backends
 # ---------------------------------------------------------------------------
 add_library(ge_imgui STATIC
@@ -237,6 +262,8 @@ set(GE_EDITOR_LIB_SOURCES
   src/editor/scene_editor/SceneEditorDraw.cpp
   src/editor/code_editor/CodeEditorBuffer.cpp
   src/editor/code_editor/LuaCompletion.cpp
+  src/editor/ai_facade/AiEditorFacade.cpp
+  src/editor/ai_panel/AiPanel.cpp
   src/editor/EditorModules.cpp
 )
 if(GE_BUILD_CODE_EDITOR)
@@ -247,7 +274,7 @@ if(GE_BUILD_CODE_EDITOR)
   )
 endif()
 add_library(ge_editor STATIC ${GE_EDITOR_LIB_SOURCES})
-target_compile_definitions(ge_editor PUBLIC GE_BUILD_CODE_EDITOR=$<BOOL:${GE_BUILD_CODE_EDITOR}>)
+target_compile_definitions(ge_editor PUBLIC GE_BUILD_CODE_EDITOR=$<BOOL:${GE_BUILD_CODE_EDITOR}> GE_ENABLE_AI=$<BOOL:${GE_ENABLE_AI}>)
 if(GE_BUILD_CODE_EDITOR)
   target_include_directories(ge_editor PUBLIC ${GE_TEXT_EDITOR_DIR})
   if(NOT MSVC)
@@ -256,6 +283,9 @@ if(GE_BUILD_CODE_EDITOR)
   endif()
 endif()
 target_link_libraries(ge_editor PUBLIC ge_imgui ge_core ge_resource ge_audio ge_scene ge_scripting ge_blueprint)
+if(GE_ENABLE_AI)
+  target_link_libraries(ge_editor PUBLIC ge_ai)
+endif()
 
 # ---------------------------------------------------------------------------
 # GEEditor executable

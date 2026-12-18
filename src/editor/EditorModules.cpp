@@ -8,7 +8,15 @@
 #include "platform/Paths.h"
 #include "scripting/ScriptModule.h"
 
+#include <functional>
+#include <memory>
 #include <string>
+
+#if defined(GE_ENABLE_AI) && GE_ENABLE_AI
+#include "ai/AiRuntime.h"
+#include "editor/ai_facade/AiEditorFacade.h"
+#include "editor/ai_panel/AiPanel.h"
+#endif
 
 #if defined(GE_BUILD_CODE_EDITOR) && GE_BUILD_CODE_EDITOR
 #include "editor/code_editor/MultiTabCodeEditor.h"
@@ -137,7 +145,45 @@ public:
             ed->OpenCompletion(true);
         });
 #endif
+#if defined(GE_ENABLE_AI) && GE_ENABLE_AI
+        // ---- AI assistant runtime (stage 15): agent core, tool registry, bridge server ----
+        {
+            m_aiRuntime = std::make_unique<ai::AiRuntime>();
+            std::function<std::string()> activeScript;
+#if defined(GE_BUILD_CODE_EDITOR) && GE_BUILD_CODE_EDITOR
+            activeScript = [this]() -> std::string {
+                if (CodeEditor* ed = m_codeEditor.ActiveEditor()) return ed->Buffer().path;
+                return std::string();
+            };
+#endif
+            std::function<void(const std::string&)> onScriptApplied = [this, &ctx](
+                                                                        const std::string& path) {
+#if defined(GE_BUILD_CODE_EDITOR) && GE_BUILD_CODE_EDITOR
+                m_codeEditor.ReloadIfOpen(path);
+#endif
+                if (ctx.scriptModule != nullptr) {
+                    ctx.scriptModule->GetVM().ReloadScript(path);
+                }
+                ctx.statusMessage = "AI applied script change: " + path;
+            };
+            m_aiFacade = std::make_unique<AiEditorFacade>(&ctx, &m_sceneEditor,
+                                                          std::move(activeScript),
+                                                          std::move(onScriptApplied));
+            m_aiRuntime->Initialize(m_sceneEditor.GetScene(), m_aiFacade.get());
+            ctx.aiRuntime = m_aiRuntime.get();
+            ctx.workspaceContent[static_cast<int>(Workspace::AI)] = [](EditorContext& c) {
+                DrawAiWorkspace(c);
+            };
+        }
+#endif
         return true;
+    }
+
+    void OnUpdate(float dt) override {
+        (void)dt;
+#if defined(GE_ENABLE_AI) && GE_ENABLE_AI
+        if (m_aiRuntime) m_aiRuntime->Update();
+#endif
     }
 
     BlueprintEditor& Blueprint() { return m_blueprintEditor; }
@@ -152,6 +198,10 @@ private:
     SceneEditor m_sceneEditor;
 #if defined(GE_BUILD_CODE_EDITOR) && GE_BUILD_CODE_EDITOR
     MultiTabCodeEditor m_codeEditor;
+#endif
+#if defined(GE_ENABLE_AI) && GE_ENABLE_AI
+    std::unique_ptr<ai::AiRuntime> m_aiRuntime;
+    std::unique_ptr<AiEditorFacade> m_aiFacade;
 #endif
 };
 

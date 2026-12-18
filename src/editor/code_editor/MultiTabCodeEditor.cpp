@@ -229,6 +229,16 @@ bool MultiTabCodeEditor::SaveActive() {
     return SaveEditor(*editor);
 }
 
+bool MultiTabCodeEditor::ReloadIfOpen(const std::string& path) {
+    for (int i = 0; i < static_cast<int>(m_tabs.size()); ++i) {
+        CodeEditor* editor = m_tabs[static_cast<size_t>(i)].get();
+        if (!SameScriptPath(editor->Buffer().path, path)) continue;
+        const std::string abs = CodeEditorBuffer::ResolvePath(editor->Buffer().path);
+        return editor->LoadFromFile(abs);
+    }
+    return false;
+}
+
 bool MultiTabCodeEditor::ShowError(const std::string& path, int line, const std::string& message) {
     if (path.empty() || line <= 0) return false;
     CodeEditor* editor = OpenFile(path, true);

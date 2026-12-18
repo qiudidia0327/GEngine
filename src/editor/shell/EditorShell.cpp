@@ -5,6 +5,7 @@
 #include "core/ErrorCode.h"
 #include "core/Version.h"
 #include "editor/i18n/I18n.h"
+#include "editor/ai_panel/AiPanel.h"
 #include "editor/panels/Panels.h"
 #include "editor/theme/GodotTheme.h"
 #include "log/Logger.h"
@@ -155,6 +156,7 @@ void EditorShell::BuildDefaultLayout(unsigned int dockId, const ImGuiViewport* v
     ImGui::DockBuilderDockWindow(tr("panel.scene_tree").c_str(), leftId);
     ImGui::DockBuilderDockWindow(tr("panel.file_system").c_str(), leftBottomId);
     ImGui::DockBuilderDockWindow(tr("panel.inspector").c_str(), rightId);
+    ImGui::DockBuilderDockWindow(tr("panel.ai").c_str(), rightId);
     ImGui::DockBuilderDockWindow(tr("panel.output").c_str(), bottomId);
     ImGui::DockBuilderDockWindow(tr("panel.debugger").c_str(), bottomId);
     ImGui::DockBuilderDockWindow(tr("panel.resources").c_str(), bottomId);
@@ -208,6 +210,10 @@ void EditorShell::DrawMainMenuBar() {
     }
     if (ImGui::BeginMenu(tr("menu.editor").c_str())) {
         ImGui::MenuItem("ImGui Metrics", nullptr, &m_ctx.showImGuiMetrics);
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu(tr("menu.ai").c_str())) {
+        if (ImGui::MenuItem(tr("menu.ai.open_panel").c_str())) m_ctx.SetWorkspace(Workspace::AI);
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu(tr("menu.help").c_str())) {
@@ -402,6 +408,7 @@ void EditorShell::OnUpdate(float dt) {
     DrawDebuggerPanel(m_ctx);
     DrawResourcePanel(m_ctx);
     DrawSearchPanel(m_ctx);
+    DrawAiPanel(m_ctx);
     DrawWorkspace();
     DrawShortcutsWindow(m_ctx);
     DrawAboutWindow(m_ctx);

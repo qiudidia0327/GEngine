@@ -46,14 +46,14 @@ runtime / build（打包）
 
 | 目标 | 职责 | 依赖 |
 |---|---|---|
-| `ge_core` | 日志、错误码、崩溃处理、数学、时间、平台(文件/路径)、事件总线、应用主循环 | SDL2（窗口/输入） |
+| `ge_core` | 日志、错误码、崩溃处理、数学、时间、平台(文件/路径/HTTP 抽象)、事件总线、应用主循环 | SDL2（窗口/输入）, WinHTTP |
 | `ge_resource` | ResourceManager、加载器、引用计数、异步队列、热重载；着色器/材质数据层（`render/Shader`、`render/Material`，无 GL 上下文可结构校验） | ge_core, stb_image, tinyobjloader, SDL2(GL proc 查找) |
 | `ge_physics` | Box2D 封装、固定步长累加器、碰撞回调 | ge_core, Box2D |
 | `ge_audio` | miniaudio 音频设备与播放 | ge_core, miniaudio |
 | `ge_scene` | Node/Transform/Component/Scene/序列化/预制体 | ge_core, ge_resource, ge_physics, ge_audio |
 | `ge_scripting` | LuaVM、sol2 绑定、LuaApiRegistry | ge_core, ge_scene, Lua, sol2 |
 | `ge_blueprint` | 图结构、解释 VM、节点注册表、JSON | ge_core, ge_scripting |
-| `ge_ai` | Provider/AgentCore/ToolRegistry/ContextBuilder/Bridge | ge_core, ge_scripting, ge_scene, httplib |
+| `ge_ai` | Provider/AgentCore/ToolRegistry/ContextBuilder/AgentBridgeServer/AiRuntime + 15.1 预算/敏感拦截/审计/降级 | ge_core, ge_scene, ge_scripting, ge_blueprint, cpp-httplib, ws2_32 |
 | `ge_editor` | 外壳/主题/场景编辑器/蓝图编辑器/代码编辑器/AI 面板/撤销/快捷键 | 以上 + ImGui + OpenGL |
 | `ge_build` | 打包导出 `.gebuild` / `.gepak` | ge_core |
 | `GEEditor` | 编辑器可执行文件 | ge_editor 等 |
@@ -70,3 +70,4 @@ runtime / build（打包）
 - ADR-007（阶段12）：场景编辑器选择与命令均以 Uid/类名+序号解析节点与组件（而非保存裸指针），使 AddNode/RemoveNode/AddComponent 的 Undo/Redo 可安全重建对象；检查器字段实时修改并在交互结束时以 JSON 前后快照提交 `ApplyComponentJson` 单命令；视口为 ImGui DrawList 2D 视图（与渲染器解耦，可在壳内停靠）；12.1 基准作为 `ge_scene` 内的 `Benchmark` 模块经 `--benchmark` 无头执行，阈值只在日志 Warn 不失败。
 - ADR-008（阶段13）：预制体实例根保存 `prefab` 路径与 `prefab_base` 基线快照（按子节点索引路径记录可比较节点 JSON）；同步时当前子树与基线对比得出用户覆盖，新模板与基线对比得出模板更新，从而两者互不干扰；同步保留实例根对象/UID 并重建子节点（新 UID）；编辑器以 JSON 快照命令封装同步/断开。模板项目由 `ProjectTemplate` 复制并重写 `project.geproj`、重生成 UID，起始场景由 `SceneModule` 从 `project.geproj` 解析。
 - ADR-009（阶段14/14.1）：着色器/材质作为纯数据层放入 `ge_resource/render`（不依赖 ImGui/编辑器，可无头单测）。`.geshader`/`.gemat` 统一带 `format_version` 与迁移链，高版本拒绝、低版本逐级迁移。无 GL 上下文时 `ShaderDefinition::Validate` 做结构校验（`#version`/`void main()`/括号平衡/uniform 声明/参数默认值类型），`GLShaderProgram` 通过 `SDL_GL_GetProcAddress` 动态加载 GL 函数，无上下文只校验不调用 GL、`Handle()==0`。材质参数解析规则：材质值优先并强制转换、缺失用 shader 默认、未知参数忽略并 Warn、非法类型回退默认并 Warn；`MaterialLibrary` 以规范路径为键共享 `shared_ptr` 并支持按路径热重载。
+- ADR-010（阶段15/15.1）：AI 核心置于 `ge_ai`，不依赖编辑器/ImGui；编辑器通过 `ai::EditorFacade` 抽象提供选中信息、应用提案（走共享 `UndoStack`）与动作执行，UI 在 `editor/ai_panel`。所有写工具只生成 `AiProposal`（diff + payload），绝不在工具调用中直接改场景/文件；`AgentCore` 同步 `RunTurn` 用于测试，编辑器走异步 `StartTurn`/`PollTurn`：仅 Provider `Chat` 网络 IO 在工作线程（结果经原子标志回主线程），工具执行/提案应用/撤销栈/审计/预算均在主线程，`Cancel()` 可中断。`platform/HttpClient` 将 WinHTTP 隔离在 platform 层（Linux 预留 stub）；`OpenAICompatProvider` 流式解析 SSE 增量并兼容普通 JSON。15.1：超预算拦截不调 Provider；敏感/越界路径在工具与 `ContextBuilder` 双重拦截；审计为 JSON Lines `logs/ai_audit.log`（不记录 Key）；Provider 失败自动降级本地 `MockProvider`；`AgentBridgeServer` 仅监听 `127.0.0.1` 随机端口、Bearer token、默认关闭、写工具仅返回提案。

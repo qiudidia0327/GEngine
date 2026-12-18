@@ -2,6 +2,17 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [v0.13.0] - 2026-12-18
+
+### Added
+- 阶段15 AI Agent 核心 `ge_ai`（不依赖 editor/ImGui）：`AIProvider` 抽象 + `OpenAICompatProvider`（`POST <base_url>/chat/completions`，支持 SSE 流式 `data:` 增量 content/tool_calls/usage 与普通 JSON，兼容 DeepSeek/OpenRouter/Ollama）+ `MockProvider`（可脚本化队列，测试/离线/降级）；网经历 `platform/HttpClient`（Windows WinHTTP：连接 10s/总超时/可取消，Linux 预留 stub）
+- `ToolRegistry`：读工具 `scene.get_tree/get_node/get_selected`、`script.read`、`blueprint.read`、`logs.recent_errors`、`docs.lua_api.search`、`docs.blueprint_nodes.search`、`assets.list`、`project.info`；写工具仅返回 `AiProposal`（unified diff + payload）：`script.write`（覆盖现有文件 high_risk）、`scene.create_node`、`scene.set_property`、`scene.add_component`；执行类 `editor.play/stop`、`tests.run_headless`；OpenAI function schema 与 MCP tools 导出；全参数校验
+- `AgentCore` 工具循环（最多 5 轮、历史裁剪 60）：预算检查、提案收集、权限档位（只读/每次确认/自动批准低风险，高危永远确认）、同步 `RunTurn` 与异步 `StartTurn`/`PollTurn`（仅 Provider 网络 IO 在工作线程，工具与 UndoStack 在主线程，可取消）；`ContextBuilder`（系统提示 + 裁剪场景树/选中/活动脚本/最近错误/Lua API 摘要，chips 开关与 `maxChars` 限制）；`AiConfig`（`ai_config.local.json` 读写、env 优先 Key、`MaskSecret`）
+- `AgentBridgeServer`（vendored cpp-httplib v0.18.3）：仅 `127.0.0.1` 随机端口、随机 Bearer token（`logs/agent_bridge_token`）、`GET /mcp/tools`、`POST /mcp` JSON-RPC（initialize/tools/list/tools/call）、`POST /mcp/tools/call`；写工具只返回提案；请求日志 `logs/ai_bridge.log`；默认关闭
+- 编辑器集成：`AiRuntime`、`EditorFacade` 抽象与 `AiEditorFacade`（选中描述/活动脚本/应用提案：`script.write` 写盘 + 文件写 `ICommand` 入共享 UndoStack 并刷新代码编辑器与 Lua 热重载；场景提案调用 SceneEditor 命令）；AI 面板 Dock `panel.ai` 与 `Workspace::AI`（Provider/模型/权限下拉、设置弹窗 Key 密码掩码、上下文 chips、Token 状态与降级提示、对话记录、提案 Diff 预览与 应用/放弃、发送/停止、Bridge 开关与 Token 复制）；输出面板右键「把这条错误发给 AI」；菜单 AI 与 i18n 中英文文案
+- 15.1 安全与成本：`TokenBudget`（单次/每日可配置，超限拦截并审计 `blocked`）、敏感文件/越界路径拦截（`.git/`、`ai_config.local.json`、`*.key`、`*.pem`、`*.dmp`、`logs/`、`agent_bridge_token`）、`AuditLog`（`logs/ai_audit.log` JSON 行：chat/tool_call/proposal/apply/apply_failed/reject/blocked/fallback 等）、Provider 失败自动降级本地 Mock（`degraded` 标记 + 审计 `fallback`）、Key 不入日志/审计；`docs/ai_agent.md`
+- 测试：98 个全绿（新增 11 个 `ai.*` 测试：配置与敏感路径、工具与提案、Mock 对话→提案→应用→Ctrl+Z 撤销、权限档位、预算拦截与审计、失败降级与异步取消、本地 mock OpenAI 服务 SSE/JSON 往返、Bridge 鉴权与提案、ContextBuilder 裁剪与隐私、AiRuntime 端到端、EditorFacade 场景提案应用撤销）
+
 ## [v0.12.0] - 2026-12-18
 
 ### Added

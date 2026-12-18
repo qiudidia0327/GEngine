@@ -10,6 +10,7 @@
 #include "components/RigidBody2DComponent.h"
 #include "components/SpriteComponent.h"
 #include "editor/i18n/I18n.h"
+#include "editor/ai_panel/AiPanel.h"
 #include "editor/code_editor/CodeEditorBuffer.h"
 #include "editor/scene_editor/SceneEditor.h"
 #include "editor/theme/GodotTheme.h"
@@ -566,8 +567,10 @@ void DrawOutputPanel(EditorContext& ctx) {
     }
     const std::string filterStr(filter);
     ImGui::BeginChild("##output_scroll", ImVec2(0, 0), false, ImGuiWindowFlags_HorizontalScrollbar);
-    for (const auto& rec : snapshot) {
+    for (size_t lineIndex = 0; lineIndex < snapshot.size(); ++lineIndex) {
+        const auto& rec = snapshot[lineIndex];
         if (!filterStr.empty() && rec.raw.find(filterStr) == std::string::npos) continue;
+        ImGui::PushID(static_cast<int>(lineIndex));
         ImVec4 color = GodotTheme::TextColor();
         if (rec.level >= log::Level::Error) color = GodotTheme::ErrorColor();
         else if (rec.level == log::Level::Warn) color = GodotTheme::WarnColor();
@@ -588,9 +591,17 @@ void DrawOutputPanel(EditorContext& ctx) {
                 ctx.jumpToScriptLocation(loc.path, loc.line, loc.message);
             }
         } else {
-            ImGui::TextUnformatted(rec.raw.c_str());
+            ImGui::Selectable(rec.raw.c_str(), false);
         }
         ImGui::PopStyleColor();
+        if (ImGui::BeginPopupContextItem("##output_ctx")) {
+            if (ImGui::MenuItem(tr("output.send_to_ai").c_str(), nullptr, false,
+                                ctx.aiRuntime != nullptr)) {
+                SendLogToAi(ctx, rec.raw);
+            }
+            ImGui::EndPopup();
+        }
+        ImGui::PopID();
     }
     if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 20.0f) {
         ImGui::SetScrollHereY(1.0f);

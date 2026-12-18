@@ -53,6 +53,8 @@ public:
     // ---- file operations ----
     bool SaveEditor(CodeEditor& editor);
     bool SaveActive();
+    // Reloads an already-open tab from disk (used after AI proposals modify the file).
+    bool ReloadIfOpen(const std::string& path);
     const std::string& StatusMessage() const { return m_status; }
 
     // ---- error navigation ----

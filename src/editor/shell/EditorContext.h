@@ -16,6 +16,10 @@ class ScriptModule;
 class Node;
 } // namespace ge
 
+namespace ge::ai {
+class AiRuntime;
+}
+
 namespace ge::editor {
 
 class SceneEditor;
@@ -89,6 +93,8 @@ struct EditorContext {
     // Jumps to a script error location (Output panel double click).
     std::function<bool(const std::string& path, int line, const std::string& message)>
         jumpToScriptLocation;
+    // AI runtime owned by EditorWorkspaceModule (null when GE_ENABLE_AI is off / headless).
+    ge::ai::AiRuntime* aiRuntime = nullptr;
 
     void AddLog(log::Level level, int code, const std::string& module, const std::string& message,
                 const std::string& raw);
