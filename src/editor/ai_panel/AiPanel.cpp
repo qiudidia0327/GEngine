@@ -6,21 +6,27 @@
 #include "editor/i18n/I18n.h"
 #include "editor/shell/EditorContext.h"
 #include "editor/theme/GodotTheme.h"
+#include "platform/Desktop.h"
 
 #include "imgui.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace ge::editor {
 
 namespace {
 
 using ai::AiConfig;
+using ai::AiConnectionTestState;
 using ai::AiPermission;
 using ai::AiProposal;
 using ai::AiProviderConfig;
+using ai::AiProviderPreset;
 using ai::AiRuntime;
 
 std::string TrimCopy(const std::string& s) {
@@ -40,6 +46,32 @@ std::string TrimCopy(const std::string& s) {
 std::string Shorten(const std::string& s, size_t maxChars) {
     if (s.size() <= maxChars) return s;
     return s.substr(0, maxChars) + "...";
+}
+
+const AiProviderPreset* FindPreset(const std::string& id) {
+    for (const auto& preset : ai::BuiltinAiPresets()) {
+        if (preset.id == id) return &preset;
+    }
+    return nullptr;
+}
+
+std::string PresetName(const AiProviderPreset& preset) { return tr(preset.nameKey); }
+
+std::string ProviderDisplayName(const AiProviderConfig& provider) {
+    if (provider.id == "mock" || provider.type == "mock") return tr("ai.preset.mock.name");
+    if (!provider.name.empty() && provider.name != provider.id) return provider.name;
+    if (const AiProviderPreset* preset = FindPreset(provider.id)) return PresetName(*preset);
+    return provider.id;
+}
+
+ImU32 ToU32(const ImVec4& c, float alphaOverride = -1.0f) {
+    auto ch = [](float v) -> unsigned {
+        if (v < 0.0f) v = 0.0f;
+        if (v > 1.0f) v = 1.0f;
+        return static_cast<unsigned>(v * 255.0f + 0.5f);
+    };
+    const float a = alphaOverride >= 0.0f ? alphaOverride : c.w;
+    return IM_COL32(ch(c.x), ch(c.y), ch(c.z), ch(a));
 }
 
 void DrawDiffView(const std::string& diff) {
@@ -114,79 +146,419 @@ void DrawProposals(EditorContext& ctx, AiRuntime& rt) {
     }
 }
 
-void DrawSettingsPopup(EditorContext& ctx, AiRuntime& rt) {
-    if (!ImGui::BeginPopup("ai_settings")) return;
+// Draws one preset card in a 2-column grid. Returns true when clicked.
+bool PresetCard(const char* id, const std::string& title, const std::string& subtitle,
+                const std::string& tooltip, bool selected, const ImVec2& size, float s) {
+    ImGui::PushID(id);
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const bool clicked = ImGui::InvisibleButton("##preset", size);
+    const bool hovered = ImGui::IsItemHovered();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 p2(p.x + size.x, p.y + size.y);
+    ImVec4 fill = theme::GodotTheme::PanelColor();
+    if (selected) {
+        fill = ImVec4(theme::GodotTheme::AccentColor().x, theme::GodotTheme::AccentColor().y,
+                      theme::GodotTheme::AccentColor().z, 0.24f);
+    } else if (hovered) {
+        fill = theme::GodotTheme::PanelHeaderColor();
+    }
+    dl->AddRectFilled(p, p2, ToU32(fill), 9.0f * s);
+    const ImVec4 border = (selected || hovered) ? theme::GodotTheme::AccentColor()
+                                                : theme::GodotTheme::BorderColor();
+    dl->AddRect(p, p2, ToU32(ImVec4(border.x, border.y, border.z, selected ? 1.0f : 0.8f)),
+                9.0f * s, 0, selected ? 2.0f * s : 1.0f * s);
+    ImFont* font = ImGui::GetFont();
+    const float fs = font->FontSize;
+    dl->AddText(font, fs, ImVec2(p.x + 12.0f * s, p.y + 9.0f * s),
+                ToU32(theme::GodotTheme::TextColor()), title.c_str(), nullptr, size.x - 24.0f * s);
+    dl->AddText(font, fs * 0.86f, ImVec2(p.x + 12.0f * s, p.y + 9.0f * s + fs + 2.0f * s),
+                ToU32(theme::GodotTheme::TextDimColor()), subtitle.c_str(), nullptr,
+                size.x - 24.0f * s);
+    if (hovered && !tooltip.empty()) ImGui::SetTooltip("%s", tooltip.c_str());
+    ImGui::PopID();
+    return clicked;
+}
+
+struct ConnectEditState {
+    bool openLastFrame = false;
+    std::string presetId = "deepseek";
+    char baseUrl[512] = "";
+    char model[128] = "";
+    char apiKey[512] = "";
+    char apiKeyEnv[128] = "";
+    bool showKey = false;
+    std::string localError;
+};
+
+void SeedConnectEdit(ConnectEditState& st, const AiConfig& cfg, const std::string& presetId) {
+    st.presetId = presetId;
+    st.localError.clear();
+    if (presetId == "mock") {
+        st.baseUrl[0] = '\0';
+        st.model[0] = '\0';
+        st.apiKey[0] = '\0';
+        st.apiKeyEnv[0] = '\0';
+        return;
+    }
+    const AiProviderPreset* preset = FindPreset(presetId);
+    const AiProviderConfig* existing = cfg.FindProvider(presetId);
+    if (existing != nullptr) {
+        std::snprintf(st.baseUrl, sizeof(st.baseUrl), "%s", existing->baseUrl.c_str());
+        std::snprintf(st.model, sizeof(st.model), "%s", existing->model.c_str());
+        std::snprintf(st.apiKey, sizeof(st.apiKey), "%s", existing->apiKey.c_str());
+        std::snprintf(st.apiKeyEnv, sizeof(st.apiKeyEnv), "%s", existing->apiKeyEnv.c_str());
+        return;
+    }
+    std::snprintf(st.baseUrl, sizeof(st.baseUrl), "%s", preset != nullptr ? preset->baseUrl.c_str() : "");
+    std::snprintf(st.model, sizeof(st.model), "%s", preset != nullptr ? preset->model.c_str() : "");
+    st.apiKey[0] = '\0';
+    st.apiKeyEnv[0] = '\0';
+}
+
+// ---- AI connection wizard (stage 18) ---------------------------------------------------
+void DrawAiConnectWindowInternal(EditorContext& ctx) {
+    static ConnectEditState st;
+    if (!ctx.showAiConnect) {
+        st.openLastFrame = false;
+        return;
+    }
+    AiRuntime* runtime = ctx.aiRuntime;
+    if (runtime == nullptr || !runtime->IsInitialized()) return;
+    AiRuntime& rt = *runtime;
     AiConfig& cfg = rt.Config();
-    ImGui::TextUnformatted(tr("ai.settings.title").c_str());
-    ImGui::Separator();
+    const float s = ctx.uiScale > 0.0f ? ctx.uiScale : 1.0f;
 
-    static int s_editIndex = 0;
-    if (cfg.providers.empty()) {
-        ImGui::TextDisabled("%s", tr("ai.settings.no_providers").c_str());
-    } else {
-        if (s_editIndex < 0 || s_editIndex >= static_cast<int>(cfg.providers.size())) s_editIndex = 0;
-        AiProviderConfig& provider = cfg.providers[static_cast<size_t>(s_editIndex)];
-        if (ImGui::BeginCombo(tr("ai.settings.provider").c_str(), provider.id.c_str())) {
-            for (int i = 0; i < static_cast<int>(cfg.providers.size()); ++i) {
-                const bool selected = i == s_editIndex;
-                const std::string label =
-                    cfg.providers[static_cast<size_t>(i)].id + " (" +
-                    cfg.providers[static_cast<size_t>(i)].type + ")";
-                if (ImGui::Selectable(label.c_str(), selected)) s_editIndex = i;
-                if (selected) ImGui::SetItemDefaultFocus();
+    if (!st.openLastFrame) {
+        st.openLastFrame = true;
+        const AiProviderConfig* active = cfg.ActiveProvider();
+        // Default to the first real provider preset so new users can paste a key immediately;
+        // the offline Mock card is still selectable in the grid.
+        std::string presetId = "deepseek";
+        if (active != nullptr) {
+            if (active->type == "mock" || active->id == "mock") presetId = "deepseek";
+            else if (FindPreset(active->id) != nullptr) presetId = active->id;
+            else presetId = "custom";
+        }
+        SeedConnectEdit(st, cfg, presetId);
+        if (active != nullptr && presetId == "custom") {
+            std::snprintf(st.baseUrl, sizeof(st.baseUrl), "%s", active->baseUrl.c_str());
+            std::snprintf(st.model, sizeof(st.model), "%s", active->model.c_str());
+            std::snprintf(st.apiKey, sizeof(st.apiKey), "%s", active->apiKey.c_str());
+            std::snprintf(st.apiKeyEnv, sizeof(st.apiKeyEnv), "%s", active->apiKeyEnv.c_str());
+        }
+        rt.ResetConnectionTest();
+    }
+
+    auto buildEditedProvider = [&](AiProviderConfig& out, std::string& error) -> bool {
+        error.clear();
+        if (st.presetId == "mock") {
+            out = AiProviderConfig{};
+            out.id = "mock";
+            out.type = "mock";
+            out.name = tr("ai.preset.mock.name");
+            out.model = "mock-agent";
+            return true;
+        }
+        const AiProviderPreset* preset = FindPreset(st.presetId);
+        if (preset == nullptr) preset = FindPreset("custom");
+        std::string baseUrl = TrimCopy(st.baseUrl);
+        std::string model = TrimCopy(st.model);
+        if (baseUrl.rfind("http://", 0) != 0 && baseUrl.rfind("https://", 0) != 0) {
+            error = tr("ai.connect.error_base_url");
+            return false;
+        }
+        if (model.empty()) {
+            error = tr("ai.connect.error_model");
+            return false;
+        }
+        while (baseUrl.size() > 1 && baseUrl.back() == '/') baseUrl.pop_back();
+        out = AiProviderConfig{};
+        out.id = st.presetId;
+        out.type = "openai_compat";
+        out.name = preset != nullptr ? PresetName(*preset) : st.presetId;
+        out.baseUrl = baseUrl;
+        out.model = model;
+        out.apiKey = TrimCopy(st.apiKey);
+        out.apiKeyEnv = TrimCopy(st.apiKeyEnv);
+        const bool needsKey = preset != nullptr && preset->requiresKey;
+        if (needsKey && ai::ResolveApiKey(out).empty()) {
+            error = tr("ai.connect.error_key");
+            return false;
+        }
+        return true;
+    };
+
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    const ImVec2 disp = vp != nullptr ? vp->Size : ImVec2(1280.0f, 720.0f);
+    ImGui::SetNextWindowPos(ImVec2(vp != nullptr ? vp->Pos.x + disp.x * 0.5f : 640.0f,
+                                   vp != nullptr ? vp->Pos.y + disp.y * 0.5f : 360.0f),
+                            ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(std::min(820.0f * s, disp.x - 60.0f),
+                                    std::min(680.0f * s, disp.y - 60.0f)),
+                             ImGuiCond_Appearing);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(560.0f * s, 460.0f * s),
+                                        ImVec2(disp.x, disp.y));
+    if (ImGui::Begin(tr("ai.connect.window_title").c_str(), &ctx.showAiConnect,
+                     ImGuiWindowFlags_NoCollapse)) {
+        ImGui::TextColored(theme::GodotTheme::AccentColor(), "%s", tr("ai.connect.heading").c_str());
+        ImGui::TextWrapped("%s", tr("ai.connect.intro").c_str());
+        ImGui::Spacing();
+
+        // ---- step 1: preset cards ----
+        ImGui::TextUnformatted(tr("ai.connect.step1").c_str());
+        const float gridH = std::min(210.0f * s, ImGui::GetContentRegionAvail().y * 0.34f);
+        if (ImGui::BeginChild("##ai_presets", ImVec2(0.0f, gridH), true)) {
+            if (ImGui::BeginTable("##preset_table", 2,
+                                  ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_PadOuterX)) {
+                const float cellW = ImGui::GetContentRegionAvail().x * 0.5f - 4.0f * s;
+                const ImVec2 cardSize(cellW, 54.0f * s);
+                auto drawMockCard = [&]() {
+                    const bool selected = st.presetId == "mock";
+                    if (PresetCard("mock", tr("ai.preset.mock.name"), tr("ai.preset.mock.desc"),
+                                   tr("ai.preset.mock.desc"), selected, cardSize, s)) {
+                        SeedConnectEdit(st, cfg, "mock");
+                        rt.ResetConnectionTest();
+                    }
+                };
+                ImGui::TableNextColumn();
+                drawMockCard();
+                int column = 1;
+                for (const auto& preset : ai::BuiltinAiPresets()) {
+                    ImGui::TableNextColumn();
+                    const bool selected = st.presetId == preset.id;
+                    const std::string subtitle =
+                        preset.model.empty()
+                            ? tr(preset.descKey)
+                            : (preset.model + (preset.requiresKey ? " · " + tr("ai.connect.key_needed")
+                                                                  : " · " + tr("ai.connect.no_key")));
+                    if (PresetCard(preset.id.c_str(), PresetName(preset), subtitle,
+                                   tr(preset.descKey) + "\n" + preset.baseUrl, selected, cardSize, s)) {
+                        SeedConnectEdit(st, cfg, preset.id);
+                        rt.ResetConnectionTest();
+                    }
+                    ++column;
+                }
+                (void)column;
+                ImGui::EndTable();
             }
-            ImGui::EndCombo();
         }
-        ImGui::TextDisabled("type: %s", provider.type.c_str());
+        ImGui::EndChild();
+        ImGui::Spacing();
 
-        char urlBuf[256];
-        std::snprintf(urlBuf, sizeof(urlBuf), "%s", provider.baseUrl.c_str());
-        if (ImGui::InputText(tr("ai.settings.base_url").c_str(), urlBuf, sizeof(urlBuf))) {
-            provider.baseUrl = urlBuf;
-        }
-        char modelBuf[128];
-        std::snprintf(modelBuf, sizeof(modelBuf), "%s", provider.model.c_str());
-        if (ImGui::InputText(tr("ai.settings.model").c_str(), modelBuf, sizeof(modelBuf))) {
-            provider.model = modelBuf;
-        }
-        char envBuf[128];
-        std::snprintf(envBuf, sizeof(envBuf), "%s", provider.apiKeyEnv.c_str());
-        if (ImGui::InputText(tr("ai.settings.api_key_env").c_str(), envBuf, sizeof(envBuf))) {
-            provider.apiKeyEnv = envBuf;
-        }
-        // API key is edited as a masked password field; the masked preview never shows the key.
-        static char s_keyBuf[512];
-        static int s_keyIndex = -1;
-        if (s_keyIndex != s_editIndex) {
-            std::snprintf(s_keyBuf, sizeof(s_keyBuf), "%s", provider.apiKey.c_str());
-            s_keyIndex = s_editIndex;
-        }
-        if (ImGui::InputText(tr("ai.settings.api_key").c_str(), s_keyBuf, sizeof(s_keyBuf),
-                             ImGuiInputTextFlags_Password)) {
-            provider.apiKey = s_keyBuf;
-        }
-        ImGui::TextDisabled("%s: %s", tr("ai.settings.key_masked").c_str(),
-                            ai::MaskSecret(provider.apiKey).c_str());
-        const std::string effective = ai::ResolveApiKey(provider);
-        if (!provider.apiKeyEnv.empty() && !effective.empty()) {
-            ImGui::TextDisabled("%s: %s", tr("ai.settings.key_env_active").c_str(),
-                                ai::MaskSecret(effective).c_str());
-        }
-    }
-
-    ImGui::Separator();
-    ImGui::TextDisabled("%s: %s", tr("ai.settings.config_path").c_str(), rt.ConfigPath().c_str());
-    if (ImGui::Button(tr("ai.settings.save").c_str())) {
-        if (rt.SaveConfig()) {
-            rt.RebuildProvider();
-            ctx.statusMessage = "AI config saved";
+        // ---- step 2: connection fields ----
+        ImGui::TextUnformatted(tr("ai.connect.step2").c_str());
+        const AiProviderPreset* preset = FindPreset(st.presetId);
+        if (st.presetId == "mock") {
+            ImGui::TextWrapped("%s", tr("ai.connect.mock_note").c_str());
         } else {
-            ctx.statusMessage = "AI config save failed";
+            const float labelW = 118.0f * s;
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f * s, 5.0f * s));
+            ImGui::BeginDisabled(true);
+            ImGui::SetNextItemWidth(labelW);
+            ImGui::Button(tr("ai.settings.base_url").c_str());
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(-1.0f);
+            if (ImGui::InputText("##ai_connect_url", st.baseUrl, sizeof(st.baseUrl))) {
+                st.localError.clear();
+                rt.ResetConnectionTest();
+            }
+            ImGui::BeginDisabled(true);
+            ImGui::SetNextItemWidth(labelW);
+            ImGui::Button(tr("ai.settings.model").c_str());
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(-1.0f);
+            if (ImGui::InputText("##ai_connect_model", st.model, sizeof(st.model))) {
+                st.localError.clear();
+                rt.ResetConnectionTest();
+            }
+            const bool keyOptional = preset != nullptr && !preset->requiresKey;
+            ImGui::BeginDisabled(true);
+            ImGui::SetNextItemWidth(labelW);
+            ImGui::Button(keyOptional ? tr("ai.settings.api_key_optional").c_str()
+                                      : tr("ai.settings.api_key").c_str());
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(-(96.0f * s));
+            if (ImGui::InputText("##ai_connect_key", st.apiKey, sizeof(st.apiKey),
+                                 st.showKey ? 0 : ImGuiInputTextFlags_Password)) {
+                st.localError.clear();
+                rt.ResetConnectionTest();
+            }
+            ImGui::SameLine();
+            ImGui::Checkbox(tr("ai.connect.show_key").c_str(), &st.showKey);
+            if (preset != nullptr && !preset->apiKeyUrl.empty()) {
+                ImGui::TextDisabled("%s", tr("ai.connect.key_page").c_str());
+                ImGui::SameLine();
+                if (ImGui::SmallButton(tr("ai.connect.open_key_page").c_str())) {
+                    if (!platform::OpenExternalUrl(preset->apiKeyUrl)) {
+                        ImGui::SetClipboardText(preset->apiKeyUrl.c_str());
+                        st.localError = tr("ai.connect.open_url_failed");
+                    }
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton(tr("ai.connect.copy_url").c_str())) {
+                    ImGui::SetClipboardText(preset->apiKeyUrl.c_str());
+                }
+                ImGui::SameLine();
+                ImGui::TextDisabled("%.96s", preset->apiKeyUrl.c_str());
+            }
+            ImGui::TextDisabled("%s", tr("ai.connect.key_storage_hint").c_str());
+            if (ImGui::CollapsingHeader(tr("ai.connect.advanced_provider").c_str())) {
+                ImGui::SetNextItemWidth(220.0f * s);
+                if (ImGui::InputTextWithHint("##ai_connect_env", tr("ai.settings.api_key_env").c_str(),
+                                             st.apiKeyEnv, sizeof(st.apiKeyEnv))) {
+                    st.localError.clear();
+                    rt.ResetConnectionTest();
+                }
+                ImGui::SameLine();
+                ImGui::TextDisabled("%s", tr("ai.connect.env_hint").c_str());
+            }
+            ImGui::PopStyleVar();
+        }
+        ImGui::Spacing();
+
+        // ---- step 3: test + save ----
+        ImGui::TextUnformatted(tr("ai.connect.step3").c_str());
+        if (!st.localError.empty()) {
+            ImGui::TextColored(theme::GodotTheme::ErrorColor(), "%s", st.localError.c_str());
+        }
+        const AiConnectionTestState testState = rt.ConnectionTestState();
+        if (testState == AiConnectionTestState::Running) {
+            ImGui::TextColored(theme::GodotTheme::AccentColor(), "%s", tr("ai.connect.testing").c_str());
+        } else if (testState == AiConnectionTestState::Success) {
+            ImGui::TextColored(theme::GodotTheme::SuccessColor(), "%s: %s",
+                               tr("ai.connect.test_ok").c_str(),
+                               rt.ConnectionTestMessage().c_str());
+        } else if (testState == AiConnectionTestState::Failed) {
+            ImGui::TextColored(theme::GodotTheme::ErrorColor(), "%s: %s",
+                               tr("ai.connect.test_failed").c_str(),
+                               rt.ConnectionTestMessage().c_str());
+        }
+        if (testState == AiConnectionTestState::Running) ImGui::BeginDisabled(true);
+        if (ImGui::Button(tr("ai.connect.test").c_str(), ImVec2(132.0f * s, 34.0f * s))) {
+            AiProviderConfig provider;
+            std::string error;
+            if (!buildEditedProvider(provider, error)) {
+                st.localError = error;
+            } else {
+                st.localError.clear();
+                rt.StartConnectionTest(provider);
+            }
+        }
+        if (testState == AiConnectionTestState::Running) ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Button, theme::GodotTheme::AccentColor());
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, theme::GodotTheme::AccentHover());
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, theme::GodotTheme::AccentActive());
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+        const bool saveClicked = ImGui::Button(tr("ai.connect.save").c_str(),
+                                               ImVec2(156.0f * s, 34.0f * s));
+        ImGui::PopStyleColor(4);
+        if (saveClicked) {
+            AiProviderConfig provider;
+            std::string error;
+            if (!buildEditedProvider(provider, error)) {
+                st.localError = error;
+            } else {
+                st.localError.clear();
+                ai::UpsertProvider(cfg, provider);
+                cfg.activeProvider = provider.id;
+                if (rt.SaveConfig()) {
+                    rt.RebuildProvider();
+                    rt.ResetConnectionTest();
+                    ctx.statusMessage = std::string(tr("ai.connect.saved_status")) + " " +
+                                        ProviderDisplayName(provider);
+                    ctx.showAiConnect = false;
+                } else {
+                    st.localError = tr("ai.connect.error_save");
+                }
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(tr("ai.connect.cancel").c_str(), ImVec2(92.0f * s, 34.0f * s))) {
+            ctx.showAiConnect = false;
+        }
+        ImGui::Spacing();
+
+        // ---- advanced: permission / context / bridge ----
+        if (ImGui::CollapsingHeader(tr("ai.advanced.title").c_str())) {
+            ImGui::TextUnformatted(tr("ai.permission").c_str());
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(180.0f * s);
+            const AiPermission currentPermission = cfg.permission;
+            if (ImGui::BeginCombo("##ai_perm",
+                                  tr(ai::PermissionDisplayKey(currentPermission)).c_str())) {
+                const AiPermission tiers[3] = {AiPermission::ReadOnly,
+                                               AiPermission::ConfirmEveryTime,
+                                               AiPermission::AutoApproveLowRisk};
+                for (AiPermission tier : tiers) {
+                    if (ImGui::Selectable(tr(ai::PermissionDisplayKey(tier)).c_str(),
+                                          tier == currentPermission)) {
+                        rt.SetPermission(tier);
+                        rt.SaveConfig();
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            bool sendContext = cfg.sendContext;
+            if (ImGui::Checkbox(tr("ai.context.enable").c_str(), &sendContext)) {
+                rt.SetSendContext(sendContext);
+                rt.SaveConfig();
+            }
+            bool ctxChanged = false;
+            ImGui::SameLine();
+            ctxChanged |= ImGui::Checkbox(tr("ai.ctx.scene").c_str(), &cfg.contextScene);
+            ImGui::SameLine();
+            ctxChanged |= ImGui::Checkbox(tr("ai.ctx.selection").c_str(), &cfg.contextSelection);
+            ImGui::SameLine();
+            ctxChanged |= ImGui::Checkbox(tr("ai.ctx.script").c_str(), &cfg.contextScript);
+            ImGui::SameLine();
+            ctxChanged |= ImGui::Checkbox(tr("ai.ctx.errors").c_str(), &cfg.contextErrors);
+            ImGui::SameLine();
+            ctxChanged |= ImGui::Checkbox(tr("ai.ctx.lua_api").c_str(), &cfg.contextLuaApi);
+            if (ctxChanged) rt.SaveConfig();
+            ImGui::TextDisabled("%s: %d / %d  |  %s: %d", tr("ai.budget").c_str(),
+                                rt.Budget().UsedToday(), rt.Budget().MaxPerDay(),
+                                tr("ai.budget.per_request").c_str(), rt.Budget().MaxPerRequest());
+            ImGui::Separator();
+            ImGui::TextUnformatted(tr("ai.bridge.title").c_str());
+            ImGui::TextWrapped("%s", tr("ai.bridge.desc").c_str());
+            bool bridgeOn = rt.IsBridgeEnabled();
+            if (ImGui::Checkbox(tr("ai.bridge.enable").c_str(), &bridgeOn)) {
+                std::string message;
+                if (rt.SetBridgeEnabled(bridgeOn, &message)) {
+                    rt.SaveConfig();
+                }
+                ctx.statusMessage = message;
+            }
+            if (rt.IsBridgeEnabled()) {
+                const std::string endpoint =
+                    "http://127.0.0.1:" + std::to_string(rt.BridgePort()) + "/mcp";
+                ImGui::TextDisabled("Endpoint: %s", endpoint.c_str());
+                ImGui::TextDisabled("%s: %s", tr("ai.bridge.token").c_str(),
+                                    rt.BridgeToken().c_str());
+                if (ImGui::SmallButton(tr("ai.bridge.copy_endpoint").c_str())) {
+                    ImGui::SetClipboardText(endpoint.c_str());
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton(tr("ai.bridge.copy").c_str())) {
+                    ImGui::SetClipboardText(rt.BridgeToken().c_str());
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton(tr("ai.bridge.copy_config").c_str())) {
+                    const std::string snippet =
+                        "Endpoint: " + endpoint + "\nAuthorization: Bearer " + rt.BridgeToken() +
+                        "\nProtocol: MCP-style JSON-RPC over HTTP (POST /mcp: initialize, "
+                        "tools/list, tools/call)\n";
+                    ImGui::SetClipboardText(snippet.c_str());
+                }
+                ImGui::TextWrapped("%s", tr("ai.bridge.instructions").c_str());
+            }
         }
     }
-    ImGui::SameLine();
-    if (ImGui::Button(tr("ai.settings.close").c_str())) ImGui::CloseCurrentPopup();
-    ImGui::EndPopup();
+    ImGui::End();
 }
 
 void DrawChatUi(EditorContext& ctx, const char* instanceId, bool fillHeight) {
@@ -199,125 +571,109 @@ void DrawChatUi(EditorContext& ctx, const char* instanceId, bool fillHeight) {
     }
     AiRuntime& rt = *runtime;
     AiConfig& cfg = rt.Config();
-
-    // ---- top bar: provider / permission / bridge / settings ----
+    const float s = ctx.uiScale > 0.0f ? ctx.uiScale : 1.0f;
     const AiProviderConfig* active = cfg.ActiveProvider();
-    const std::string activeId = active != nullptr ? active->id : std::string("none");
-    ImGui::SetNextItemWidth(170.0f);
-    if (ImGui::BeginCombo(tr("ai.provider").c_str(), activeId.c_str())) {
-        for (const auto& provider : cfg.providers) {
-            const bool selected = provider.id == cfg.activeProvider;
-            const std::string label = provider.name.empty() ? provider.id : provider.name + " (" + provider.id + ")";
-            if (ImGui::Selectable(label.c_str(), selected)) {
-                rt.SetActiveProvider(provider.id);
-                rt.SaveConfig();
-            }
-            if (selected) ImGui::SetItemDefaultFocus();
-        }
-        ImGui::EndCombo();
-    }
-    if (active != nullptr) {
+    const bool usingMock = cfg.IsUsingMockProvider();
+
+    // ---- connection banner (newbie friendly) ----
+    if (usingMock) {
+        ImGui::PushStyleColor(ImGuiCol_Text, theme::GodotTheme::WarnColor());
+        ImGui::TextUnformatted(tr("ai.mock_banner.title").c_str());
+        ImGui::PopStyleColor();
+        ImGui::TextWrapped("%s", tr("ai.mock_banner.desc").c_str());
+        ImGui::PushStyleColor(ImGuiCol_Button, theme::GodotTheme::AccentColor());
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, theme::GodotTheme::AccentHover());
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, theme::GodotTheme::AccentActive());
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+        if (ImGui::Button(tr("ai.connect.open").c_str())) ctx.showAiConnect = true;
+        ImGui::PopStyleColor(4);
         ImGui::SameLine();
-        char modelBuf[128];
-        std::snprintf(modelBuf, sizeof(modelBuf), "%s", active->model.c_str());
-        ImGui::SetNextItemWidth(150.0f);
-        if (ImGui::InputText(tr("ai.model").c_str(), modelBuf, sizeof(modelBuf))) {
-            for (auto& provider : cfg.providers) {
-                if (provider.id == cfg.activeProvider) provider.model = modelBuf;
-            }
-        }
-    }
-
-    // permission tier
-    ImGui::SetNextItemWidth(150.0f);
-    const ai::AiPermission currentPermission = cfg.permission;
-    if (ImGui::BeginCombo(tr("ai.permission").c_str(), tr(ai::PermissionDisplayKey(currentPermission)).c_str())) {
-        const AiPermission tiers[3] = {AiPermission::ReadOnly, AiPermission::ConfirmEveryTime,
-                                       AiPermission::AutoApproveLowRisk};
-        for (AiPermission tier : tiers) {
-            if (ImGui::Selectable(tr(ai::PermissionDisplayKey(tier)).c_str(), tier == currentPermission)) {
-                rt.SetPermission(tier);
-                rt.SaveConfig();
-            }
-        }
-        ImGui::EndCombo();
-    }
-    ImGui::SameLine();
-    if (ImGui::Button(tr("ai.settings.button").c_str())) ImGui::OpenPopup("ai_settings");
-    DrawSettingsPopup(ctx, rt);
-
-    // bridge toggle (default off; loopback random port + Bearer token)
-    bool bridgeOn = rt.IsBridgeEnabled();
-    if (ImGui::Checkbox(tr("ai.bridge.enable").c_str(), &bridgeOn)) {
-        std::string message;
-        if (rt.SetBridgeEnabled(bridgeOn, &message)) {
-            rt.SaveConfig();
-            ctx.statusMessage = message;
-        } else {
-            ctx.statusMessage = message;
-        }
-    }
-    if (rt.IsBridgeEnabled()) {
+        if (ImGui::SmallButton(tr("ai.advanced.button").c_str())) ctx.showAiConnect = true;
+    } else if (active != nullptr) {
+        const std::string displayName = ProviderDisplayName(*active);
+        ImGui::TextColored(theme::GodotTheme::SuccessColor(), "%s: %s", tr("ai.connected").c_str(),
+                           displayName.c_str());
         ImGui::SameLine();
-        ImGui::TextDisabled("127.0.0.1:%d", rt.BridgePort());
-        ImGui::TextWrapped("%s: %s", tr("ai.bridge.token").c_str(), rt.BridgeToken().c_str());
-        ImGui::SameLine();
-        if (ImGui::SmallButton(tr("ai.bridge.copy").c_str())) {
-            ImGui::SetClipboardText(rt.BridgeToken().c_str());
+        ImGui::TextDisabled("· %s", active->model.c_str());
+        if (ImGui::Button(tr("ai.test_connection").c_str())) {
+            rt.StartConnectionTest(*active);
         }
+        ImGui::SameLine();
+        if (ImGui::Button(tr("ai.settings.button").c_str())) ctx.showAiConnect = true;
+        const AiConnectionTestState testState = rt.ConnectionTestState();
+        if (testState == AiConnectionTestState::Running) {
+            ImGui::TextColored(theme::GodotTheme::AccentColor(), "%s",
+                               tr("ai.connect.testing").c_str());
+        } else if (testState == AiConnectionTestState::Success) {
+            ImGui::TextColored(theme::GodotTheme::SuccessColor(), "%s: %s",
+                               tr("ai.connect.test_ok").c_str(),
+                               rt.ConnectionTestMessage().c_str());
+        } else if (testState == AiConnectionTestState::Failed) {
+            ImGui::TextColored(theme::GodotTheme::ErrorColor(), "%s: %s",
+                               tr("ai.connect.test_failed").c_str(),
+                               rt.ConnectionTestMessage().c_str());
+        }
+        ImGui::TextDisabled("%s: %s  ·  %s: %d / %d", tr("ai.permission").c_str(),
+                            tr(ai::PermissionDisplayKey(cfg.permission)).c_str(),
+                            tr("ai.budget").c_str(), rt.Budget().UsedToday(),
+                            rt.Budget().MaxPerDay());
     }
+    ImGui::Separator();
 
-    // ---- context chips ----
-    bool sendContext = cfg.sendContext;
-    if (ImGui::Checkbox(tr("ai.context.enable").c_str(), &sendContext)) {
-        rt.SetSendContext(sendContext);
-        rt.SaveConfig();
-    }
-    bool ctxChanged = false;
-    ImGui::SameLine();
-    ctxChanged |= ImGui::Checkbox(tr("ai.ctx.scene").c_str(), &cfg.contextScene);
-    ImGui::SameLine();
-    ctxChanged |= ImGui::Checkbox(tr("ai.ctx.selection").c_str(), &cfg.contextSelection);
-    ImGui::SameLine();
-    ctxChanged |= ImGui::Checkbox(tr("ai.ctx.script").c_str(), &cfg.contextScript);
-    ImGui::SameLine();
-    ctxChanged |= ImGui::Checkbox(tr("ai.ctx.errors").c_str(), &cfg.contextErrors);
-    ImGui::SameLine();
-    ctxChanged |= ImGui::Checkbox(tr("ai.ctx.lua_api").c_str(), &cfg.contextLuaApi);
-    if (ctxChanged) rt.SaveConfig();
-
-    // ---- token budget / degraded status ----
-    ImGui::TextDisabled("%s: %d / %d  |  %s: %d", tr("ai.budget").c_str(), rt.Budget().UsedToday(),
-                        rt.Budget().MaxPerDay(), tr("ai.budget.per_request").c_str(),
-                        rt.Budget().MaxPerRequest());
     const ai::AgentTurnResult& last = rt.Core().LastResult();
     if (last.degraded) {
-        ImGui::SameLine();
-        ImGui::TextColored(theme::GodotTheme::WarnColor(), "| %s", tr("ai.degraded").c_str());
+        ImGui::TextColored(theme::GodotTheme::WarnColor(), "%s", tr("ai.degraded").c_str());
     }
     if (rt.IsTurnRunning()) {
-        ImGui::SameLine();
-        ImGui::TextColored(theme::GodotTheme::AccentColor(), "| %s", tr("ai.thinking").c_str());
+        ImGui::TextColored(theme::GodotTheme::AccentColor(), "%s", tr("ai.thinking").c_str());
     }
     if (!rt.LastError().empty()) {
         ImGui::TextColored(theme::GodotTheme::ErrorColor(), "%s", rt.LastError().c_str());
     }
 
     // ---- chat history ----
-    const float footerHeight = 150.0f;
+    const float footerHeight = 150.0f * s;
     const float historyHeight = fillHeight ? ImGui::GetContentRegionAvail().y - footerHeight
-                                           : 220.0f;
+                                           : 220.0f * s;
     ImGui::PushStyleColor(ImGuiCol_ChildBg, theme::GodotTheme::BaseColor());
-    if (ImGui::BeginChild("##chat_history", ImVec2(0.0f, historyHeight > 80.0f ? historyHeight : 80.0f),
-                          true)) {
+    if (ImGui::BeginChild("##chat_history",
+                          ImVec2(0.0f, historyHeight > 80.0f * s ? historyHeight : 80.0f * s), true)) {
         const auto& history = rt.Core().History();
         if (history.empty()) {
-            ImGui::TextDisabled("%s", tr("ai.empty").c_str());
+            ImGui::TextColored(theme::GodotTheme::AccentColor(), "%s",
+                               tr("ai.welcome.title").c_str());
+            ImGui::TextWrapped("%s", tr("ai.welcome.desc").c_str());
+            ImGui::TextWrapped("%s", usingMock ? tr("ai.welcome.mock_hint").c_str()
+                                               : tr("ai.welcome.ready_hint").c_str());
+            ImGui::Spacing();
+            struct Suggestion {
+                const char* labelKey;
+                const char* promptKey;
+            };
+            const Suggestion suggestions[] = {
+                {"ai.suggest.scene.label", "ai.suggest.scene.prompt"},
+                {"ai.suggest.script.label", "ai.suggest.script.prompt"},
+                {"ai.suggest.errors.label", "ai.suggest.errors.prompt"},
+            };
+            const bool running = rt.IsTurnRunning();
+            for (const Suggestion& item : suggestions) {
+                if (running) ImGui::BeginDisabled(true);
+                if (ImGui::SmallButton(tr(item.labelKey).c_str())) {
+                    rt.SendUserMessage(tr(item.promptKey));
+                }
+                if (running) ImGui::EndDisabled();
+                ImGui::SameLine();
+            }
+            ImGui::NewLine();
+            if (usingMock) {
+                if (ImGui::Button(tr("ai.connect.open").c_str())) ctx.showAiConnect = true;
+            }
         }
         for (const auto& message : history) {
             switch (message.role) {
                 case ai::AiRole::User:
-                    ImGui::TextColored(theme::GodotTheme::AccentColor(), "%s", tr("ai.role.user").c_str());
+                    ImGui::TextColored(theme::GodotTheme::AccentColor(), "%s",
+                                       tr("ai.role.user").c_str());
                     ImGui::TextWrapped("%s", message.content.c_str());
                     break;
                 case ai::AiRole::Assistant:
@@ -327,12 +683,14 @@ void DrawChatUi(EditorContext& ctx, const char* instanceId, bool fillHeight) {
                         ImGui::TextWrapped("%s", message.content.c_str());
                     }
                     for (const auto& call : message.toolCalls) {
-                        ImGui::TextDisabled("  -> %s %.120s", call.name.c_str(), call.arguments.c_str());
+                        ImGui::TextDisabled("  -> %s %.120s", call.name.c_str(),
+                                            call.arguments.c_str());
                     }
                     break;
                 case ai::AiRole::Tool:
-                    ImGui::PushStyleColor(ImGuiCol_Text, message.isError ? theme::GodotTheme::ErrorColor()
-                                                                        : theme::GodotTheme::TextDimColor());
+                    ImGui::PushStyleColor(ImGuiCol_Text, message.isError
+                                                             ? theme::GodotTheme::ErrorColor()
+                                                             : theme::GodotTheme::TextDimColor());
                     ImGui::TextWrapped("  [%s] %s", message.toolName.c_str(),
                                        Shorten(message.content, 240).c_str());
                     ImGui::PopStyleColor();
@@ -353,7 +711,7 @@ void DrawChatUi(EditorContext& ctx, const char* instanceId, bool fillHeight) {
 
     // ---- input box ----
     static char input[2048] = "";
-    ImGui::InputTextMultiline("##ai_input", input, sizeof(input), ImVec2(-1.0f, 58.0f));
+    ImGui::InputTextMultiline("##ai_input", input, sizeof(input), ImVec2(-1.0f, 58.0f * s));
     const bool running = rt.IsTurnRunning();
     if (running) ImGui::BeginDisabled(true);
     if (ImGui::Button(tr("ai.send").c_str())) {
@@ -378,6 +736,8 @@ void DrawChatUi(EditorContext& ctx, const char* instanceId, bool fillHeight) {
 }
 
 } // namespace
+
+void DrawAiConnectWindow(EditorContext& ctx) { DrawAiConnectWindowInternal(ctx); }
 
 void DrawAiPanel(EditorContext& ctx) {
     if (ctx.aiRuntime == nullptr) return;
@@ -417,6 +777,7 @@ void DrawAiPanel(EditorContext& ctx) { (void)ctx; }
 void DrawAiWorkspace(EditorContext& ctx) {
     (void)ctx;
 }
+void DrawAiConnectWindow(EditorContext& ctx) { (void)ctx; }
 bool SendLogToAi(EditorContext& ctx, const std::string& logLine) {
     (void)ctx;
     (void)logLine;

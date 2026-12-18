@@ -1,6 +1,7 @@
 #include "ai/AiRuntime.h"
 
 #include "ai/AgentBridgeServer.h"
+#include "ai/AIProvider.h"
 #include "ai/MockProvider.h"
 #include "log/Logger.h"
 #include "platform/FileSystem.h"
@@ -79,12 +80,24 @@ void AiRuntime::Shutdown() {
     m_bridgeEnabled = false;
     m_bridgePort = 0;
     m_bridgeToken.clear();
+    if (m_testThread.joinable()) m_testThread.join();
+    {
+        std::lock_guard<std::mutex> lock(m_testMutex);
+        m_testState = AiConnectionTestState::Idle;
+        m_testMessage.clear();
+    }
     m_core.WaitForIdle();
     m_initialized = false;
 }
 
 void AiRuntime::Update() {
     if (!m_initialized) return;
+    bool joinTestThread = false;
+    {
+        std::lock_guard<std::mutex> lock(m_testMutex);
+        joinTestThread = m_testState != AiConnectionTestState::Running && m_testThread.joinable();
+    }
+    if (joinTestThread) m_testThread.join();
     AgentTurnResult result;
     if (m_core.PollTurn(result)) {
         if (!result.ok && !result.cancelled && !result.errorMessage.empty()) {
@@ -188,6 +201,54 @@ bool AiRuntime::TestActiveProvider(std::string* outMessage) {
     if (outMessage != nullptr) *outMessage = message;
     m_audit.Log("provider_test", {{"provider", provider->Id()}, {"ok", ok}});
     return ok;
+}
+
+bool AiRuntime::StartConnectionTest(const AiProviderConfig& provider) {
+    {
+        std::lock_guard<std::mutex> lock(m_testMutex);
+        if (m_testState == AiConnectionTestState::Running) return false;
+    }
+    if (m_testThread.joinable()) m_testThread.join();
+    {
+        std::lock_guard<std::mutex> lock(m_testMutex);
+        m_testState = AiConnectionTestState::Running;
+        m_testMessage = "testing connection...";
+    }
+    const AiProviderConfig copy = provider;
+    m_testThread = std::thread([this, copy]() {
+        std::string message;
+        bool ok = false;
+        std::unique_ptr<AIProvider> providerImpl = CreateProvider(copy);
+        if (providerImpl) ok = providerImpl->TestConnection(&message);
+        if (message.empty()) message = ok ? "ok" : "connection failed";
+        {
+            std::lock_guard<std::mutex> lock(m_testMutex);
+            m_testMessage = message;
+            m_testState = ok ? AiConnectionTestState::Success : AiConnectionTestState::Failed;
+        }
+        m_audit.Log("provider_test", {{"provider", copy.id}, {"ok", ok}, {"async", true}});
+    });
+    return true;
+}
+
+AiConnectionTestState AiRuntime::ConnectionTestState() const {
+    std::lock_guard<std::mutex> lock(m_testMutex);
+    return m_testState;
+}
+
+std::string AiRuntime::ConnectionTestMessage() const {
+    std::lock_guard<std::mutex> lock(m_testMutex);
+    return m_testMessage;
+}
+
+void AiRuntime::ResetConnectionTest() {
+    {
+        std::lock_guard<std::mutex> lock(m_testMutex);
+        if (m_testState == AiConnectionTestState::Running) return;
+        m_testState = AiConnectionTestState::Idle;
+        m_testMessage.clear();
+    }
+    if (m_testThread.joinable()) m_testThread.join();
 }
 
 bool AiRuntime::SetBridgeEnabled(bool enabled, std::string* outMessage) {

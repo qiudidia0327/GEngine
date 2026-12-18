@@ -14,6 +14,7 @@
 #include "editor/code_editor/CodeEditorBuffer.h"
 #include "editor/scene_editor/SceneEditor.h"
 #include "editor/theme/GodotTheme.h"
+#include "platform/Desktop.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
 #include "resource/ResourceManager.h"
@@ -760,7 +761,16 @@ void DrawProjectWizard(EditorContext& ctx) {
         ImGui::EndChild();
         ImGui::Separator();
         ImGui::InputText(tr("wizard.project_name").c_str(), s_name, sizeof(s_name));
+        const float destBrowseW = 88.0f;
+        ImGui::SetNextItemWidth(-(destBrowseW + 8.0f));
         ImGui::InputText(tr("wizard.destination").c_str(), s_dest, sizeof(s_dest));
+        ImGui::SameLine();
+        if (ImGui::Button(tr("common.browse").c_str(), ImVec2(destBrowseW, 0.0f))) {
+            std::string picked;
+            if (platform::PickFolder(picked, tr("wizard.destination"))) {
+                std::snprintf(s_dest, sizeof(s_dest), "%s", picked.c_str());
+            }
+        }
         if (s_templates.empty()) ImGui::BeginDisabled(true);
         if (ImGui::Button(tr("wizard.create").c_str())) {
             if (s_selected >= 0 && s_selected < static_cast<int>(s_templates.size())) {

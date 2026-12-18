@@ -1283,4 +1283,68 @@ GE_TEST(ai, editor_facade_applies_scene_proposals_and_actions) {
     fs::RemoveDirectoryRecursive(dir);
 }
 
+GE_TEST(ai, presets_and_async_connection_test) {
+    const auto& presets = ai::BuiltinAiPresets();
+    GE_CHECK_GT(static_cast<int>(presets.size()), 5);
+    bool hasOllama = false;
+    bool hasDeepSeek = false;
+    for (const auto& preset : presets) {
+        GE_CHECK(!preset.id.empty());
+        GE_CHECK_EQ(preset.type, std::string("openai_compat"));
+        GE_CHECK(!preset.nameKey.empty());
+        GE_CHECK(!preset.descKey.empty());
+        if (preset.id == "ollama") {
+            hasOllama = true;
+            GE_CHECK_FALSE(preset.requiresKey);
+            GE_CHECK(preset.baseUrl.rfind("http://127.0.0.1", 0) == 0);
+        }
+        if (preset.id == "deepseek") {
+            hasDeepSeek = true;
+            GE_CHECK_GT(static_cast<int>(preset.baseUrl.size()), 10);
+        }
+    }
+    GE_CHECK(hasOllama);
+    GE_CHECK(hasDeepSeek);
+
+    // MakeProviderFromPreset + UpsertProvider (keeps order, updates in place, rejects empty id).
+    ai::AiConfig cfg = ai::AiConfig::Default();
+    GE_CHECK(cfg.IsUsingMockProvider());
+    ai::AiProviderConfig provider = ai::MakeProviderFromPreset(presets.front(), "sk-test-12345678");
+    GE_CHECK(ai::UpsertProvider(cfg, provider));
+    GE_CHECK_EQ(static_cast<int>(cfg.providers.size()), 2);
+    GE_CHECK_NOT_NULL(cfg.FindProvider(provider.id));
+    provider.model = "updated-model";
+    GE_CHECK(ai::UpsertProvider(cfg, provider));
+    GE_CHECK_EQ(static_cast<int>(cfg.providers.size()), 2);
+    GE_CHECK_EQ(cfg.FindProvider(provider.id)->model, std::string("updated-model"));
+    GE_CHECK_FALSE(ai::UpsertProvider(cfg, ai::AiProviderConfig{}));
+
+    // Async connection test: runs on a worker thread, polled by Update().
+    const std::string dir = fs::JoinPath(paths::BuildTmpDir(), "unit_ai_connect");
+    fs::RemoveDirectoryRecursive(dir);
+    fs::CreateDirectories(dir);
+    ai::AiProviderConfig mockProvider;
+    mockProvider.id = "mock";
+    mockProvider.type = "mock";
+    mockProvider.model = "mock-agent";
+    {
+        ai::AiRuntime rt;
+        GE_CHECK(rt.Initialize(nullptr, nullptr, fs::JoinPath(dir, "ai_config.local.json"),
+                               fs::JoinPath(dir, "ai_audit.log")));
+        GE_CHECK(rt.ConnectionTestState() == ai::AiConnectionTestState::Idle);
+        GE_CHECK(rt.StartConnectionTest(mockProvider));
+        ai::AiConnectionTestState state = rt.ConnectionTestState();
+        for (int i = 0; i < 400 && state == ai::AiConnectionTestState::Running; ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            rt.Update();
+            state = rt.ConnectionTestState();
+        }
+        GE_CHECK(state == ai::AiConnectionTestState::Success);
+        GE_CHECK(!rt.ConnectionTestMessage().empty());
+        rt.ResetConnectionTest();
+        GE_CHECK(rt.ConnectionTestState() == ai::AiConnectionTestState::Idle);
+    }
+    fs::RemoveDirectoryRecursive(dir);
+}
+
 #endif

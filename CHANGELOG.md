@@ -2,6 +2,14 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [v0.15.0] - 2026-12-18
+
+### Added
+- 阶段18 AI 助手新手连接体验：`AiProviderPreset` 内置 8 个一键预设（DeepSeek / 通义千问 / 智谱 GLM / Kimi / 硅基流动 / OpenAI / 本地 Ollama / 自定义 OpenAI 兼容），含默认 Base URL、模型、获取 Key 网址与是否需要 Key；`MakeProviderFromPreset` / `UpsertProvider` / `AiConfig::IsUsingMockProvider`；`AiRuntime` 新增工作线程异步连接测试（`StartConnectionTest` / `ConnectionTestState` / `ConnectionTestMessage` / `ResetConnectionTest`，不阻塞 UI）；AI 面板改版：离线 Mock 模式顶部横幅 +「连接真实 AI 模型」入口、已连接状态条 + 测试连接、空会话引导与 3 个快捷提问；新增浮动「AI 连接向导」窗口（`EditorContext::showAiConnect`）：服务商卡片网格、Base URL/模型/API Key 表单（显示/隐藏 Key）、获取 Key 页面打开/复制、环境变量高级项、异步测试状态、保存并启用、离线 Mock 切回；高级设置收纳权限档位/上下文 chips/Token 预算与外部 IDE Bridge（Endpoint/Token/连接信息复制 + 使用说明）；i18n 中英文案（含 9 个预设与向导全部文案）
+- 阶段19 导出游戏向导 2.0：`DrawExportDialog` 全新界面（平台卡片：Windows x64 可用，Web/Android 灰显预留；工程名/起始场景下拉/可执行名带自动清洗与产物预览/输出目录 + 浏览；校验与保存配置选项；成功结果卡片展示打包文件数、资源包大小、运行验证状态、可执行文件与日志路径，提供打开输出文件夹/复制路径/定位构建日志；失败卡片提供重试与定位日志）；`BuildPipeline::ListProjectScenes`（扫描 `assets/**/*.gescene`）与 `DefaultConfigForProject` 缺省起始场景回退到工程首个场景（修复无 `project.geproj` 时导出默认场景不存在）；成功后可选保存 `project.gebuild` 记忆导出设置；重新打开对话框自动读取已保存配置
+- 阶段19 桌面平台集成 `platform/Desktop.h` + `DesktopWin.cpp` / `DesktopPosix.cpp`（仅 platform 层调用 Win32）：`PickFolder`（IFileOpenDialog 原生文件夹选择）、`RevealInFileManager`（explorer `/select` 定位文件/目录）、`OpenExternalUrl`（用户点击时打开 Key 获取页面）；接入导出向导输出目录、欢迎页「从文件夹打开」与新建工程目标目录、编辑器新建工程向导；CMake `ge_core` 增加 `shell32 ole32 uuid`
+- 测试：109 个全绿（新增 `ai.presets_and_async_connection_test` 预设/工厂/合并/异步连接测试、`packaging.list_project_scenes_for_export_wizard` 场景扫描与默认导出配置回退；i18n 中英 key 一致性继续覆盖新增文案）
+
 ## [v0.14.0] - 2026-12-18
 
 ### Added

@@ -8,7 +8,9 @@
 #include "core/ErrorCode.h"
 
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 
 namespace ge {
 class Scene;
@@ -17,6 +19,9 @@ class Scene;
 namespace ge::ai {
 
 class AgentBridgeServer;
+
+// Asynchronous "Test connection" result for the AI connection wizard (stage 18).
+enum class AiConnectionTestState { Idle, Running, Success, Failed };
 
 // Facade of the stage-15 AI subsystem used by the editor: owns config, tool registry, token
 // budget, audit log, agent core and the optional local bridge server. Everything except the
@@ -55,6 +60,12 @@ public:
     ContextOptions MakeContextOptions() const;
     std::string BuildContextText() const;
     bool TestActiveProvider(std::string* outMessage = nullptr);
+    // Runs provider->TestConnection on a worker thread (never blocks the UI). Poll with
+    // ConnectionTestState()/ConnectionTestMessage(); call Update() once per frame.
+    bool StartConnectionTest(const AiProviderConfig& provider);
+    AiConnectionTestState ConnectionTestState() const;
+    std::string ConnectionTestMessage() const;
+    void ResetConnectionTest();
 
     // ---- bridge (disabled by default, loopback + Bearer token) ----
     bool SetBridgeEnabled(bool enabled, std::string* outMessage = nullptr);
@@ -87,6 +98,12 @@ private:
     int m_bridgePort = 0;
     std::string m_bridgeToken;
     std::string m_lastError;
+
+    // Async connection test worker state (guarded by m_testMutex).
+    mutable std::mutex m_testMutex;
+    std::thread m_testThread;
+    AiConnectionTestState m_testState = AiConnectionTestState::Idle;
+    std::string m_testMessage;
 };
 
 } // namespace ge::ai

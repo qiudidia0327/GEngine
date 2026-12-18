@@ -22,6 +22,7 @@ agent_bridge_token
 imgui.ini
 user_settings.json
 *.user
+/projects/
 .vs/
 .vscode/
 .idea/

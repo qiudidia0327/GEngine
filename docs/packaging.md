@@ -90,10 +90,14 @@ GEEditor.exe --headless --export <name|file.gebuild> --project <projectDir>
   `<project>/build/<name>.gebuild`，找不到则用工程默认配置（游戏名取 `<name>`）。
 - 不创建窗口（`--export` 属于无头模式），stdout 打印 JSON 摘要，成功退出码 0 / 失败 1。
 
-### 编辑器导出
+### 编辑器导出（向导 2.0，阶段19）
 
-菜单 **项目 → 导出游戏…** 打开导出对话框：游戏名、起始场景、输出目录、可执行文件名、
-“导出后无头运行校验”复选框；点击「一键导出」后显示结果、输出目录与构建日志路径。
+菜单 **项目 → 导出游戏…** 打开导出向导窗口：
+- 目标平台卡片：Windows x64（可用）、Web / Android（灰显预留）；
+- 工程与输出：游戏名、起始场景下拉（`BuildPipeline::ListProjectScenes` 扫描 `assets/**/*.gescene`）、可执行文件名（空/未手改时随游戏名自动清洗，并预览将生成的 `<exe>.exe + <exe>.gepak`）、输出目录 + 原生文件夹选择（`platform::PickFolder`）；
+- 选项：导出后无头运行校验（默认开）、成功后保存为 `<project>/project.gebuild`（默认开，下次打开自动回填）；
+- 点击「一键导出」后：成功卡片显示打包文件数、`.gepak` 大小、运行验证状态（通过/失败/未执行）、输出目录、可执行文件与日志路径，并提供「打开输出文件夹」（`platform::RevealInFileManager`）、「复制输出目录」、「定位构建日志」；失败卡片显示错误与日志并提供重试。
+- `BuildPipeline::DefaultConfigForProject` 在工程无 `project.geproj` 或默认起始场景不存在时回退到工程首个 `.gescene`，避免示例工程无法默认导出。
 
 ## 5. 独立运行时（`GERuntime`）与路径重映射
 
@@ -122,6 +126,7 @@ GEEditor.exe --headless --export <name|file.gebuild> --project <projectDir>
 - `packaging.export_pipeline_produces_standalone_exe_and_verified_smoke`（真实模板工程一键导出，
   校验 exe/pak/日志/smoke 输出/运行时 DLL/包内文件/失败分支/相对输出目录与 `.gebuild` 驱动）
 - `packaging.cli_export_mode_runs_headlessly`（隐藏子进程 `GEEditor --export` JSON 摘要与产物）
+- `packaging.list_project_scenes_for_export_wizard`（场景扫描与默认导出配置回退）
 
 ## 7. 限制
 

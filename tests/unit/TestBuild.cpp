@@ -760,3 +760,22 @@ GE_TEST(packaging, i18n_languages_and_platform_isolation) {
     GE_CHECK(!BuildPipeline::FindRuntimeExecutable().empty());
 #endif
 }
+
+GE_TEST(packaging, list_project_scenes_for_export_wizard) {
+    const std::string dir = fs::JoinPath(paths::BuildTmpDir(), "unit_list_scenes");
+    fs::RemoveDirectoryRecursive(dir);
+    WriteFileText(fs::JoinPath(dir, "assets/scenes/b.gescene"), "{}");
+    WriteFileText(fs::JoinPath(dir, "assets/scenes/a.gescene"), "{}");
+    WriteFileText(fs::JoinPath(dir, "assets/scenes/sub/c.gescene"), "{}");
+    WriteFileText(fs::JoinPath(dir, "assets/scripts/not_scene.gelua"), "--");
+    const std::vector<std::string> scenes = BuildPipeline::ListProjectScenes(dir);
+    GE_CHECK_EQ(static_cast<int>(scenes.size()), 3);
+    GE_CHECK_EQ(scenes[0], std::string("assets/scenes/a.gescene"));
+    GE_CHECK_EQ(scenes[1], std::string("assets/scenes/b.gescene"));
+    GE_CHECK_EQ(scenes[2], std::string("assets/scenes/sub/c.gescene"));
+    GE_CHECK(BuildPipeline::ListProjectScenes(fs::JoinPath(dir, "missing")).empty());
+    // Default export config falls back to the first scene when there is no project.geproj.
+    const BuildConfig def = BuildPipeline::DefaultConfigForProject(dir);
+    GE_CHECK_EQ(def.startScene, std::string("assets/scenes/a.gescene"));
+    fs::RemoveDirectoryRecursive(dir);
+}

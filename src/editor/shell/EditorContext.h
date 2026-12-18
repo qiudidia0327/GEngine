@@ -71,6 +71,7 @@ struct EditorContext {
     bool showImportWizard = false;
     bool showExportDialog = false;
     bool showOnboarding = false;
+    bool showAiConnect = false;
     bool showImGuiMetrics = false;
     std::string importAssetPath; // optional seed path for the import wizard
     bool gizmoSnap = false;

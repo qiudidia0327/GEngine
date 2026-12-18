@@ -9,13 +9,18 @@
 #include "editor/onboarding/Onboarding.h"
 #include "editor/shell/EditorContext.h"
 #include "editor/theme/GodotTheme.h"
+#include "platform/Desktop.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
 
 #include "imgui.h"
 
+#include <algorithm>
+#include <cfloat>
+#include <cstdint>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 namespace ge::editor {
 
@@ -29,6 +34,94 @@ ImVec4 SeverityColor(ImportSeverity severity) {
         case ImportSeverity::Warn: return GodotTheme::WarnColor();
         default: return GodotTheme::AccentColor();
     }
+}
+
+ImU32 ToU32(const ImVec4& c, float alphaOverride = -1.0f) {
+    auto ch = [](float v) -> unsigned {
+        if (v < 0.0f) v = 0.0f;
+        if (v > 1.0f) v = 1.0f;
+        return static_cast<unsigned>(v * 255.0f + 0.5f);
+    };
+    const float a = alphaOverride >= 0.0f ? alphaOverride : c.w;
+    return IM_COL32(ch(c.x), ch(c.y), ch(c.z), ch(a));
+}
+
+std::string TrimText(const std::string& s) {
+    size_t start = 0;
+    while (start < s.size() && (s[start] == ' ' || s[start] == '\t' || s[start] == '\n' ||
+                                s[start] == '\r')) {
+        ++start;
+    }
+    size_t end = s.size();
+    while (end > start && (s[end - 1] == ' ' || s[end - 1] == '\t' || s[end - 1] == '\n' ||
+                           s[end - 1] == '\r')) {
+        --end;
+    }
+    return s.substr(start, end - start);
+}
+
+std::string FormatBytes(uint64_t bytes) {
+    char buf[64];
+    if (bytes >= 1024ull * 1024ull) {
+        std::snprintf(buf, sizeof(buf), "%.2f MB", static_cast<double>(bytes) / (1024.0 * 1024.0));
+    } else if (bytes >= 1024ull) {
+        std::snprintf(buf, sizeof(buf), "%.1f KB", static_cast<double>(bytes) / 1024.0);
+    } else {
+        std::snprintf(buf, sizeof(buf), "%llu B", static_cast<unsigned long long>(bytes));
+    }
+    return buf;
+}
+
+// Converts an absolute path inside the project into a project-relative slash path.
+std::string RelativeToProject(const std::string& path, const std::string& projectRoot) {
+    const std::string norm = fs::Normalize(fs::Absolute(path));
+    const std::string base = fs::Normalize(fs::Absolute(projectRoot));
+    if (norm.size() > base.size() + 1 && norm.compare(0, base.size(), base) == 0 &&
+        norm[base.size()] == '/') {
+        return norm.substr(base.size() + 1);
+    }
+    return norm;
+}
+
+bool PlatformCard(const char* id, const std::string& title, const std::string& desc,
+                  const std::string& badge, bool available, bool selected, const ImVec2& size,
+                  float s) {
+    ImGui::PushID(id);
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const bool clicked = ImGui::InvisibleButton("##platform_card", size);
+    const bool hovered = ImGui::IsItemHovered() && available;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 p2(p.x + size.x, p.y + size.y);
+    ImVec4 bg = GodotTheme::PanelColor();
+    if (!available) {
+        bg = ImVec4(bg.x, bg.y, bg.z, 0.55f);
+    } else if (selected) {
+        bg = ImVec4(GodotTheme::AccentColor().x, GodotTheme::AccentColor().y,
+                    GodotTheme::AccentColor().z, 0.24f);
+    } else if (hovered) {
+        bg = GodotTheme::PanelHeaderColor();
+    }
+    dl->AddRectFilled(p, p2, ToU32(bg), 10.0f * s);
+    const ImVec4 border = (selected && available) ? GodotTheme::AccentColor()
+                                                  : (hovered ? GodotTheme::AccentHover()
+                                                             : GodotTheme::BorderColor());
+    dl->AddRect(p, p2, ToU32(ImVec4(border.x, border.y, border.z, available ? 1.0f : 0.6f)),
+                10.0f * s, 0, selected ? 2.0f * s : 1.0f * s);
+    ImFont* font = ImGui::GetFont();
+    const float fs = font->FontSize;
+    const ImVec4 titleColor = available ? GodotTheme::TextColor() : GodotTheme::TextDimColor();
+    dl->AddText(font, fs, ImVec2(p.x + 14.0f * s, p.y + 12.0f * s), ToU32(titleColor), title.c_str());
+    if (!badge.empty()) {
+        const ImVec2 bs = font->CalcTextSizeA(fs * 0.8f, FLT_MAX, 0.0f, badge.c_str());
+        const ImVec4 badgeColor = available ? GodotTheme::SuccessColor() : GodotTheme::TextDimColor();
+        dl->AddText(font, fs * 0.8f,
+                    ImVec2(p2.x - 12.0f * s - bs.x, p.y + 13.0f * s), ToU32(badgeColor),
+                    badge.c_str());
+    }
+    dl->AddText(font, fs * 0.86f, ImVec2(p.x + 14.0f * s, p.y + 12.0f * s + fs + 6.0f * s),
+                ToU32(GodotTheme::TextDimColor()), desc.c_str(), nullptr, size.x - 28.0f * s);
+    ImGui::PopID();
+    return clicked && available;
 }
 
 } // namespace
@@ -119,75 +212,307 @@ void DrawImportWizard(EditorContext& ctx) {
     ImGui::End();
 }
 
-// ---- 16 one-click export dialog --------------------------------------------------------
+// ---- export wizard 2.0 (stage 19) ------------------------------------------------------
 void DrawExportDialog(EditorContext& ctx) {
     if (!ctx.showExportDialog) return;
-    static bool s_initialized = false;
+    const float s = ctx.uiScale > 0.0f ? ctx.uiScale : 1.0f;
+    const std::string projectRoot = paths::ProjectRoot();
+    static bool s_seeded = false;
+    static std::string s_seededRoot;
     static char s_name[128] = "";
     static char s_scene[256] = "";
-    static char s_output[256] = "";
+    static char s_output[512] = "";
     static char s_exe[128] = "";
     static bool s_verify = true;
+    static bool s_saveConfig = true;
+    static bool s_exeTouched = false;
+    static std::vector<std::string> s_scenes;
     static bool s_hasResult = false;
     static bool s_lastOk = false;
-    static std::string s_result;
-    const auto resetDefaults = [](const std::string& gameName) {
-        const BuildConfig def =
-            BuildPipeline::DefaultConfigForProject(paths::ProjectRoot(), gameName);
+    static BuildResult s_result;
+    static std::string s_fieldError;
+    static std::string s_savedMessage;
+
+    auto loadFields = [&](bool useSavedConfig) {
+        BuildConfig def = BuildPipeline::DefaultConfigForProject(projectRoot);
+        if (useSavedConfig) {
+            const std::string configPath = fs::JoinPath(projectRoot, "project.gebuild");
+            if (fs::IsRegularFile(configPath)) {
+                BuildConfig loaded;
+                if (BuildConfig::LoadFromFile(configPath, loaded)) def = loaded;
+            }
+        }
         std::snprintf(s_name, sizeof(s_name), "%s", def.name.c_str());
         std::snprintf(s_scene, sizeof(s_scene), "%s", def.startScene.c_str());
         std::snprintf(s_output, sizeof(s_output), "%s", def.outputDir.c_str());
-        std::snprintf(s_exe, sizeof(s_exe), "%s", def.executableName.c_str());
+        const std::string exe =
+            def.executableName.empty() ? BuildConfig::SanitizeExecutableName(def.name)
+                                       : def.executableName;
+        std::snprintf(s_exe, sizeof(s_exe), "%s", exe.c_str());
         s_verify = def.verifyRun;
+        s_exeTouched = !def.executableName.empty();
+        s_scenes = BuildPipeline::ListProjectScenes(projectRoot);
+        if (s_scene[0] != '\0' &&
+            std::find(s_scenes.begin(), s_scenes.end(), std::string(s_scene)) == s_scenes.end()) {
+            s_scenes.insert(s_scenes.begin(), s_scene);
+        }
+        s_fieldError.clear();
+        s_savedMessage.clear();
     };
-    if (!s_initialized) {
-        resetDefaults("");
-        s_initialized = true;
+
+    if (!s_seeded || s_seededRoot != projectRoot) {
+        s_seeded = true;
+        s_seededRoot = projectRoot;
+        s_hasResult = false;
+        s_lastOk = false;
+        s_result = BuildResult{};
+        loadFields(true);
     }
 
-    ImGui::SetNextWindowSize(ImVec2(560, 400), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(tr("export.title").c_str(), &ctx.showExportDialog)) {
-        ImGui::InputText(tr("export.name").c_str(), s_name, sizeof(s_name));
-        ImGui::InputText(tr("export.start_scene").c_str(), s_scene, sizeof(s_scene));
-        ImGui::InputText(tr("export.output_dir").c_str(), s_output, sizeof(s_output));
-        ImGui::InputText(tr("export.executable").c_str(), s_exe, sizeof(s_exe));
-        ImGui::Checkbox(tr("export.verify").c_str(), &s_verify);
-        ImGui::Separator();
-        if (ImGui::Button(tr("export.run").c_str())) {
-            BuildConfig config;
-            config.name = s_name;
-            config.startScene = s_scene;
-            config.outputDir = s_output;
-            config.executableName = s_exe;
-            config.verifyRun = s_verify;
-            BuildResult result;
-            BuildPipeline::Export(config, paths::ProjectRoot(), result);
-            s_lastOk = result.ok;
-            s_hasResult = true;
-            s_result = result.message;
-            if (!result.logPath.empty()) {
-                s_result += "\n" + std::string(tr("export.log")) + ": " + result.logPath;
+    auto runExport = [&]() {
+        s_fieldError.clear();
+        s_savedMessage.clear();
+        BuildConfig config;
+        config.name = TrimText(s_name);
+        config.startScene = TrimText(s_scene);
+        config.outputDir = TrimText(s_output);
+        config.executableName = TrimText(s_exe);
+        config.verifyRun = s_verify;
+        std::string message;
+        if (!config.NormalizeAndValidate(&message)) {
+            s_fieldError = std::string(tr("export.invalid")) + ": " + message;
+            return;
+        }
+        std::snprintf(s_name, sizeof(s_name), "%s", config.name.c_str());
+        std::snprintf(s_scene, sizeof(s_scene), "%s", config.startScene.c_str());
+        std::snprintf(s_output, sizeof(s_output), "%s", config.outputDir.c_str());
+        std::snprintf(s_exe, sizeof(s_exe), "%s", config.executableName.c_str());
+        s_result = BuildResult{};
+        BuildPipeline::Export(config, projectRoot, s_result);
+        s_lastOk = s_result.ok;
+        s_hasResult = true;
+        if (s_lastOk && s_saveConfig) {
+            if (BuildConfig::SaveToFile(config, fs::JoinPath(projectRoot, "project.gebuild"))) {
+                s_savedMessage = tr("export.config_saved");
             }
-            if (!result.outputDir.empty()) {
-                s_result += "\n" + std::string(tr("export.output")) + ": " + result.outputDir;
-            }
-            ctx.statusMessage = result.ok ? tr("export.ok") : tr("export.failed");
+        }
+        ctx.statusMessage = s_lastOk ? tr("export.ok") : tr("export.failed");
+    };
+
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    const ImVec2 disp = vp != nullptr ? vp->Size : ImVec2(1280.0f, 720.0f);
+    const float winW = std::min(860.0f * s, disp.x - 60.0f);
+    const float winH = std::min(730.0f * s, disp.y - 60.0f);
+    ImGui::SetNextWindowPos(ImVec2(vp != nullptr ? vp->Pos.x + disp.x * 0.5f : 640.0f,
+                                   vp != nullptr ? vp->Pos.y + disp.y * 0.5f : 360.0f),
+                            ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(winW, winH), ImGuiCond_Appearing);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16.0f * s, 14.0f * s));
+    if (ImGui::Begin(tr("export.title").c_str(), &ctx.showExportDialog, ImGuiWindowFlags_NoCollapse)) {
+        ImGui::TextColored(GodotTheme::AccentColor(), "%s", tr("export.heading").c_str());
+        ImGui::TextWrapped("%s", tr("export.intro").c_str());
+        ImGui::Spacing();
+
+        // ---- target platform cards ----
+        ImGui::TextUnformatted(tr("export.platform").c_str());
+        const float gap = 10.0f * s;
+        const float cardW = (ImGui::GetContentRegionAvail().x - gap * 2.0f) / 3.0f;
+        const ImVec2 cardSize(std::max(120.0f * s, cardW), 76.0f * s);
+        if (PlatformCard("win-x64", tr("export.platform_win"), tr("export.platform_win_desc"),
+                         tr("export.platform_available"), true, true, cardSize, s)) {
         }
         ImGui::SameLine();
-        if (ImGui::Button(tr("export.reset_defaults").c_str())) {
-            resetDefaults(s_name);
-            s_hasResult = false;
-            s_result.clear();
+        PlatformCard("web", tr("export.platform_web"), tr("export.platform_web_desc"),
+                     tr("export.platform_soon"), false, false, cardSize, s);
+        ImGui::SameLine();
+        PlatformCard("android", tr("export.platform_android"), tr("export.platform_android_desc"),
+                     tr("export.platform_soon"), false, false, cardSize, s);
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+
+        // ---- project & output settings ----
+        ImGui::TextUnformatted(tr("export.section_basic").c_str());
+        ImGui::Spacing();
+        const float labelW = 132.0f * s;
+        auto fieldLabel = [&](const std::string& text) {
+            ImGui::BeginDisabled(true);
+            ImGui::Button(text.c_str(), ImVec2(labelW, 0.0f));
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+        };
+
+        fieldLabel(tr("export.name"));
+        ImGui::SetNextItemWidth(-1.0f);
+        if (ImGui::InputText("##export_name", s_name, sizeof(s_name))) {
+            s_fieldError.clear();
+            if (!s_exeTouched) {
+                std::snprintf(s_exe, sizeof(s_exe), "%s",
+                              BuildConfig::SanitizeExecutableName(s_name).c_str());
+            }
         }
+
+        fieldLabel(tr("export.start_scene"));
+        ImGui::SetNextItemWidth(-1.0f);
+        const std::string scenePreview = s_scene[0] != '\0' ? std::string(s_scene)
+                                                            : std::string(tr("export.select_scene"));
+        if (ImGui::BeginCombo("##export_scene", scenePreview.c_str())) {
+            if (s_scenes.empty()) ImGui::TextDisabled("%s", tr("export.no_scenes").c_str());
+            for (const auto& scene : s_scenes) {
+                const bool selected = scene == s_scene;
+                if (ImGui::Selectable(scene.c_str(), selected)) {
+                    std::snprintf(s_scene, sizeof(s_scene), "%s", scene.c_str());
+                    s_fieldError.clear();
+                }
+                if (selected) ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + labelW + 8.0f * s);
+        ImGui::TextDisabled("%s", tr("export.scene_hint").c_str());
+
+        fieldLabel(tr("export.executable"));
+        ImGui::SetNextItemWidth(-1.0f);
+        if (ImGui::InputTextWithHint("##export_exe", BuildConfig::SanitizeExecutableName(s_name).c_str(),
+                                     s_exe, sizeof(s_exe))) {
+            s_exeTouched = true;
+            s_fieldError.clear();
+        }
+
+        fieldLabel(tr("export.output_dir"));
+        const float browseW = 94.0f * s;
+        ImGui::SetNextItemWidth(-(browseW + 8.0f * s));
+        if (ImGui::InputTextWithHint("##export_out", tr("export.output_hint").c_str(), s_output,
+                                     sizeof(s_output))) {
+            s_fieldError.clear();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(tr("common.browse").c_str(), ImVec2(browseW, 0.0f))) {
+            std::string picked;
+            if (platform::PickFolder(picked, tr("export.output_dir"))) {
+                const std::string rel = RelativeToProject(picked, projectRoot);
+                std::snprintf(s_output, sizeof(s_output), "%s", rel.c_str());
+                s_fieldError.clear();
+            }
+        }
+        const std::string exePreview =
+            BuildConfig::SanitizeExecutableName(s_exe[0] != '\0' ? s_exe : s_name);
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + labelW + 8.0f * s);
+        ImGui::TextDisabled("%s %s.exe + %s.gepak", tr("export.executable_preview").c_str(),
+                            exePreview.c_str(), exePreview.c_str());
+
+        ImGui::Spacing();
+        ImGui::Checkbox(tr("export.verify").c_str(), &s_verify);
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", tr("export.verify_hint").c_str());
+        ImGui::Checkbox(tr("export.remember_config").c_str(), &s_saveConfig);
+        ImGui::Spacing();
+        if (!s_fieldError.empty()) {
+            ImGui::TextColored(GodotTheme::ErrorColor(), "%s", s_fieldError.c_str());
+        }
+
+        ImGui::PushStyleColor(ImGuiCol_Button, GodotTheme::AccentColor());
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, GodotTheme::AccentHover());
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, GodotTheme::AccentActive());
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+        if (ImGui::Button(tr("export.run").c_str(), ImVec2(178.0f * s, 40.0f * s))) runExport();
+        ImGui::PopStyleColor(4);
+        ImGui::SameLine();
+        if (ImGui::Button(tr("export.reset_defaults").c_str(), ImVec2(0.0f, 40.0f * s))) {
+            loadFields(false);
+            s_hasResult = false;
+            s_lastOk = false;
+            s_result = BuildResult{};
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(tr("export.close").c_str(), ImVec2(0.0f, 40.0f * s))) {
+            ctx.showExportDialog = false;
+        }
+
         if (s_hasResult) {
+            ImGui::Spacing();
             ImGui::Separator();
-            ImGui::PushStyleColor(ImGuiCol_Text,
-                                  s_lastOk ? GodotTheme::SuccessColor() : GodotTheme::ErrorColor());
-            ImGui::TextWrapped("%s", s_result.empty() ? "(no message)" : s_result.c_str());
-            ImGui::PopStyleColor();
+            ImGui::Spacing();
+            if (s_lastOk) {
+                ImGui::TextColored(GodotTheme::SuccessColor(), "%s", tr("export.ok").c_str());
+                if (!s_result.message.empty()) ImGui::TextWrapped("%s", s_result.message.c_str());
+                ImGui::Spacing();
+                ImGui::Text("%s: %d", tr("export.result_files").c_str(), s_result.fileCount);
+                ImGui::SameLine();
+                ImGui::TextDisabled("|");
+                ImGui::SameLine();
+                ImGui::Text("%s: %s", tr("export.result_pak").c_str(),
+                            FormatBytes(s_result.pakBytes).c_str());
+                ImGui::SameLine();
+                ImGui::TextDisabled("|");
+                ImGui::SameLine();
+                const bool verified = s_result.runtimeVerified;
+                const std::string verifyText =
+                    verified ? tr("export.verify_ok")
+                             : (s_verify ? tr("export.verify_failed") : tr("export.verify_skipped"));
+                ImGui::TextColored(verified ? GodotTheme::SuccessColor()
+                                            : (s_verify ? GodotTheme::ErrorColor()
+                                                        : GodotTheme::TextDimColor()),
+                                   "%s: %s", tr("export.result_verify").c_str(),
+                                   verifyText.c_str());
+                if (!s_result.outputDir.empty()) {
+                    ImGui::TextDisabled("%s: %s", tr("export.output").c_str(),
+                                        s_result.outputDir.c_str());
+                }
+                if (!s_result.executablePath.empty()) {
+                    ImGui::TextDisabled("%s: %s", tr("export.result_exe").c_str(),
+                                        s_result.executablePath.c_str());
+                }
+                if (!s_result.logPath.empty()) {
+                    ImGui::TextDisabled("%s: %s", tr("export.log").c_str(), s_result.logPath.c_str());
+                }
+                ImGui::Spacing();
+                const std::string revealTarget = s_result.outputDir.empty()
+                                                     ? s_result.executablePath
+                                                     : s_result.outputDir;
+                if (ImGui::Button(tr("export.open_folder").c_str())) {
+                    if (!platform::RevealInFileManager(revealTarget)) {
+                        ctx.statusMessage = tr("export.open_failed");
+                    }
+                }
+                ImGui::SameLine();
+                if (ImGui::Button(tr("export.copy_path").c_str())) {
+                    ImGui::SetClipboardText(revealTarget.c_str());
+                    ctx.statusMessage = tr("export.copied");
+                }
+                if (!s_result.logPath.empty()) {
+                    ImGui::SameLine();
+                    if (ImGui::Button(tr("export.open_log_folder").c_str())) {
+                        if (!platform::RevealInFileManager(s_result.logPath)) {
+                            ctx.statusMessage = tr("export.open_failed");
+                        }
+                    }
+                }
+                if (!s_savedMessage.empty()) {
+                    ImGui::TextDisabled("%s", s_savedMessage.c_str());
+                }
+            } else {
+                ImGui::TextColored(GodotTheme::ErrorColor(), "%s", tr("export.failed").c_str());
+                ImGui::TextWrapped("%s", s_result.message.empty() ? tr("export.failed").c_str()
+                                                                  : s_result.message.c_str());
+                if (!s_result.logPath.empty()) {
+                    ImGui::TextDisabled("%s: %s", tr("export.log").c_str(), s_result.logPath.c_str());
+                }
+                ImGui::Spacing();
+                if (!s_result.logPath.empty()) {
+                    if (ImGui::Button(tr("export.open_log_folder").c_str())) {
+                        if (!platform::RevealInFileManager(s_result.logPath)) {
+                            ctx.statusMessage = tr("export.open_failed");
+                        }
+                    }
+                    ImGui::SameLine();
+                }
+                if (ImGui::Button(tr("export.retry").c_str())) runExport();
+            }
         }
     }
     ImGui::End();
+    ImGui::PopStyleVar();
 }
 
 // ---- 16.1 first-run 5-step onboarding guide -------------------------------------------

@@ -25,6 +25,26 @@ struct AiBridgeConfig {
     int port = 0; // 0 = random free loopback port
 };
 
+// One-click provider preset shown in the AI connection wizard (stage 18). All presets use the
+// OpenAI-compatible Chat Completions protocol (including local Ollama).
+struct AiProviderPreset {
+    std::string id;                                 // provider id, e.g. "deepseek"
+    std::string type = "openai_compat";             // "openai_compat" or "mock"
+    std::string baseUrl;
+    std::string model;
+    std::string apiKeyUrl;                          // where to create an API key (may be empty)
+    bool requiresKey = true;
+    std::string nameKey;                            // i18n key for display name
+    std::string descKey;                            // i18n key for description
+};
+
+const std::vector<AiProviderPreset>& BuiltinAiPresets();
+AiProviderConfig MakeProviderFromPreset(const AiProviderPreset& preset,
+                                        const std::string& apiKey = "");
+struct AiConfig;
+// Inserts or replaces the provider with the same id (keeps provider order stable).
+bool UpsertProvider(AiConfig& config, const AiProviderConfig& provider);
+
 // Runtime configuration loaded from ai_config.local.json (gitignored).
 struct AiConfig {
     static constexpr int kLatestFormatVersion = 1;
@@ -50,6 +70,10 @@ struct AiConfig {
     static AiConfig Default();
     const AiProviderConfig* FindProvider(const std::string& id) const;
     const AiProviderConfig* ActiveProvider() const;
+    bool IsUsingMockProvider() const {
+        const AiProviderConfig* active = ActiveProvider();
+        return active == nullptr || active->type == "mock";
+    }
 
     // includeSecrets=false masks api_key values (safe for logs/UI/diagnostics).
     nlohmann::json ToJson(bool includeSecrets = true) const;

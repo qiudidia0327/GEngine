@@ -515,6 +515,7 @@ void EditorShell::OnUpdate(float dt) {
     DrawResourcePanel(m_ctx);
     DrawSearchPanel(m_ctx);
     DrawAiPanel(m_ctx);
+    DrawAiConnectWindow(m_ctx);
     DrawWorkspace();
     DrawShortcutsWindow(m_ctx);
     DrawAboutWindow(m_ctx);

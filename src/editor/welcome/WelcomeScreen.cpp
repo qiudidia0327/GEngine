@@ -6,6 +6,7 @@
 #include "editor/shell/EditorContext.h"
 #include "editor/theme/GodotTheme.h"
 #include "log/Logger.h"
+#include "platform/Desktop.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
 #include "scene/ProjectTemplate.h"
@@ -287,12 +288,20 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
         ImGui::TextUnformatted(tr("welcome.open_folder").c_str());
         y += ImGui::GetFrameHeight() + 6.0f * s;
         const float openBtnW = 96.0f * s;
+        const float browseW = 88.0f * s;
         ImGui::SetCursorPos(ImVec2(x0, y));
-        ImGui::SetNextItemWidth(contentW - openBtnW - 10.0f * s);
+        ImGui::SetNextItemWidth(contentW - openBtnW - browseW - 20.0f * s);
         ImGui::InputTextWithHint("##welcome_open_dir", tr("welcome.open_folder_hint").c_str(),
                                  s_openDir, sizeof(s_openDir));
         const bool enterPressed = ImGui::IsKeyPressed(ImGuiKey_Enter, false) &&
                                   ImGui::IsItemFocused();
+        ImGui::SetCursorPos(ImVec2(x0 + contentW - openBtnW - browseW - 10.0f * s, y));
+        if (ImGui::Button(tr("common.browse").c_str(), ImVec2(browseW, 0.0f))) {
+            std::string picked;
+            if (platform::PickFolder(picked, tr("welcome.open_folder"))) {
+                std::snprintf(s_openDir, sizeof(s_openDir), "%s", picked.c_str());
+            }
+        }
         ImGui::SetCursorPos(ImVec2(x0 + contentW - openBtnW, y));
         if (ImGui::Button(tr("welcome.open").c_str(), ImVec2(openBtnW, 0.0f)) || enterPressed) {
             if (tryOpenProject(s_openDir)) enterEditor = true;
@@ -379,9 +388,18 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
         ImGui::TextUnformatted(tr("welcome.project_dir").c_str());
         y += labelH;
         ImGui::SetCursorPos(ImVec2(x0, y));
-        ImGui::SetNextItemWidth(contentW);
+        const float destBrowseW = 88.0f * s;
+        ImGui::SetNextItemWidth(contentW - destBrowseW - 10.0f * s);
         if (ImGui::InputText("##welcome_dest", s_dest, sizeof(s_dest))) {
             s_destTouched = true;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(tr("common.browse").c_str(), ImVec2(destBrowseW, 0.0f))) {
+            std::string picked;
+            if (platform::PickFolder(picked, tr("welcome.project_dir"))) {
+                std::snprintf(s_dest, sizeof(s_dest), "%s", picked.c_str());
+                s_destTouched = true;
+            }
         }
         y += ImGui::GetFrameHeight() + 22.0f * s;
 

@@ -67,15 +67,15 @@ set(GE_CORE_SOURCES
   src/render/GLRenderer.cpp
 )
 if(WIN32)
-  list(APPEND GE_CORE_SOURCES src/platform/CrashHandlerWin.cpp src/platform/HttpClientWin.cpp src/platform/ProcessWin.cpp)
+  list(APPEND GE_CORE_SOURCES src/platform/CrashHandlerWin.cpp src/platform/HttpClientWin.cpp src/platform/ProcessWin.cpp src/platform/DesktopWin.cpp)
 else()
-  list(APPEND GE_CORE_SOURCES src/platform/CrashHandlerPosix.cpp src/platform/HttpClientPosix.cpp src/platform/ProcessPosix.cpp)
+  list(APPEND GE_CORE_SOURCES src/platform/CrashHandlerPosix.cpp src/platform/HttpClientPosix.cpp src/platform/ProcessPosix.cpp src/platform/DesktopPosix.cpp)
 endif()
 
 add_library(ge_core STATIC ${GE_CORE_SOURCES})
 target_link_libraries(ge_core PUBLIC ge_options SDL2::SDL2-static)
 if(WIN32)
-  target_link_libraries(ge_core PUBLIC opengl32 dbghelp winhttp psapi)
+  target_link_libraries(ge_core PUBLIC opengl32 dbghelp winhttp psapi shell32 ole32 uuid)
 endif()
 
 # ---------------------------------------------------------------------------

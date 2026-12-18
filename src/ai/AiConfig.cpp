@@ -18,6 +18,57 @@ std::string GetEnvString(const char* name) {
 
 } // namespace
 
+const std::vector<AiProviderPreset>& BuiltinAiPresets() {
+    static const std::vector<AiProviderPreset> presets = {
+        {"deepseek", "openai_compat", "https://api.deepseek.com/v1", "deepseek-chat",
+         "https://platform.deepseek.com/api_keys", true, "ai.preset.deepseek.name",
+         "ai.preset.deepseek.desc"},
+        {"qwen", "openai_compat", "https://dashscope.aliyuncs.com/compatible-mode/v1",
+         "qwen-plus", "https://bailian.console.aliyun.com/", true, "ai.preset.qwen.name",
+         "ai.preset.qwen.desc"},
+        {"glm", "openai_compat", "https://open.bigmodel.cn/api/paas/v4", "glm-4-flash",
+         "https://open.bigmodel.cn/usercenter/apikeys", true, "ai.preset.glm.name",
+         "ai.preset.glm.desc"},
+        {"kimi", "openai_compat", "https://api.moonshot.cn/v1", "moonshot-v1-8k",
+         "https://platform.moonshot.cn/console/api-keys", true, "ai.preset.kimi.name",
+         "ai.preset.kimi.desc"},
+        {"siliconflow", "openai_compat", "https://api.siliconflow.cn/v1",
+         "Qwen/Qwen2.5-7B-Instruct", "https://cloud.siliconflow.cn/account/ak", true,
+         "ai.preset.siliconflow.name", "ai.preset.siliconflow.desc"},
+        {"openai", "openai_compat", "https://api.openai.com/v1", "gpt-4o-mini",
+         "https://platform.openai.com/api-keys", true, "ai.preset.openai.name",
+         "ai.preset.openai.desc"},
+        {"ollama", "openai_compat", "http://127.0.0.1:11434/v1", "qwen2.5-coder:7b", "", false,
+         "ai.preset.ollama.name", "ai.preset.ollama.desc"},
+        {"custom", "openai_compat", "", "", "", true, "ai.preset.custom.name",
+         "ai.preset.custom.desc"},
+    };
+    return presets;
+}
+
+AiProviderConfig MakeProviderFromPreset(const AiProviderPreset& preset, const std::string& apiKey) {
+    AiProviderConfig provider;
+    provider.id = preset.id;
+    provider.type = preset.type;
+    provider.name = preset.id;
+    provider.baseUrl = preset.baseUrl;
+    provider.model = preset.model;
+    provider.apiKey = apiKey;
+    return provider;
+}
+
+bool UpsertProvider(AiConfig& config, const AiProviderConfig& provider) {
+    if (provider.id.empty()) return false;
+    for (auto& existing : config.providers) {
+        if (existing.id == provider.id) {
+            existing = provider;
+            return true;
+        }
+    }
+    config.providers.push_back(provider);
+    return true;
+}
+
 AiConfig AiConfig::Default() {
     AiConfig config;
     AiProviderConfig mock;

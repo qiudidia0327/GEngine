@@ -113,8 +113,28 @@ BuildConfig BuildPipeline::DefaultConfigForProject(const std::string& projectRoo
         }
     }
     BuildConfig config = BuildConfig::Default(projectName);
-    if (!startScene.empty()) config.startScene = startScene;
+    if (!startScene.empty() && fs::IsRegularFile(fs::JoinPath(projectRoot, startScene))) {
+        config.startScene = startScene;
+    } else {
+        const std::vector<std::string> scenes = ListProjectScenes(projectRoot);
+        if (!scenes.empty()) config.startScene = scenes.front();
+    }
     return config;
+}
+
+std::vector<std::string> BuildPipeline::ListProjectScenes(const std::string& projectRoot) {
+    const std::string root = fs::Normalize(fs::Absolute(projectRoot));
+    std::vector<std::string> scenes;
+    const std::string assetsDir = fs::JoinPath(root, "assets");
+    if (!fs::IsDirectory(assetsDir)) return scenes;
+    for (const auto& file : fs::ListDirectory(assetsDir, true, ".gescene")) {
+        const std::string abs = fs::Normalize(fs::Absolute(file));
+        if (abs.size() <= root.size() + 1) continue;
+        scenes.push_back(abs.substr(root.size() + 1));
+    }
+    std::sort(scenes.begin(), scenes.end());
+    scenes.erase(std::unique(scenes.begin(), scenes.end()), scenes.end());
+    return scenes;
 }
 
 std::vector<std::string> BuildPipeline::CollectAssetFiles(const std::string& projectRoot) {

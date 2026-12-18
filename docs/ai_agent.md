@@ -170,7 +170,23 @@ Invoke-RestMethod -Uri "http://127.0.0.1:<port>/mcp/tools/call" -Method Post -He
 - 底部输入框 + 发送 / 停止（取消当前回合）。
 - 输出面板每行右键菜单「把这条错误发给 AI」：自动切到 AI 工作区并把该日志行作为消息发送。
 
-## 10. 测试（`tests/unit/TestAiAgent.cpp`，共 11 个，全部无头）
+## 9.1 新手连接向导与异步测试（阶段18）
+
+- **8 个内置预设**（`ai::BuiltinAiPresets()`，全部走 OpenAI 兼容 `/chat/completions`）：DeepSeek、通义千问（阿里云百炼）、智谱 GLM、Kimi（月之暗面）、硅基流动 SiliconFlow、OpenAI、本地 Ollama（`http://127.0.0.1:11434/v1`，无需 Key）、自定义 OpenAI 兼容（中转站/自建服务）。每个预设含默认 Base URL、模型、获取 Key 网址与是否需要 Key。
+- **配置生成**：`MakeProviderFromPreset(preset, apiKey)` 生成 `AiProviderConfig`；`UpsertProvider(config, provider)` 按 id 原地更新（保持列表顺序）或追加；`AiConfig::IsUsingMockProvider()` 判断当前是否离线模拟模式。
+- **异步连接测试**：`AiRuntime::StartConnectionTest(provider)` 在工作线程调用 `CreateProvider(provider)->TestConnection`，UI 通过 `ConnectionTestState()`（`Idle/Running/Success/Failed`）与 `ConnectionTestMessage()` 轮询；`Update()` 在完成后 join 线程；`ResetConnectionTest()` 在切换预设或保存后清空状态；`Shutdown()`/析构也会 join，保证网络请求不阻塞编辑器。
+- **AI 面板（新手友好）**：
+  - 当前为 Mock 时顶部显示横幅「当前使用离线模拟模式」+ 主按钮「连接真实 AI 模型」+「连接与高级设置」；
+  - 已配置真实 Provider 时显示「已连接：<名称> · <模型>」+「测试连接」+「连接与高级设置」；
+  - 空会话显示欢迎说明与 3 个快捷提问按钮（介绍场景 / 写旋转脚本 / 检查最近错误），点击即发送；
+  - 权限档位/上下文 chips/Token 预算/外部 IDE Bridge 全部收纳到「AI 连接向导」窗口底部的「高级设置」折叠区。
+- **「AI 连接向导」窗口**（`EditorContext::showAiConnect`，由 `EditorShell` 每帧调用 `DrawAiConnectWindow`）：
+  1. 服务商卡片网格（含「离线模拟 Mock」卡片可一键切回）；
+  2. 表单：Base URL、模型、API Key（密码框 + 显示开关）、获取 Key 页面（打开默认浏览器或复制网址）、高级环境变量 `api_key_env`；
+  3. 「测试连接」（异步，不阻塞 UI）、「保存并启用」（写入 `ai_config.local.json`、切换 active provider 并重建 Provider）、「取消」；本地校验：Base URL 必须 `http(s)://`、模型非空、需要 Key 的预设必须提供 Key 或有效环境变量。
+- **外部 IDE Bridge 引导**：开启后显示 `Endpoint: http://127.0.0.1:<port>/mcp`、Bearer Token，可复制 Endpoint / Token / 完整连接信息，并说明本服务提供 `POST /mcp`（JSON-RPC：initialize / tools/list / tools/call），只监听 127.0.0.1。
+
+## 10. 测试（`tests/unit/TestAiAgent.cpp`，共 12 个，全部无头）
 
 | 测试 | 覆盖 |
 |---|---|
@@ -185,6 +201,7 @@ Invoke-RestMethod -Uri "http://127.0.0.1:<port>/mcp/tools/call" -Method Post -He
 | `ai.context_builder_clips_and_respects_privacy` | 隐私总开关、节点/字符裁剪、敏感脚本跳过、chips 独立开关、错误日志收集 |
 | `ai.runtime_async_turn_bridge_toggle_and_budget` | AiRuntime Initialize/异步回合/权限与上下文切换/Bridge 开关/配置保存/紧预算配置拦截 |
 | `ai.editor_facade_applies_scene_proposals_and_actions` | 选中描述、活动脚本、set_property/create_node/add_component 提案应用与逐步撤销、未知动作/工具安全失败 |
+| `ai.presets_and_async_connection_test` | 8 个服务商预设字段/Key 需求/本地 Ollama 地址；`MakeProviderFromPreset`/`UpsertProvider` 顺序与去重；`AiRuntime::StartConnectionTest` 异步测试与状态轮询/重置 |
 
 ## 11. 预留与限制
 

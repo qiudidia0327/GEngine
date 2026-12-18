@@ -42,6 +42,8 @@ public:
                                                const std::string& gameName = "");
     // Project files to package (relative paths): "project.geproj" + files below assets/.
     static std::vector<std::string> CollectAssetFiles(const std::string& projectRoot);
+    // Project-relative .gescene files under assets/ (sorted, used by the export wizard).
+    static std::vector<std::string> ListProjectScenes(const std::string& projectRoot);
     // Path of the built GERuntime executable next to the current executable (empty if missing).
     static std::string FindRuntimeExecutable();
     static std::string ExecutableFileName(const BuildConfig& config);
