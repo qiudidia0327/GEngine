@@ -29,6 +29,17 @@ if (-not (Test-Path $exe)) {
     exit 1
 }
 
+# Windows loads DLLs from the executable directory first: make sure the portable MinGW
+# runtime DLLs sit next to GEEditor.exe, independent of PATH (fixes '找不到 xxx.dll').
+$exeDir = Split-Path -Parent $exe
+foreach ($dll in @('libstdc++-6.dll', 'libgcc_s_seh-1.dll', 'libwinpthread-1.dll')) {
+    $dst = Join-Path $exeDir $dll
+    $src = Join-Path $tc.MingwBin $dll
+    if (-not (Test-Path $dst) -and (Test-Path $src)) {
+        Copy-Item -LiteralPath $src -Destination $dst -Force
+    }
+}
+
 $editorArgs = @('--no-agent')
 if ($Project) { $editorArgs += @('--project', $Project) }
 if ($Scene) { $editorArgs += @('--scene', $Scene) }
