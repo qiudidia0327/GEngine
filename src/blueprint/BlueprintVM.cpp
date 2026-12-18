@@ -48,12 +48,21 @@ void BlueprintExecContext::Log(const std::string& message) {
 // ---------------------------------------------------------------------------
 BlueprintVM::BlueprintVM() = default;
 
-void BlueprintVM::Start(BlueprintGraph& graph) {
+void BlueprintVM::Start(BlueprintGraph& graph) { StartWithVariables(graph, {}); }
+
+void BlueprintVM::StartWithVariables(BlueprintGraph& graph,
+                                     const std::map<std::string, BlueprintValue>& overrides) {
     m_pending.clear();
     m_time = 0.0;
     m_running = true;
     m_lastError.clear();
     ResetVariables(graph);
+    for (const auto& kv : overrides) {
+        const BlueprintVariable* var = graph.FindVariable(kv.first);
+        const BlueprintValue value =
+            var != nullptr ? CoerceValue(kv.second, var->type) : kv.second;
+        m_variables[kv.first] = value;
+    }
     // Fire every flow.start node in graph order.
     std::vector<std::string> starts;
     for (const auto& node : graph.Nodes()) {

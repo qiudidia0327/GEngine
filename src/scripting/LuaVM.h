@@ -4,6 +4,8 @@
 #include <memory>
 #include <string>
 
+struct lua_State;
+
 namespace ge {
 
 class Scene;
@@ -51,6 +53,9 @@ public:
     uint64_t ScriptInstanceCount() const;
     double ElapsedTime() const;
     float LastDeltaTime() const;
+
+    // Raw Lua state for interop layers that only need the C API (nullptr when not initialized).
+    lua_State* LuaState();
 
     // Internal accessors used by LuaBindings.cpp (opaque to callers).
     struct Impl;

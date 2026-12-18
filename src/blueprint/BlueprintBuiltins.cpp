@@ -1,8 +1,10 @@
 #include "blueprint/BlueprintNodeRegistry.h"
 
+#include "blueprint/BlueprintLuaInterop.h"
 #include "blueprint/BlueprintVM.h"
 #include "core/ErrorCode.h"
 #include "log/Logger.h"
+#include "scripting/LuaVM.h"
 
 #include <cmath>
 
@@ -271,6 +273,48 @@ void RegisterBuiltinBlueprintNodes(BlueprintNodeRegistry& reg) {
                                  return BlueprintValue::String(ctx.GetInput(node, "a").AsString() +
                                                                ctx.GetInput(node, "b").AsString());
                              }));
+
+    // ---- script interop (stage 11): blueprint -> Lua ----
+    reg.Register(MakeExecDef(
+        "lua.call", "script", "Call Lua",
+        "Calls a Lua function from a script file; up to two return values are exposed on result/result2.",
+        {In("script", PinType::String, BlueprintValue::String("")),
+         In("function", PinType::String, BlueprintValue::String("")),
+         In("arg1", PinType::Any), In("arg2", PinType::Any), In("arg3", PinType::Any),
+         In("arg4", PinType::Any)},
+        {Out("then", PinType::Exec), Out("ok", PinType::Bool, BlueprintValue::Bool(false)),
+         Out("result", PinType::Any), Out("result2", PinType::Any),
+         Out("error", PinType::String, BlueprintValue::String(""))},
+        [](BlueprintExecContext& ctx, BlueprintNode& node) {
+            auto setOutput = [&node](const char* pinName, const BlueprintValue& value) {
+                if (BlueprintPin* pin = node.FindOutput(pinName)) pin->value = value;
+            };
+            const std::string script = ctx.GetInput(node, "script").AsString();
+            const std::string function = ctx.GetInput(node, "function").AsString();
+            std::vector<BlueprintValue> args;
+            args.reserve(4);
+            args.push_back(ctx.GetInput(node, "arg1"));
+            args.push_back(ctx.GetInput(node, "arg2"));
+            args.push_back(ctx.GetInput(node, "arg3"));
+            args.push_back(ctx.GetInput(node, "arg4"));
+
+            bool ok = false;
+            std::string error;
+            std::vector<BlueprintValue> results;
+            LuaVM* vm = BlueprintLuaRuntime::Get().ActiveVM();
+            if (vm == nullptr || !vm->IsInitialized()) {
+                error = "lua.call: LuaVM is not available";
+                GE_WARN("interop", ErrorCode::ScriptRuntimeError, error.c_str());
+            } else {
+                ok = BlueprintLuaRuntime::Get().CallLuaFunction(*vm, script, function, args,
+                                                                results, &error);
+            }
+            setOutput("ok", BlueprintValue::Bool(ok));
+            setOutput("result", results.size() > 0 ? results[0] : BlueprintValue::Float(0.0));
+            setOutput("result2", results.size() > 1 ? results[1] : BlueprintValue::Float(0.0));
+            setOutput("error", BlueprintValue::String(ok ? std::string() : error));
+            ctx.Continue(node, "then");
+        }));
 }
 
 } // namespace ge

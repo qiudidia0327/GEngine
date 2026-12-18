@@ -29,6 +29,17 @@ ge.stop_all_sounds()
 Stops all playing sounds.
 
 
+## blueprint
+
+### `ge.run_blueprint`
+
+ge.run_blueprint(path, variables?)
+
+Loads and runs a .gebp blueprint flow; an optional table overrides blueprint variables before the flow starts.
+
+Parameters: `path: string`, `variables?: table`
+
+
 ## core
 
 ### `ge.log`

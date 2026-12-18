@@ -66,3 +66,4 @@ runtime / build（打包）
 - ADR-003（阶段1）：日志同时写控制台与文件；headless/agent 模式日志文件为 `logs/agent_<pid>.log`，不覆盖用户日志；内置 200 条环形缓冲供崩溃时落盘。
 - ADR-004（阶段9）：蓝图编辑器所有数据修改均封装为 `ICommand` 进入 `UndoStack`；画布交互绘制拆分到 `BlueprintEditorDraw.cpp`，`BlueprintEditor` 本体不依赖 ImGui，可无头单测。
 - ADR-005（阶段10）：Lua 代码编辑器以 `CodeEditor` 封装 ImGuiColorTextEdit（经典 `std::regex` 分支，内置 Lua 语言定义），`MultiTabCodeEditor` 负责多标签/保存/热重载/错误跳转；文本编辑以“保存点合并”的 `ScriptEditCommand` 进入全局 `UndoStack`（撤销/重做前先冲刷待提交编辑，关闭标签时清理该文档历史），补全数据仅来自 `LuaApiRegistry`；保存时用 `LuaVM::CheckSyntax` 仅编译不执行以标红错误行并记录 `path:line`，输出面板双击通过 `EditorContext::jumpToScriptLocation` 跳转。
+- ADR-006（阶段11）：蓝图↔Lua 互通置于 `ge_blueprint`（依赖 `ge_scripting`，保持单向依赖）：`lua.call` 节点经 `BlueprintLuaRuntime` 调用缓存于 Lua registry 的隔离脚本环境（生命周期绑定 lua_State，关闭安全）；Lua 侧 `ge.run_blueprint` 由 `BlueprintModule` 在 `ScriptModule` 之后注册绑定，`StartWithVariables` 支持启动前变量覆盖与类型强制，延迟流由模块 `OnUpdate` 逐帧 `Tick`；类型转换在 `BlueprintLuaInterop` 中基于 raw Lua C API 实现，Vec2/Vec3 ↔ `{x,y,z}` 表。

@@ -110,6 +110,10 @@ void LuaVM::Shutdown() {
 
 bool LuaVM::IsInitialized() const { return m_impl && m_impl->initialized; }
 
+lua_State* LuaVM::LuaState() {
+    return (m_impl && m_impl->initialized) ? m_impl->lua.lua_state() : nullptr;
+}
+
 void LuaVM::SetScene(Scene* scene) { m_impl->scene = scene; }
 Scene* LuaVM::GetScene() const { return m_impl->scene; }
 

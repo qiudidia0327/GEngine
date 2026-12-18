@@ -36,6 +36,20 @@
         "signature": "ge.stop_all_sounds()"
       }
     ],
+    "blueprint": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Loads and runs a .gebp blueprint flow; an optional table overrides blueprint variables before the flow starts.",
+        "name": "ge.run_blueprint",
+        "params": [
+          "path: string",
+          "variables?: table"
+        ],
+        "returns": "boolean",
+        "signature": "ge.run_blueprint(path, variables?)"
+      }
+    ],
     "core": [
       {
         "api_version": "1.0",

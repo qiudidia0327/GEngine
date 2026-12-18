@@ -2,6 +2,16 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [v0.9.0] - 2026-12-18
+
+### Added
+- 阶段11 互通模块 `blueprint/BlueprintLuaInterop`：`PushBlueprintValue` / `ReadLuaValue` 实现 `BlueprintValue` ↔ Lua 值双向转换（Bool/Int/Float/String 精确映射，Lua 5.4 整数子类型保留；Vec2/Vec3 ↔ `{x,y,z}` 表并兼容数组表；按引脚类型强制转换）
+- 蓝图→Lua：`lua.call` 节点（category `script`：script/function/arg1..4 输入，then/ok/result/result2/error 输出）；`BlueprintLuaRuntime::CallLuaFunction` 在注册表缓存隔离脚本环境（每脚本 `__index=_G`，跨调用保持状态，可清缓存重载），保护调用捕获错误不崩溃，错误写入 `error` 引脚并继续流程
+- Lua→蓝图：`ge.run_blueprint(path, variables?)`（元数据进入 `LuaApiRegistry` → 补全/文档/AI）；`BlueprintLuaRuntime::RunBlueprint` 加载 `.gebp`、按蓝图变量类型强制覆盖变量（`BlueprintVM::StartWithVariables`）并启动流程；延迟流由 `Tick(dt)` 推进（`BlueprintModule` 每帧驱动），支持 `ActiveRunCount` 与打印日志捕获
+- `BlueprintModule`（`RegisterBlueprintModule`，main_editor 在 ScriptModule 之后注册）：向 LuaVM 注册蓝图互通绑定、绑定 `lua.call` 活动 VM、每帧推进延迟蓝图流，反序 Shutdown 安全释放；`LuaVM::LuaState()` 暴露 raw lua_State 供互操作层使用
+- 文档：重新生成 `docs/lua_api.md`（36 API）与 `docs/blueprint_nodes.md`（25 节点含 `lua.call`）
+- 测试：71 个全绿（新增 3 个互通测试：全类型转换往返/强制转换/表映射、蓝图 `lua.call` 调 Lua 含环境缓存/错误隔离/Vec 转换/无 VM 降级、Lua 调用 `ge.run_blueprint` 含变量覆盖分支/延迟流 Tick/错误路径）
+
 ## [v0.8.0] - 2026-12-18
 
 ### Added

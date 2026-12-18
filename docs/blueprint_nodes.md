@@ -50,6 +50,12 @@ API version: 1.0
 | `math.less` | Less | 是 | False | a:Float, b:Float | result:Bool | a < b |
 | `math.equal` | Equal | 是 | False | a:Float, b:Float | result:Bool | a == b |
 
+## script
+
+| 类型 | 标题 | 纯函数 | Exec 输入 | 输入引脚 | 输出引脚 | 说明 |
+|---|---|---|---|---|---|---|
+| `lua.call` | Call Lua | 否 | True | exec:Exec, script:String, function:String, arg1:Any, arg2:Any, arg3:Any, arg4:Any | then:Exec, ok:Bool, result:Any, result2:Any, error:String | Calls a Lua function from a script file; up to two return values are exposed on result/result2. |
+
 ## string
 
 | 类型 | 标题 | 纯函数 | Exec 输入 | 输入引脚 | 输出引脚 | 说明 |

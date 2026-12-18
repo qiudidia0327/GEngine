@@ -3,6 +3,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 
+#include "blueprint/BlueprintModule.h"
 #include "core/Application.h"
 #include "core/CommandLine.h"
 #include "core/CrashHandler.h"
@@ -100,6 +101,7 @@ int main(int argc, char** argv) {
     ge::Application app(opts);
     ge::RegisterDefaultEngineModules(app);
     ge::RegisterScriptingModule(app);
+    ge::RegisterBlueprintModule(app);
     ge::editor::RegisterEditorShell(app);
     ge::editor::RegisterEditorModules(app);
     if (!app.Initialize(argv0)) {

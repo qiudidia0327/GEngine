@@ -3,6 +3,7 @@
 #include "blueprint/BlueprintGraph.h"
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -47,6 +48,10 @@ public:
 
     // Starts the graph: resets variables to their defaults and fires every "flow.start" node.
     void Start(BlueprintGraph& graph);
+    // Like Start(), but overrides variables (coerced to the declared variable types) after
+    // defaults are reset and before any flow.start node runs (Lua -> blueprint interop).
+    void StartWithVariables(BlueprintGraph& graph,
+                            const std::map<std::string, BlueprintValue>& overrides);
     // Stops execution and drops pending delayed continuations.
     void Stop();
     // Advances VM time and fires due delayed continuations.

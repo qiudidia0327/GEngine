@@ -488,6 +488,68 @@
         "type": "math.equal"
       }
     ],
+    "script": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Calls a Lua function from a script file; up to two return values are exposed on result/result2.",
+        "inputs": [
+          {
+            "name": "exec",
+            "type": "Exec"
+          },
+          {
+            "name": "script",
+            "type": "String"
+          },
+          {
+            "name": "function",
+            "type": "String"
+          },
+          {
+            "name": "arg1",
+            "type": "Any"
+          },
+          {
+            "name": "arg2",
+            "type": "Any"
+          },
+          {
+            "name": "arg3",
+            "type": "Any"
+          },
+          {
+            "name": "arg4",
+            "type": "Any"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "then",
+            "type": "Exec"
+          },
+          {
+            "name": "ok",
+            "type": "Bool"
+          },
+          {
+            "name": "result",
+            "type": "Any"
+          },
+          {
+            "name": "result2",
+            "type": "Any"
+          },
+          {
+            "name": "error",
+            "type": "String"
+          }
+        ],
+        "pure": false,
+        "title": "Call Lua",
+        "type": "lua.call"
+      }
+    ],
     "string": [
       {
         "api_version": "1.0",

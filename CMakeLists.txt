@@ -184,9 +184,15 @@ set(GE_BLUEPRINT_SOURCES
   src/blueprint/BlueprintBuiltins.cpp
   src/blueprint/BlueprintVM.cpp
   src/blueprint/BlueprintSerializer.cpp
+  src/blueprint/BlueprintLuaInterop.cpp
+  src/blueprint/BlueprintModule.cpp
 )
 add_library(ge_blueprint STATIC ${GE_BLUEPRINT_SOURCES})
 target_link_libraries(ge_blueprint PUBLIC ge_core ge_scene ge_scripting)
+if(NOT MSVC)
+  # BlueprintLuaInterop.cpp includes LuaVMInternal.h (sol2 headers).
+  target_compile_options(ge_blueprint PRIVATE -Wno-template-body)
+endif()
 
 # ---------------------------------------------------------------------------
 # ge_imgui: Dear ImGui (docking) + SDL2 / OpenGL3 backends

@@ -14,7 +14,7 @@
 - [x] 8 Godot 风格编辑器外壳：菜单栏、Dock 布局、工作区切换、Play 控件、GodotTheme、输出面板
 - [x] 9 蓝图编辑器：画布/节点库/连线/框选多选/复制粘贴/右键菜单/属性面板/运行预览/撤销重做/`.gebp` 存读
 - [x] 10 内置 Lua 脚本编辑器：ImGuiColorTextEdit 封装 CodeEditor、多标签/文件列表、Lua 高亮、行号/当前行/括号匹配/Tab 4 空格、查找替换、Ctrl+Z/Y、LuaApiRegistry 补全弹窗、保存时语法检查标红错误行、输出面板双击跳转、保存后热重载
-- [ ] 11 互通模块：CallLua 节点、Lua 加载/运行蓝图、类型转换
+- [x] 11 互通模块：`lua.call` 节点（蓝图→Lua，环境缓存/多返回值/错误隔离）、`ge.run_blueprint`（Lua→蓝图，变量覆盖/延迟流 Tick）、`BlueprintValue` ↔ Lua 值/表双向类型转换
 - [ ] 12 场景编辑器
 - [ ] 13 预制体系统
 - [ ] 14 着色器与材质
