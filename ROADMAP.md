@@ -11,7 +11,7 @@
 - [x] 5 组件系统：Component/Sprite/Mesh/Material/Box2D/Audio
 - [x] 6 Lua 绑定层：LuaVM、sol2、LuaApiRegistry、异常隔离、示例 `.gelua`
 - [x] 7 蓝图底层：图结构/解释 VM/节点注册表/JSON/变量
-- [ ] 8 Godot 风格编辑器外壳：菜单栏、Dock 布局、工作区切换、Play 控件、GodotTheme、输出面板
+- [x] 8 Godot 风格编辑器外壳：菜单栏、Dock 布局、工作区切换、Play 控件、GodotTheme、输出面板
 - [ ] 9 蓝图编辑器
 - [ ] 10 内置 Lua 脚本编辑器
 - [ ] 11 互通模块：CallLua 节点、Lua 加载/运行蓝图、类型转换
@@ -26,7 +26,7 @@
 - [x] 1.9 Git 仓库初始化、`.gitignore`、commit/tag 规范
 - [x] 2.1 错误码枚举、崩溃 minidump、日志滚动、`docs/error_codes.md`
 - [x] 2.2 测试金字塔骨架：`GE_TEST`、smoke、集成测试目录、统一隔离入口
-- [ ] 8.1 快捷键管理器与 `docs/shortcuts.md`、帮助面板
+- [x] 8.1 快捷键管理器与 `docs/shortcuts.md`、帮助面板
 - [ ] 12.1 性能基准场景与 `--benchmark` JSON 输出、基线文档
 - [ ] 13.1 两个项目模板 + 新建工程向导
 - [ ] 14.1 `format_version` 迁移链、Lua/蓝图 `api_version` 与废弃 Warn

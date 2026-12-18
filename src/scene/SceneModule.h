@@ -30,11 +30,22 @@ public:
     void SetScene(std::unique_ptr<Scene> scene);
     const std::string& LoadedPath() const { return m_loadedPath; }
 
+    // Editor play controls: when editorStopped the scene/physics are not simulated
+    // (editing mode). Headless/runtime runs keep default SimulationEnabled=true.
+    void SetSimulationEnabled(bool enabled) { m_simEnabled = enabled; }
+    bool IsSimulationEnabled() const { return m_simEnabled; }
+    void SetSimulationPaused(bool paused) { m_simPaused = paused; }
+    bool IsSimulationPaused() const { return m_simPaused; }
+    // Stops simulation, clears the scene and reloads the scene file (editor Stop button).
+    void ResetScene();
+
 private:
     std::unique_ptr<Scene> m_scene;
     std::string m_requestedScenePath;
     std::string m_loadedPath;
     bool m_initialized = false;
+    bool m_simEnabled = true;
+    bool m_simPaused = false;
 };
 
 // Registers the standard engine modules (SceneModule) on an Application.

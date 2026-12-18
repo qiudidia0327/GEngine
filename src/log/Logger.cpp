@@ -121,6 +121,14 @@ void Logger::SetRotation(size_t maxFileBytes, int maxHistoryFiles) {
     m_maxHistory = maxHistoryFiles;
 }
 
+void Logger::SetOutputSink(
+    std::function<void(Level, int code, const std::string& module, const std::string& message,
+                       const std::string& rawLine)>
+        sink) {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_sink = std::move(sink);
+}
+
 void Logger::RotateIfNeededLocked() {
     if (m_file == nullptr) return;
     if (m_writtenBytes <= m_maxBytes) return;
@@ -182,6 +190,9 @@ void Logger::WriteLineLocked(Level level, const char* module, int code, const st
         std::fflush(m_file);
         m_writtenBytes += n;
         RotateIfNeededLocked();
+    }
+    if (m_sink) {
+        m_sink(level, code, module != nullptr ? module : "?", message, line);
     }
 }
 

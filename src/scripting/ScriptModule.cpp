@@ -20,6 +20,13 @@ bool ScriptModule::OnInitialize(Application& app) {
     return true;
 }
 
+void ScriptModule::StopScripts() {
+    if (m_sceneStarted && m_sceneModule != nullptr && m_vm.IsInitialized()) {
+        m_vm.StopScene(m_sceneModule->GetScene());
+    }
+    m_sceneStarted = false;
+}
+
 void ScriptModule::OnShutdown() {
     if (m_vm.IsInitialized()) {
         if (m_sceneStarted && m_sceneModule != nullptr) {
@@ -33,11 +40,14 @@ void ScriptModule::OnShutdown() {
 
 void ScriptModule::OnFixedUpdate(float fixedDt) {
     if (m_sceneModule == nullptr || !m_vm.IsInitialized()) return;
-    m_vm.FixedUpdateScene(m_sceneModule->GetScene(), fixedDt);
+    SceneModule* sm = m_sceneModule;
+    if (!sm->IsSimulationEnabled() || sm->IsSimulationPaused()) return;
+    m_vm.FixedUpdateScene(sm->GetScene(), fixedDt);
 }
 
 void ScriptModule::OnUpdate(float dt) {
     if (m_sceneModule == nullptr || !m_vm.IsInitialized()) return;
+    if (!m_sceneModule->IsSimulationEnabled() || m_sceneModule->IsSimulationPaused()) return;
     Scene& scene = m_sceneModule->GetScene();
     if (!m_sceneStarted && scene.IsStarted()) {
         m_vm.SetScene(&scene);

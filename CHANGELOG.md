@@ -2,6 +2,16 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [v0.6.0] - 2026-12-18
+
+### Added
+- 阶段8 Godot 风格编辑器外壳 `ge_editor`：ImGui docking（v1.91.9b-docking + SDL2/OpenGL3 后端）、`EditorShell`（菜单栏、工作区标签 场景/2D/3D/蓝图/脚本/AI、Gizmo 工具按钮、▶暂停■ 运行控件、状态栏、Dock 默认布局：左场景树/文件系统、右检查器、底部输出/调试/资源/搜索、中央工作区，布局保存 `imgui.ini`）、Play 编辑双模式（Play 锁定场景树，Stop 重置场景与脚本）
+- `GodotTheme` 统一主题（#1b2027/#232a33/#4e88c7、8px 圆角/6px 窗口圆角、颜色全部集中管理，中文字体回退 Noto Sans SC/微软雅黑/黑体）
+- 面板：场景树（选中/激活标记）、文件系统（资源过滤）、检查器（只读属性/组件）、输出（颜色分级+过滤+清空， Logger 新增进程内 sink）、调试器（Warn/Error）、资源统计、搜索；快捷键浮窗与关于窗
+- 8.1 `ShortcutManager`：4.8 全部快捷键注册、上下文优先级、冲突检测标红、改键持久化 `user_settings.json`、`docs/shortcuts.md`
+- `UndoStack`/`ICommand` 命令模式撤销（统一栈）；`I18n` 框架 + `assets/i18n/zh-CN.json` / `en-US.json` 与 `tr()`
+- 测试：61 个全绿（新增 5 个编辑器测试：主题色/样式、Undo/Redo 栈、快捷键默认表/冲突/重绑/持久化、i18n 切换与回退、Play 状态机）
+
 ## [v0.5.0] - 2026-12-18
 
 ### Added

@@ -81,14 +81,14 @@ void SceneModule::SetScene(std::unique_ptr<Scene> scene) {
 }
 
 void SceneModule::OnFixedUpdate(float fixedDt) {
-    if (!m_initialized || !m_scene) return;
+    if (!m_initialized || !m_scene || !m_simEnabled || m_simPaused) return;
     // Physics advances on the fixed timestep, independent from frame rate.
     Physics2D::Get().Step(fixedDt);
     m_scene->FixedUpdate(fixedDt);
 }
 
 void SceneModule::OnUpdate(float dt) {
-    if (!m_initialized || !m_scene) return;
+    if (!m_initialized || !m_scene || !m_simEnabled || m_simPaused) return;
     m_scene->Update(dt);
     AudioSystem::Get().Update();
 }
@@ -97,6 +97,21 @@ void SceneModule::OnRender(float dt) {
     (void)dt;
     if (!m_initialized || !m_scene) return;
     m_scene->Render();
+}
+
+void SceneModule::ResetScene() {
+    if (!m_scene) return;
+    m_simPaused = false;
+    Physics2D::Get().Clear();
+    m_scene->Clear();
+    if (!m_loadedPath.empty() && fs::Exists(m_loadedPath)) {
+        ErrorCode err = ErrorCode::Ok;
+        if (!SceneSerializer::LoadFromFile(*m_scene, m_loadedPath, &err)) {
+            GE_WARNF("scene", ErrorCode::SceneParseFailed,
+                     "Failed to reload scene '%s' on reset (code %d)", m_loadedPath.c_str(),
+                     ToInt(err));
+        }
+    }
 }
 
 void RegisterDefaultEngineModules(Application& app) {

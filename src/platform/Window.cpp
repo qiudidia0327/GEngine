@@ -93,6 +93,7 @@ void Window::PollEvents() {
     if (m_window == nullptr) return;
     SDL_Event event;
     while (SDL_PollEvent(&event) != 0) {
+        if (m_eventHook) m_eventHook(event);
         Input::Get().ProcessSdlEvent(event);
         if (event.type == SDL_QUIT) {
             m_shouldClose = true;

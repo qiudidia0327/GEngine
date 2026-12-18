@@ -1,0 +1,403 @@
+#define SDL_MAIN_HANDLED
+#include "editor/shell/EditorShell.h"
+
+#include "core/Application.h"
+#include "core/ErrorCode.h"
+#include "core/Version.h"
+#include "editor/i18n/I18n.h"
+#include "editor/panels/Panels.h"
+#include "editor/theme/GodotTheme.h"
+#include "log/Logger.h"
+#include "platform/FileSystem.h"
+#include "platform/Paths.h"
+#include "scene/SceneModule.h"
+#include "scene/SceneSerializer.h"
+#include "scripting/ScriptModule.h"
+
+#include "imgui.h"
+#include "imgui_impl_opengl3.h"
+#include "imgui_impl_sdl2.h"
+#include "imgui_internal.h"
+
+#include <SDL.h>
+
+#include <cmath>
+#include <string>
+
+namespace ge::editor {
+
+namespace {
+constexpr float kToolbarHeight = 38.0f;
+constexpr float kStatusBarHeight = 24.0f;
+} // namespace
+
+void RegisterEditorShell(Application& app) {
+    app.RegisterModule(std::make_unique<EditorShell>());
+}
+
+bool EditorShell::OnInitialize(Application& app) {
+    I18n::Get().Initialize("zh-CN");
+
+    m_ctx.app = &app;
+    m_ctx.sceneModule = app.FindModule<SceneModule>();
+    m_ctx.scriptModule = app.FindModule<ScriptModule>();
+
+    if (app.IsHeadless()) {
+        m_active = false;
+        return true;
+    }
+    Window* window = app.GetWindow();
+    if (window == nullptr || !window->HasGL()) {
+        GE_WARN("editor", ErrorCode::WindowInitFailed,
+                "EditorShell requires a window with a GL context; running without UI");
+        m_active = false;
+        return true;
+    }
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.IniFilename = "imgui.ini";
+
+    theme::GodotTheme::Apply();
+    theme::GodotTheme::LoadFonts();
+
+    ImGui_ImplSDL2_InitForOpenGL(static_cast<SDL_Window*>(window->NativeHandle()),
+                                 window->GLContext());
+    ImGui_ImplOpenGL3_Init("#version 330");
+    window->SetEventHook([](const SDL_Event& event) { ImGui_ImplSDL2_ProcessEvent(&event); });
+
+    // Editor starts in editing mode: simulation is stopped until the user presses Play.
+    if (m_ctx.sceneModule != nullptr) m_ctx.sceneModule->SetSimulationEnabled(false);
+    m_ctx.playState = PlayState::Stopped;
+
+    RegisterShortcuts();
+    m_ctx.shortcuts.LoadFromFile(fs::JoinPath(paths::ProjectRoot(), "user_settings.json"));
+
+    log::Logger::Get().SetOutputSink([this](log::Level level, int code, const std::string& module,
+                                            const std::string& message, const std::string& raw) {
+        m_ctx.AddLog(level, code, module, message, raw);
+    });
+
+    m_active = true;
+    GE_INFO("editor", ErrorCode::Ok, "EditorShell initialized (Godot-style docking layout)");
+    return true;
+}
+
+void EditorShell::OnShutdown() {
+    if (!m_active) {
+        log::Logger::Get().SetOutputSink(nullptr);
+        return;
+    }
+    log::Logger::Get().SetOutputSink(nullptr);
+    m_ctx.shortcuts.SaveToFile(fs::JoinPath(paths::ProjectRoot(), "user_settings.json"));
+    if (Window* window = m_ctx.app != nullptr ? m_ctx.app->GetWindow() : nullptr) {
+        window->SetEventHook(nullptr);
+    }
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplSDL2_Shutdown();
+    ImGui::DestroyContext();
+    m_active = false;
+}
+
+void EditorShell::RegisterShortcuts() {
+    ShortcutManager& sm = m_ctx.shortcuts;
+    sm.RegisterDefaults();
+    sm.SetAction("save", [this]() {
+        if (m_saveHandler) {
+            m_saveHandler(m_ctx, false);
+        } else if (m_ctx.sceneModule != nullptr) {
+            SceneSerializer::SaveToFile(m_ctx.sceneModule->GetScene(),
+                                        fs::JoinPath(paths::ProjectRoot(),
+                                                     "assets/scenes/smoke.gescene"));
+            m_ctx.statusMessage = tr("menu.file.save");
+        }
+    });
+    sm.SetAction("save_as", [this]() {
+        if (m_saveHandler) m_saveHandler(m_ctx, true);
+    });
+    sm.SetAction("undo", [this]() {
+        if (m_ctx.undo.Undo()) m_ctx.statusMessage = std::string("Undo: ") + m_ctx.undo.RedoName();
+    });
+    sm.SetAction("redo", [this]() {
+        if (m_ctx.undo.Redo()) m_ctx.statusMessage = std::string("Redo: ") + m_ctx.undo.UndoName();
+    });
+    sm.SetAction("play", [this]() { m_ctx.Play(); });
+    sm.SetAction("pause", [this]() { m_ctx.PauseResume(); });
+    sm.SetAction("stop", [this]() { m_ctx.Stop(); });
+    for (int i = 0; i < static_cast<int>(Workspace::Count); ++i) {
+        const std::string id = "workspace_" + std::to_string(i + 1);
+        sm.SetAction(id, [this, i]() { m_ctx.SetWorkspace(static_cast<Workspace>(i)); });
+    }
+}
+
+void EditorShell::BuildDefaultLayout(unsigned int dockId, const ImGuiViewport* viewport) {
+    ImGui::DockBuilderRemoveNode(dockId);
+    ImGui::DockBuilderAddNode(dockId, ImGuiDockNodeFlags_DockSpace);
+    ImGui::DockBuilderSetNodeSize(dockId, viewport->WorkSize);
+    ImGuiID mainId = dockId;
+    const ImGuiID leftId = ImGui::DockBuilderSplitNode(mainId, ImGuiDir_Left, 0.20f, nullptr, &mainId);
+    const ImGuiID bottomId = ImGui::DockBuilderSplitNode(mainId, ImGuiDir_Down, 0.28f, nullptr, &mainId);
+    const ImGuiID rightId = ImGui::DockBuilderSplitNode(mainId, ImGuiDir_Right, 0.26f, nullptr, &mainId);
+    const ImGuiID leftBottomId =
+        ImGui::DockBuilderSplitNode(leftId, ImGuiDir_Down, 0.35f, nullptr, nullptr);
+    ImGui::DockBuilderDockWindow(tr("panel.scene_tree").c_str(), leftId);
+    ImGui::DockBuilderDockWindow(tr("panel.file_system").c_str(), leftBottomId);
+    ImGui::DockBuilderDockWindow(tr("panel.inspector").c_str(), rightId);
+    ImGui::DockBuilderDockWindow(tr("panel.output").c_str(), bottomId);
+    ImGui::DockBuilderDockWindow(tr("panel.debugger").c_str(), bottomId);
+    ImGui::DockBuilderDockWindow(tr("panel.resources").c_str(), bottomId);
+    ImGui::DockBuilderDockWindow(tr("panel.search").c_str(), bottomId);
+    ImGui::DockBuilderDockWindow(tr("panel.workspace").c_str(), mainId);
+    ImGui::DockBuilderFinish(dockId);
+}
+
+void EditorShell::DrawMainMenuBar() {
+    if (!ImGui::BeginMainMenuBar()) return;
+    if (ImGui::BeginMenu(tr("menu.file").c_str())) {
+        if (ImGui::MenuItem(tr("menu.file.new").c_str(), "Ctrl+N")) m_ctx.statusMessage = tr("menu.file.new");
+        if (ImGui::MenuItem(tr("menu.file.open").c_str(), "Ctrl+O")) m_ctx.statusMessage = tr("menu.file.open");
+        ImGui::Separator();
+        if (ImGui::MenuItem(tr("menu.file.save").c_str(), "Ctrl+S")) m_ctx.shortcuts.Trigger("save");
+        if (ImGui::MenuItem(tr("menu.file.save_as").c_str(), "Ctrl+Shift+S")) {
+            m_ctx.shortcuts.Trigger("save_as");
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem(tr("menu.file.exit").c_str(), "Alt+F4")) {
+            if (m_ctx.app != nullptr) m_ctx.app->Quit(0);
+        }
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu(tr("menu.edit").c_str())) {
+        if (ImGui::MenuItem(tr("menu.edit.undo").c_str(), "Ctrl+Z", false, m_ctx.undo.CanUndo())) {
+            m_ctx.undo.Undo();
+        }
+        if (ImGui::MenuItem(tr("menu.edit.redo").c_str(), "Ctrl+Y", false, m_ctx.undo.CanRedo())) {
+            m_ctx.undo.Redo();
+        }
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu(tr("menu.scene").c_str())) {
+        if (ImGui::MenuItem(tr("play.run").c_str(), "F5")) m_ctx.Play();
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu(tr("menu.project").c_str())) {
+        if (ImGui::MenuItem(tr("menu.file.open").c_str(), "Ctrl+O")) m_ctx.statusMessage = tr("menu.file.open");
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu(tr("menu.debug").c_str())) {
+        if (ImGui::MenuItem(tr("play.run").c_str(), "F5")) m_ctx.Play();
+        if (ImGui::MenuItem(tr("play.pause").c_str(), "F7")) m_ctx.PauseResume();
+        if (ImGui::MenuItem(tr("play.stop").c_str(), "F6")) m_ctx.Stop();
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu(tr("menu.editor").c_str())) {
+        ImGui::MenuItem("ImGui Metrics", nullptr, &m_ctx.showImGuiMetrics);
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu(tr("menu.help").c_str())) {
+        if (ImGui::MenuItem(tr("menu.help.shortcuts").c_str())) m_ctx.showShortcutsWindow = true;
+        if (ImGui::MenuItem(tr("menu.help.about").c_str())) m_ctx.showAboutWindow = true;
+        ImGui::EndMenu();
+    }
+    ImGui::EndMainMenuBar();
+}
+
+void EditorShell::DrawToolbar(const ImGuiViewport* viewport, float topOffset, float height) {
+    ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x, viewport->Pos.y + topOffset));
+    ImGui::SetNextWindowSize(ImVec2(viewport->Size.x, height));
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                                   ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
+                                   ImGuiWindowFlags_NoSavedSettings |
+                                   ImGuiWindowFlags_NoDocking |
+                                   ImGuiWindowFlags_NoBringToFrontOnFocus;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 4.0f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, theme::GodotTheme::BaseColor());
+    if (ImGui::Begin("##GodotToolbar", nullptr, flags)) {
+        // ---- gizmo tool buttons (left) ----
+        const char* toolLabels[4] = {"Q", "W", "E", "R"};
+        for (int i = 0; i < 4; ++i) {
+            if (i > 0) ImGui::SameLine();
+            const bool active = (m_ctx.gizmoMode == i);
+            if (active) ImGui::PushStyleColor(ImGuiCol_Button, theme::GodotTheme::AccentColor());
+            if (ImGui::Button(toolLabels[i])) m_ctx.gizmoMode = i;
+            if (active) ImGui::PopStyleColor();
+        }
+        ImGui::SameLine();
+        ImGui::Checkbox("Snap", &m_ctx.gizmoSnap);
+
+        // ---- workspace tabs (center-ish) ----
+        ImGui::SameLine();
+        ImGui::SetCursorPosX(viewport->Size.x * 0.32f);
+        for (int i = 0; i < static_cast<int>(Workspace::Count); ++i) {
+            const Workspace ws = static_cast<Workspace>(i);
+            if (i > 0) ImGui::SameLine();
+            const bool active = m_ctx.workspace == ws;
+            if (active) ImGui::PushStyleColor(ImGuiCol_Button, theme::GodotTheme::AccentColor());
+            if (ImGui::Button(tr(WorkspaceKey(ws)).c_str())) m_ctx.SetWorkspace(ws);
+            if (active) ImGui::PopStyleColor();
+        }
+
+        // ---- play controls (right) ----
+        const float controlsWidth = 150.0f;
+        ImGui::SameLine();
+        ImGui::SetCursorPosX(viewport->Size.x - controlsWidth);
+        ImGui::PushStyleColor(ImGuiCol_Button, theme::GodotTheme::SuccessColor());
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.05f, 0.08f, 0.05f, 1.0f));
+        if (ImGui::Button(m_ctx.playState == PlayState::Stopped ? "Play" : "Restart")) m_ctx.Play();
+        ImGui::PopStyleColor(2);
+        ImGui::SameLine();
+        if (ImGui::Button(m_ctx.playState == PlayState::Paused ? "Resume" : "Pause")) {
+            m_ctx.PauseResume();
+        }
+        ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Button, theme::GodotTheme::ErrorColor());
+        if (ImGui::Button("Stop")) m_ctx.Stop();
+        ImGui::PopStyleColor();
+    }
+    ImGui::End();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
+}
+
+void EditorShell::DrawDockHost(const ImGuiViewport* viewport, float topOffset,
+                               float statusHeight) {
+    ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x, viewport->Pos.y + topOffset));
+    ImGui::SetNextWindowSize(
+        ImVec2(viewport->Size.x, viewport->Size.y - topOffset - statusHeight));
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                                   ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
+                                   ImGuiWindowFlags_NoSavedSettings |
+                                   ImGuiWindowFlags_NoBringToFrontOnFocus |
+                                   ImGuiWindowFlags_NoDocking;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, theme::GodotTheme::BaseColor());
+    ImGui::Begin("##GodotDockHost", nullptr, flags);
+    const ImGuiID dockId = ImGui::GetID("GodotMainDockSpace");
+    if (!m_layoutBuilt) {
+        BuildDefaultLayout(dockId, viewport);
+        m_layoutBuilt = true;
+    }
+    ImGui::DockSpace(dockId, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_PassthruCentralNode);
+    ImGui::End();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(2);
+}
+
+void EditorShell::DrawWorkspace() {
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    const bool open = ImGui::Begin(tr("panel.workspace").c_str(), nullptr,
+                                   ImGuiWindowFlags_NoScrollbar);
+    ImGui::PopStyleVar();
+    if (open) {
+        const int idx = static_cast<int>(m_ctx.workspace);
+        if (idx >= 0 && idx < static_cast<int>(Workspace::Count) &&
+            m_ctx.workspaceContent[idx]) {
+            m_ctx.workspaceContent[idx](m_ctx);
+        } else {
+            // Stage 8: placeholder content per workspace (replaced by editors in later stages).
+            static const char* kPlaceholderKeys[] = {
+                "placeholder.scene2d", "placeholder.scene2d", "placeholder.scene3d",
+                "placeholder.blueprint", "placeholder.script", "placeholder.ai"};
+            const char* key = "placeholder.scene2d";
+            if (idx >= 0 && idx < 6) key = kPlaceholderKeys[idx];
+            const ImVec2 avail = ImGui::GetContentRegionAvail();
+            const std::string text = tr(key);
+            const ImVec2 textSize = ImGui::CalcTextSize(text.c_str());
+            ImGui::SetCursorPos(ImVec2((avail.x - textSize.x) * 0.5f, (avail.y - textSize.y) * 0.5f));
+            ImGui::TextUnformatted(text.c_str());
+            if (m_ctx.workspace == Workspace::Scene && m_ctx.sceneModule != nullptr) {
+                ImGui::SetCursorPos(ImVec2(16.0f, 16.0f));
+                ImGui::Text("Scene: %s  (%d nodes)", m_ctx.sceneModule->GetScene().Name().c_str(),
+                            static_cast<int>(m_ctx.sceneModule->GetScene().NodeCount()));
+            }
+        }
+    }
+    ImGui::End();
+}
+
+void EditorShell::DrawStatusBar(const ImGuiViewport* viewport, float statusHeight) {
+    ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x, viewport->Pos.y + viewport->Size.y - statusHeight));
+    ImGui::SetNextWindowSize(ImVec2(viewport->Size.x, statusHeight));
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                                   ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
+                                   ImGuiWindowFlags_NoSavedSettings |
+                                   ImGuiWindowFlags_NoDocking |
+                                   ImGuiWindowFlags_NoBringToFrontOnFocus;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 3.0f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, theme::GodotTheme::PanelHeaderColor());
+    if (ImGui::Begin("##GodotStatusBar", nullptr, flags)) {
+        ImVec4 stateColor = theme::GodotTheme::TextDimColor();
+        if (m_ctx.playState == PlayState::Playing) stateColor = theme::GodotTheme::SuccessColor();
+        else if (m_ctx.playState == PlayState::Paused) stateColor = theme::GodotTheme::WarnColor();
+        ImGui::TextColored(stateColor, "%s", tr(PlayStateKey(m_ctx.playState)).c_str());
+        ImGui::SameLine();
+        const float fps = (m_ctx.app != nullptr) ? m_ctx.app->GetTime().FPS() : 0.0f;
+        ImGui::Text("| %s: %.0f", tr("status.fps").c_str(), fps);
+        ImGui::SameLine();
+        const int nodes = m_ctx.sceneModule != nullptr
+                              ? static_cast<int>(m_ctx.sceneModule->GetScene().NodeCount())
+                              : 0;
+        ImGui::Text("| %s: %d", tr("status.nodes").c_str(), nodes);
+        ImGui::SameLine();
+        ImGui::Text("| %s: %s", tr("status.selected").c_str(),
+                    m_ctx.selectedNode != nullptr ? m_ctx.selectedNode->Name().c_str() : "-");
+        const size_t errors = m_ctx.RecentErrorCount();
+        if (errors > 0) {
+            ImGui::SameLine();
+            ImGui::TextColored(theme::GodotTheme::ErrorColor(), "| Errors: %d",
+                               static_cast<int>(errors));
+        }
+        ImGui::SameLine();
+        ImGui::TextDisabled("| GEngine v%s", kEngineVersion);
+        if (!m_ctx.statusMessage.empty()) {
+            ImGui::SameLine();
+            ImGui::TextDisabled("| %s", m_ctx.statusMessage.c_str());
+        }
+    }
+    ImGui::End();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
+}
+
+void EditorShell::OnUpdate(float dt) {
+    (void)dt;
+    if (!m_active) return;
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplSDL2_NewFrame();
+    ImGui::NewFrame();
+
+    m_ctx.shortcuts.Process();
+
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    DrawMainMenuBar();
+    const float menuHeight = ImGui::GetFrameHeight();
+    DrawToolbar(viewport, menuHeight, kToolbarHeight);
+    DrawDockHost(viewport, menuHeight + kToolbarHeight, kStatusBarHeight);
+
+    DrawSceneTreePanel(m_ctx);
+    DrawFileSystemPanel(m_ctx);
+    DrawInspectorPanel(m_ctx);
+    DrawOutputPanel(m_ctx);
+    DrawDebuggerPanel(m_ctx);
+    DrawResourcePanel(m_ctx);
+    DrawSearchPanel(m_ctx);
+    DrawWorkspace();
+    DrawShortcutsWindow(m_ctx);
+    DrawAboutWindow(m_ctx);
+    if (m_ctx.showImGuiMetrics) ImGui::ShowMetricsWindow(&m_ctx.showImGuiMetrics);
+    DrawStatusBar(viewport, kStatusBarHeight);
+
+    ImGui::Render();
+}
+
+void EditorShell::OnRender(float dt) {
+    (void)dt;
+    if (!m_active) return;
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+}
+
+} // namespace ge::editor

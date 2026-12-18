@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
 #include <mutex>
 #include <string>
 
@@ -72,6 +73,11 @@ public:
     const std::string& FilePath() const { return m_filePath; }
     size_t WrittenBytes() const { return m_writtenBytes; }
 
+    // Optional in-process sink receiving every emitted line (used by the editor output panel).
+    // The sink must not call Logger APIs (it is invoked with the logger mutex held).
+    void SetOutputSink(std::function<void(Level, int code, const std::string& module,
+                                          const std::string& message, const std::string& rawLine)> sink);
+
 private:
     void RotateIfNeededLocked();
     void WriteLineLocked(Level level, const char* module, int code, const std::string& message);
@@ -85,6 +91,9 @@ private:
     size_t m_maxBytes = 10u * 1024u * 1024u;
     int m_maxHistory = 5;
     size_t m_writtenBytes = 0;
+    std::function<void(Level, int code, const std::string& module, const std::string& message,
+                       const std::string& rawLine)>
+        m_sink;
 };
 
 // ---- Crash-safe ring buffer of the most recent formatted log lines ----

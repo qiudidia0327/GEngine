@@ -82,3 +82,23 @@ else()
   FetchContent_MakeAvailable(sol2)
   set(GE_SOL2_INCLUDE_DIR "${sol2_SOURCE_DIR}/include" CACHE PATH "" FORCE)
 endif()
+
+# ---- Dear ImGui docking branch (v1.91.9b-docking); sources compiled into ge_imgui ----
+if(GE_DEPS_CACHE_DIR AND IS_DIRECTORY "${GE_DEPS_CACHE_DIR}/imgui")
+  set(GE_IMGUI_DIR "${GE_DEPS_CACHE_DIR}/imgui" CACHE PATH "" FORCE)
+  message(STATUS "[ge_deps] imgui: using cached source ${GE_IMGUI_DIR}")
+else()
+  if(GE_DEPS_MIRROR)
+    FetchContent_Declare(imgui
+      URL "${GE_DEPS_MIRROR}https://github.com/ocornut/imgui/archive/refs/tags/v1.91.9b-docking.tar.gz"
+      SOURCE_SUBDIR "ge_no_build"
+      DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+  else()
+    FetchContent_Declare(imgui
+      URL "https://github.com/ocornut/imgui/archive/refs/tags/v1.91.9b-docking.tar.gz"
+      SOURCE_SUBDIR "ge_no_build"
+      DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+  endif()
+  FetchContent_MakeAvailable(imgui)
+  set(GE_IMGUI_DIR "${imgui_SOURCE_DIR}" CACHE PATH "" FORCE)
+endif()

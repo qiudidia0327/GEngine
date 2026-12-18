@@ -189,6 +189,39 @@ add_library(ge_blueprint STATIC ${GE_BLUEPRINT_SOURCES})
 target_link_libraries(ge_blueprint PUBLIC ge_core ge_scene ge_scripting)
 
 # ---------------------------------------------------------------------------
+# ge_imgui: Dear ImGui (docking) + SDL2 / OpenGL3 backends
+# ---------------------------------------------------------------------------
+add_library(ge_imgui STATIC
+  ${GE_IMGUI_DIR}/imgui.cpp
+  ${GE_IMGUI_DIR}/imgui_draw.cpp
+  ${GE_IMGUI_DIR}/imgui_tables.cpp
+  ${GE_IMGUI_DIR}/imgui_widgets.cpp
+  ${GE_IMGUI_DIR}/imgui_demo.cpp
+  ${GE_IMGUI_DIR}/backends/imgui_impl_sdl2.cpp
+  ${GE_IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
+)
+target_include_directories(ge_imgui PUBLIC ${GE_IMGUI_DIR} ${GE_IMGUI_DIR}/backends)
+target_link_libraries(ge_imgui PUBLIC ge_options SDL2::SDL2-static)
+if(WIN32)
+  target_link_libraries(ge_imgui PUBLIC opengl32)
+endif()
+
+# ---------------------------------------------------------------------------
+# ge_editor: Godot-style shell, theme, shortcuts, undo, i18n, panels
+# ---------------------------------------------------------------------------
+set(GE_EDITOR_LIB_SOURCES
+  src/editor/theme/GodotTheme.cpp
+  src/editor/shortcuts/ShortcutManager.cpp
+  src/editor/undo/UndoStack.cpp
+  src/editor/i18n/I18n.cpp
+  src/editor/shell/EditorContext.cpp
+  src/editor/shell/EditorShell.cpp
+  src/editor/panels/Panels.cpp
+)
+add_library(ge_editor STATIC ${GE_EDITOR_LIB_SOURCES})
+target_link_libraries(ge_editor PUBLIC ge_imgui ge_core ge_resource ge_audio ge_scene ge_scripting ge_blueprint)
+
+# ---------------------------------------------------------------------------
 # GEEditor executable
 # ---------------------------------------------------------------------------
 set(GE_EDITOR_SOURCES
@@ -206,7 +239,7 @@ endif()
 add_executable(GEEditor ${GE_EDITOR_SOURCES})
 target_include_directories(GEEditor PRIVATE ${CMAKE_SOURCE_DIR}/tests)
 target_compile_definitions(GEEditor PRIVATE GE_ENABLE_TESTS=$<BOOL:${GE_ENABLE_TESTS}>)
-target_link_libraries(GEEditor PRIVATE ge_core ge_resource ge_audio ge_scene ge_scripting ge_blueprint)
+target_link_libraries(GEEditor PRIVATE ge_editor ge_core ge_resource ge_audio ge_scene ge_scripting ge_blueprint)
 
 if(GE_ENABLE_TESTS)
   add_custom_target(ge_tests COMMENT "GE_TEST suite is built into GEEditor")

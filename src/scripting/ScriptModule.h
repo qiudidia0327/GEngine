@@ -24,9 +24,13 @@ public:
     void OnFixedUpdate(float fixedDt) override;
     void OnUpdate(float dt) override;
     void OnRender(float dt) override;
+    bool IsSceneScriptsStarted() const { return m_sceneStarted; }
 
     LuaVM& GetVM() { return m_vm; }
     const LuaVM& GetVM() const { return m_vm; }
+
+    // Editor stop button: fires OnDestroy for running scripts and allows a fresh start.
+    void StopScripts();
 
 private:
     LuaVM m_vm;

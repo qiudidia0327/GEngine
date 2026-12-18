@@ -1,0 +1,20 @@
+#pragma once
+
+#include "editor/shell/EditorContext.h"
+
+namespace ge::editor {
+
+// Dock panels of the Godot-style editor shell (all UI code lives in src/editor/).
+void DrawSceneTreePanel(EditorContext& ctx);
+void DrawFileSystemPanel(EditorContext& ctx);
+void DrawInspectorPanel(EditorContext& ctx);
+void DrawOutputPanel(EditorContext& ctx);
+void DrawDebuggerPanel(EditorContext& ctx);
+void DrawResourcePanel(EditorContext& ctx);
+void DrawSearchPanel(EditorContext& ctx);
+
+// Floating windows opened from the Help menu.
+void DrawShortcutsWindow(EditorContext& ctx);
+void DrawAboutWindow(EditorContext& ctx);
+
+} // namespace ge::editor

@@ -1,0 +1,48 @@
+#pragma once
+
+#include "imgui.h"
+
+namespace ge::editor::theme {
+
+// Godot 4 inspired dark theme for the editor (single source of truth for UI colors/metrics).
+// Panels must read colors/metrics from here instead of hardcoding their own values.
+struct GodotTheme {
+    // ---- palette (base #1b2027, panel #232a33, accent #4e88c7) ----
+    static ImVec4 BaseColor();        // #1b2027 editor background
+    static ImVec4 PanelColor();       // #232a33 panels
+    static ImVec4 PanelHeaderColor(); // #2a323d panel title bars
+    static ImVec4 AccentColor();      // #4e88c7 Godot blue
+    static ImVec4 AccentHover();      // #5e97d6
+    static ImVec4 AccentActive();     // #3f76b3
+    static ImVec4 TextColor();        // #d5dde8
+    static ImVec4 TextDimColor();     // #8c98a9
+    static ImVec4 BorderColor();      // #12161c
+    static ImVec4 SuccessColor();     // #6fbf73 (play)
+    static ImVec4 WarnColor();        // #e0b04a
+    static ImVec4 ErrorColor();       // #e06c75
+    static ImVec4 SelectionColor();   // #4e88c7 @ 35%
+    static ImVec4 SeparatorColor();   // #1e242c
+
+    // ---- metrics ----
+    static constexpr float kWindowRounding = 6.0f;
+    static constexpr float kFrameRounding = 4.0f;
+    static constexpr float kChildRounding = 4.0f;
+    static constexpr float kGrabRounding = 4.0f;
+    static constexpr float kTabRounding = 4.0f;
+    static constexpr float kPanelPadding = 8.0f;
+    static constexpr float kFramePaddingX = 6.0f;
+    static constexpr float kFramePaddingY = 3.0f;
+    static constexpr float kItemSpacingX = 6.0f;
+    static constexpr float kItemSpacingY = 4.0f;
+    static constexpr float kScrollbarSize = 12.0f;
+    static constexpr float kFontSize = 15.0f; // ~13px Godot feel scaled for Windows DPI
+
+    // Applies the theme to the current ImGui context (style metrics + colors).
+    static void Apply();
+
+    // Loads the preferred CJK-capable font (Noto Sans SC / Microsoft YaHei / SimHei fallback),
+    // or the default ImGui font when none is available. Call once after ImGui::CreateContext.
+    static void LoadFonts(float sizePixels = kFontSize);
+};
+
+} // namespace ge::editor::theme

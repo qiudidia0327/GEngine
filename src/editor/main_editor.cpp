@@ -8,6 +8,7 @@
 #include "core/CrashHandler.h"
 #include "core/ErrorCode.h"
 #include "core/Version.h"
+#include "editor/shell/EditorShell.h"
 #include "log/Logger.h"
 #include "platform/Paths.h"
 #include "scene/SceneModule.h"
@@ -98,6 +99,7 @@ int main(int argc, char** argv) {
     ge::Application app(opts);
     ge::RegisterDefaultEngineModules(app);
     ge::RegisterScriptingModule(app);
+    ge::editor::RegisterEditorShell(app);
     if (!app.Initialize(argv0)) {
         return 1;
     }

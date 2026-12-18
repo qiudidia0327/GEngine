@@ -1,8 +1,10 @@
 #pragma once
 
+#include <functional>
 #include <string>
 
 struct SDL_Window;
+union SDL_Event;
 
 namespace ge {
 
@@ -45,12 +47,16 @@ public:
     void SetTitle(const std::string& title);
     void SetVSync(bool enabled);
 
+    // Optional hook invoked for every raw SDL event (used by the ImGui SDL2 backend).
+    void SetEventHook(std::function<void(const SDL_Event&)> hook) { m_eventHook = std::move(hook); }
+
 private:
     SDL_Window* m_window = nullptr;
     void* m_glContext = nullptr;
     bool m_shouldClose = false;
     int m_width = 0;
     int m_height = 0;
+    std::function<void(const SDL_Event&)> m_eventHook;
 };
 
 } // namespace ge
