@@ -98,9 +98,9 @@
 
 | 错误码 | 名称 | 含义 | 常见原因 | 修复建议 |
 |---|---|---|---|---|
-| 8001 | `BuildConfigInvalid` | `.gebuild` 配置无效 | 缺字段 | 重新生成导出配置 |
-| 8002 | `BuildStageFailed` | 打包阶段失败 | 资源依赖缺失 | 查看打包日志 |
-| 8003 | `BuildPackageFailed` | 打包产物失败 | 磁盘/权限 | 检查输出目录 |
+| 8001 | `BuildConfigInvalid` | `.gebuild` 配置无效 | JSON 损坏、字段类型错误、缺名称/起始场景或 `format_version` 过高 | 用 `BuildConfig::LoadFromFile` 错误信息修正配置 |
+| 8002 | `BuildStageFailed` | 打包阶段失败 | 起始场景不存在或越出工程根、`GERuntime` 未构建、复制可执行文件/读取资产失败 | 先构建 `GERuntime`；检查 `start_scene` 与 `output_dir` |
+| 8003 | `BuildPackageFailed` | 打包产物失败 | `.gepak` 写入/读取/解压失败、条目路径非法或重复、导出后无头 smoke 验证未通过 | 查看 `logs/build_<name>.log` 与 `.gepak` 完整度；确认导出运行时能通过 `--headless --smoke` |
 
 ## 9xxx 未知 / 测试
 

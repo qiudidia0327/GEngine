@@ -16,13 +16,17 @@ struct AppOptions {
     bool showVersion = false;    // --version
     std::string projectDir;      // --project <dir>
     std::string scenePath;       // --scene <file>
-    std::string exportTemplate;  // --export <name> (packaging, stage 16)
+    std::string exportTemplate;  // --export <name|file.gebuild> (packaging, stage 16)
+    std::string pakPath;         // --pak <file.gepak> (runtime package)
     int frames = -1;             // --frames <n> (headless frame budget; default 60)
     int testTimeoutSec = 30;     // --test-timeout <sec>
     bool noEditor = false;       // --runtime: run as runtime (no editor UI) even in GEEditor
 
     // Any non-interactive mode: never create windows / touch real input.
-    bool IsHeadless() const { return headless || agentMode || runTests || smoke || benchmark || crashTest; }
+    bool IsHeadless() const {
+        return headless || agentMode || runTests || smoke || benchmark || crashTest ||
+               !exportTemplate.empty();
+    }
 };
 
 AppOptions ParseCommandLine(int argc, char** argv);

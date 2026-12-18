@@ -5,6 +5,8 @@
 
 #include "benchmark/Benchmark.h"
 #include "blueprint/BlueprintModule.h"
+#include "build/BuildConfig.h"
+#include "build/BuildPipeline.h"
 #include "core/Application.h"
 #include "core/CommandLine.h"
 #include "core/CrashHandler.h"
@@ -119,6 +121,60 @@ int RunBenchmarkMode(const ge::AppOptions& opts, const char* argv0) {
     return 0;
 }
 
+// Runs the stage-16 packaging pipeline (--export <name|file.gebuild>) headlessly:
+// validates .gebuild, packs project.geproj + assets into .gepak, copies GERuntime and
+// verifies the exported game with a hidden --headless --smoke run. Prints JSON summary.
+int RunExportMode(const ge::AppOptions& opts, const char* argv0) {
+    ge::paths::Initialize(argv0, opts.projectDir);
+    const std::string logsDir = ge::paths::EnsureDir(ge::paths::LogsDir());
+    const std::string logFile =
+        logsDir + "/agent_" + std::to_string(ge::CurrentProcessId()) + ".log";
+    ge::log::Logger::Get().Init(logFile, true, ge::log::Level::Trace);
+    ge::log::Logger::Get().SetRotation(10u * 1024u * 1024u, 5);
+
+    ge::CrashHandler::Options crash;
+    crash.logDir = logsDir;
+    crash.headless = true;
+    crash.enabled = true;
+    ge::CrashHandler::Install(crash);
+
+    const std::string projectRoot = ge::paths::ProjectRoot();
+    const std::string arg = opts.exportTemplate;
+    ge::BuildConfig config;
+    std::string configPath = ge::BuildPipeline::ResolveConfigPath(projectRoot, arg);
+    if (!configPath.empty()) {
+        std::string message;
+        ge::ErrorCode err = ge::ErrorCode::Ok;
+        if (!ge::BuildConfig::LoadFromFile(configPath, config, &err, &message)) {
+            const nlohmann::json fail = {{"ok", false},
+                                         {"error", ge::ToInt(err)},
+                                         {"message", message},
+                                         {"config", configPath}};
+            std::printf("%s\n", fail.dump(2).c_str());
+            ge::CrashHandler::Uninstall();
+            ge::log::Logger::Get().Shutdown();
+            return 1;
+        }
+    } else {
+        const bool looksLikeName = !arg.empty() && arg.find('/') == std::string::npos &&
+                                   arg.find('\\') == std::string::npos;
+        config = ge::BuildPipeline::DefaultConfigForProject(projectRoot,
+                                                            looksLikeName ? arg : std::string());
+        if (config.name == "MyGame" && looksLikeName) config.name = arg;
+        config.NormalizeAndValidate(nullptr);
+    }
+
+    ge::BuildResult result;
+    ge::BuildPipeline::Export(config, projectRoot, result);
+    const nlohmann::json summary = result.ToJson();
+    std::printf("%s\n", summary.dump(2).c_str());
+    GE_INFOF("build", ge::ErrorCode::Ok, "Export mode finished: ok=%d log='%s'",
+             result.ok ? 1 : 0, result.logPath.c_str());
+    ge::CrashHandler::Uninstall();
+    ge::log::Logger::Get().Shutdown();
+    return result.ok ? 0 : 1;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -137,6 +193,9 @@ int main(int argc, char** argv) {
     }
     if (opts.crashTest) {
         return RunCrashTest(argv0);
+    }
+    if (!opts.exportTemplate.empty()) {
+        return RunExportMode(opts, argv0);
     }
     if (opts.benchmark) {
         return RunBenchmarkMode(opts, argv0);

@@ -527,7 +527,7 @@ GE_TEST(ai, permission_tiers_and_auto_approve) {
     ProjectRootGuard rootGuard(projectDir);
 
     Scene scene("PermScene");
-    Node* player = scene.CreateNode("Player");
+    scene.CreateNode("Player");
     UndoStack undo;
     editor::SceneEditor sceneEditor;
     sceneEditor.SetUndoStack(&undo);

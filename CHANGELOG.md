@@ -2,6 +2,17 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [v0.14.0] - 2026-12-18
+
+### Added
+- 阶段16 打包导出 `ge_build`：`BuildConfig`（`.gebuild` JSON `format_version=1`：`name`/`start_scene`/`output_dir`/`executable_name`/`verify_run`，清洗可执行名、字段校验、`BuildConfigInvalid=8001`）；`PakArchive`（`.gepak` 归档 magic `GEPAK1\r\n` + 版本 + 排序索引 + 数据区；条目路径安全校验拒绝绝对路径/`..`/重复；损坏/截断/错误 magic 返回 `BuildPackageFailed=8003`；`Write/ReadIndex/ReadFile/ExtractAll`）
+- `BuildPipeline` 一键导出：校验起始场景在工程内且存在 → 定位 `GERuntime` → 收集 `project.geproj`（缺失时合成）与 `assets/**` 全文件 → 复制运行时可执行文件并随包复制 MinGW 运行时 DLL（`libstdc++-6.dll`/`libgcc_s_seh-1.dll`/`libwinpthread-1.dll`）→ 写 `.gepak` → 可选 `platform::RunProcessHidden` 隐藏 smoke 校验（退出码 0 + 日志包含 `SMOKE PASS`/`Loaded scene`）→ 始终写构建日志 `logs/build_<name>.log`；`BuildResult::ToJson`
+- 独立运行时目标 `GERuntime`（`src/runtime/main_runtime.cpp`）：不链接 `ge_editor`/`ge_imgui`/`ge_ai`；启动自动发现同目录 `.gepak`（或 `--pak`）并解压到 `<exeDir>/.gepak_cache/<stem>/`（只读时回退临时目录），将解压目录设为 `ProjectRoot` 完成**路径重映射**（场景/脚本/资源相对路径一致），也支持同目录松散工程；新增 `--pak <file>` 命令行参数
+- CLI：`GEEditor --headless --export <name|file.gebuild> [--project dir]` 无头导出并输出 JSON 摘要（退出码 0/1）；编辑器菜单「项目 → 导出游戏…」导出对话框（各字段 + 校验开关 + 结果/日志路径）；`CMake` 中 `GEEditor` 依赖 `GERuntime` 同步构建；版本号更新为 `0.14.0`；`docs/packaging.md`
+- 16.1 编辑器工具：`AssetImport` 资源导入分级校验（贴图 stb_image / OBJ tinyobjloader / 音频 miniaudio；Error/Warn/Tip 规则；`SaveSettings` 生成 `<asset>.geimport`；`LoadSettings`）；菜单「文件 → 导入资源…」资源导入向导窗口；`UpdateChecker` 只读更新检查（语义化版本比较、`update_url` 保存在 `user_settings.json` 且合并保留其他键、本地/远程失败仅静默 Warn 不弹窗不安装）；菜单「帮助 → 检查更新」；`Onboarding` 首次启动 5 步新手引导（状态存 `user_settings.json` 的 `onboarding` 键，支持跳过/完成/从帮助菜单重看，首次启动自动弹出）；语言切换菜单（编辑器→语言，`I18n::SetLanguage` 并持久化 `language`）
+- 16.1 平台抽象预留：新增 `platform/Process.h` + `ProcessWin.cpp`（当前进程 id、psapi 峰值内存、隐藏子进程 `RunProcessHidden`：CREATE_NO_WINDOW + IDLE_PRIORITY_CLASS + Job Object 1GB/120s CPU/KILL_ON_JOB_CLOSE + 超时终止）/ `ProcessPosix.cpp`（预留 stub）与 `platform/GLHeaders.h`；移除 `core/Application.cpp`/`CommandLine.cpp`/`benchmark/Benchmark.cpp`/`render/GLRenderer.cpp` 对 `windows.h` 的直接包含（CommandLine/Benchmark 改走 platform 抽象，GL 走 `platform/GLHeaders.h`）；CMake 增加 `[ge_platform]` 分支提示与 `GE_PLATFORM_LINUX=1` 预留（POSIX 源文件已接入）；测试扫描 `src/`（排除 `platform/`）确认无 Windows API 泄漏；`docs/editor_tools.md`
+- 测试：106 个全绿（新增 8 个 `packaging.*` 测试：`.gebuild` 配置校验、`.gepak` 往返/解压/路径安全/损坏拒绝、资源导入分级与 `.geimport`、真实模板一键导出独立 exe+pak+smoke 日志校验+DLL 随包+失败分支、CLI `--export` 隐藏进程、本地版本服务器只读更新检查与静默失败、新手引导状态合并持久化、i18n key 一致/语言切换/平台隔离扫描/CMake 分支）
+
 ## [v0.13.0] - 2026-12-18
 
 ### Added

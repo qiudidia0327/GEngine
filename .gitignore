@@ -1,8 +1,8 @@
-# ---- Build outputs ----
-build/
-build_agent/
+# ---- Build outputs (root-level only: src/build/ is engine source code) ----
+/build/
+/build_agent/
 cmake-build-*/
-out/
+/out/
 
 # ---- Local portable toolchain (not part of repo) ----
 .toolchain/

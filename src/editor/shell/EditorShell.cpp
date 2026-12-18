@@ -6,6 +6,7 @@
 #include "core/Version.h"
 #include "editor/i18n/I18n.h"
 #include "editor/ai_panel/AiPanel.h"
+#include "editor/onboarding/Onboarding.h"
 #include "editor/panels/Panels.h"
 #include "editor/theme/GodotTheme.h"
 #include "log/Logger.h"
@@ -15,6 +16,7 @@
 #include "scene/SceneSerializer.h"
 #include "scripting/ScriptModule.h"
 
+#include "nlohmann/json.hpp"
 #include "imgui.h"
 #include "imgui_impl_opengl3.h"
 #include "imgui_impl_sdl2.h"
@@ -30,6 +32,32 @@ namespace ge::editor {
 namespace {
 constexpr float kToolbarHeight = 38.0f;
 constexpr float kStatusBarHeight = 24.0f;
+
+std::string UserSettingsPath() {
+    return fs::JoinPath(paths::ProjectRoot(), "user_settings.json");
+}
+
+std::string LoadLanguageSetting() {
+    std::string text;
+    if (!fs::ReadTextFile(UserSettingsPath(), text)) return "zh-CN";
+    const nlohmann::json doc = nlohmann::json::parse(text, nullptr, false);
+    if (!doc.is_discarded() && doc.is_object() && doc.contains("language") &&
+        doc["language"].is_string()) {
+        return doc["language"].get<std::string>();
+    }
+    return "zh-CN";
+}
+
+void SaveLanguageSetting(const std::string& language) {
+    nlohmann::json doc = nlohmann::json::object();
+    std::string existing;
+    if (fs::Exists(UserSettingsPath()) && fs::ReadTextFile(UserSettingsPath(), existing)) {
+        const nlohmann::json parsed = nlohmann::json::parse(existing, nullptr, false);
+        if (!parsed.is_discarded() && parsed.is_object()) doc = parsed;
+    }
+    doc["language"] = language;
+    fs::WriteTextFile(UserSettingsPath(), doc.dump(2) + "\n");
+}
 } // namespace
 
 void RegisterEditorShell(Application& app) {
@@ -37,7 +65,7 @@ void RegisterEditorShell(Application& app) {
 }
 
 bool EditorShell::OnInitialize(Application& app) {
-    I18n::Get().Initialize("zh-CN");
+    I18n::Get().Initialize(LoadLanguageSetting());
 
     m_ctx.app = &app;
     m_ctx.sceneModule = app.FindModule<SceneModule>();
@@ -76,6 +104,8 @@ bool EditorShell::OnInitialize(Application& app) {
 
     RegisterShortcuts();
     m_ctx.shortcuts.LoadFromFile(fs::JoinPath(paths::ProjectRoot(), "user_settings.json"));
+    Onboarding::Get().LoadFromFile(UserSettingsPath());
+    m_ctx.showOnboarding = Onboarding::Get().ShouldShowOnFirstRun();
 
     log::Logger::Get().SetOutputSink([this](log::Level level, int code, const std::string& module,
                                             const std::string& message, const std::string& raw) {
@@ -169,6 +199,10 @@ void EditorShell::DrawMainMenuBar() {
     if (!ImGui::BeginMainMenuBar()) return;
     if (ImGui::BeginMenu(tr("menu.file").c_str())) {
         if (ImGui::MenuItem(tr("menu.file.new").c_str(), "Ctrl+N")) m_ctx.showProjectWizard = true;
+        if (ImGui::MenuItem(tr("menu.file.import").c_str())) {
+            m_ctx.importAssetPath = m_ctx.selectedAssetPath;
+            m_ctx.showImportWizard = true;
+        }
         if (ImGui::MenuItem(tr("menu.file.open").c_str(), "Ctrl+O")) m_ctx.statusMessage = tr("menu.file.open");
         ImGui::Separator();
         if (ImGui::MenuItem(tr("menu.file.save").c_str(), "Ctrl+S")) m_ctx.shortcuts.Trigger("save");
@@ -199,6 +233,7 @@ void EditorShell::DrawMainMenuBar() {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu(tr("menu.project").c_str())) {
+        if (ImGui::MenuItem(tr("menu.project.export").c_str())) m_ctx.showExportDialog = true;
         if (ImGui::MenuItem(tr("menu.file.open").c_str(), "Ctrl+O")) m_ctx.statusMessage = tr("menu.file.open");
         ImGui::EndMenu();
     }
@@ -209,6 +244,18 @@ void EditorShell::DrawMainMenuBar() {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu(tr("menu.editor").c_str())) {
+        if (ImGui::BeginMenu(tr("menu.editor.language").c_str())) {
+            const std::string& lang = I18n::Get().Language();
+            if (ImGui::MenuItem(tr("menu.editor.lang_zh").c_str(), nullptr, lang == "zh-CN")) {
+                I18n::Get().SetLanguage("zh-CN");
+                SaveLanguageSetting("zh-CN");
+            }
+            if (ImGui::MenuItem(tr("menu.editor.lang_en").c_str(), nullptr, lang == "en-US")) {
+                I18n::Get().SetLanguage("en-US");
+                SaveLanguageSetting("en-US");
+            }
+            ImGui::EndMenu();
+        }
         ImGui::MenuItem("ImGui Metrics", nullptr, &m_ctx.showImGuiMetrics);
         ImGui::EndMenu();
     }
@@ -217,6 +264,11 @@ void EditorShell::DrawMainMenuBar() {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu(tr("menu.help").c_str())) {
+        if (ImGui::MenuItem(tr("menu.help.guide").c_str())) {
+            Onboarding::Get().ResetForReplay();
+            m_ctx.showOnboarding = true;
+        }
+        if (ImGui::MenuItem(tr("menu.help.check_updates").c_str())) RunUpdateCheckAction(m_ctx);
         if (ImGui::MenuItem(tr("menu.help.shortcuts").c_str())) m_ctx.showShortcutsWindow = true;
         if (ImGui::MenuItem(tr("menu.help.about").c_str())) m_ctx.showAboutWindow = true;
         ImGui::EndMenu();
@@ -413,6 +465,9 @@ void EditorShell::OnUpdate(float dt) {
     DrawShortcutsWindow(m_ctx);
     DrawAboutWindow(m_ctx);
     DrawProjectWizard(m_ctx);
+    DrawImportWizard(m_ctx);
+    DrawExportDialog(m_ctx);
+    DrawOnboardingWindow(m_ctx);
     if (m_ctx.showImGuiMetrics) ImGui::ShowMetricsWindow(&m_ctx.showImGuiMetrics);
     DrawStatusBar(viewport, kStatusBarHeight);
 

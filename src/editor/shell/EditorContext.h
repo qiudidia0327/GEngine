@@ -68,7 +68,11 @@ struct EditorContext {
     bool showShortcutsWindow = false;
     bool showAboutWindow = false;
     bool showProjectWizard = false;
+    bool showImportWizard = false;
+    bool showExportDialog = false;
+    bool showOnboarding = false;
     bool showImGuiMetrics = false;
+    std::string importAssetPath; // optional seed path for the import wizard
     bool gizmoSnap = false;
     int gizmoMode = 1; // 0 select, 1 move, 2 rotate, 3 scale
     std::string statusMessage;

@@ -12,18 +12,7 @@
 #include "resource/ResourceManager.h"
 #include "scene/Scene.h"
 
-#if defined(_WIN32)
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#include <psapi.h>
-#else
-#include <sys/resource.h>
-#endif
+#include "platform/Process.h"
 
 #include <chrono>
 #include <cstdio>
@@ -41,19 +30,8 @@ double ElapsedMs(Clock::time_point from, Clock::time_point to) {
 }
 
 double PeakMemoryMb() {
-#if defined(_WIN32)
-    PROCESS_MEMORY_COUNTERS pmc;
-    if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc))) {
-        return static_cast<double>(pmc.PeakWorkingSetSize) / (1024.0 * 1024.0);
-    }
-    return 0.0;
-#else
-    struct rusage usage;
-    if (getrusage(RUSAGE_SELF, &usage) == 0) {
-        return static_cast<double>(usage.ru_maxrss) / 1024.0;
-    }
-    return 0.0;
-#endif
+    // Platform layering (16.1): Windows psapi lives behind platform::PeakMemoryMb.
+    return platform::PeakMemoryMb();
 }
 
 // Writes a 24-bit BMP of `width` x `height` pixels (with a non-trivial pattern so the decoder

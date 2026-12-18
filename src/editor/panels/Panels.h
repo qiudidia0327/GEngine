@@ -18,4 +18,10 @@ void DrawShortcutsWindow(EditorContext& ctx);
 void DrawAboutWindow(EditorContext& ctx);
 void DrawProjectWizard(EditorContext& ctx);
 
+// Stage 16 / 16.1 windows and actions (ExtraPanels.cpp).
+void DrawImportWizard(EditorContext& ctx);
+void DrawExportDialog(EditorContext& ctx);
+void DrawOnboardingWindow(EditorContext& ctx);
+void RunUpdateCheckAction(EditorContext& ctx);
+
 } // namespace ge::editor

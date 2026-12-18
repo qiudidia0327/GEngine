@@ -5,7 +5,7 @@
 namespace ge {
 
 // Platform-agnostic crash handling facade.
-// Windows implementation lives in platform/CrashHandlerWin.cpp (SEH + MiniDumpWriteDump).
+// Windows implementation lives in platform/CrashHandlerWin.cpp (SEH + minidump writing).
 class CrashHandler {
 public:
     struct Options {

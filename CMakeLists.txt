@@ -23,6 +23,10 @@ option(GE_ENABLE_AI "Enable AI module (stage 15)" ON)
 option(GE_BUILD_CODE_EDITOR "Enable built-in Lua code editor (stage 10)" ON)
 set(GE_DEPS_MIRROR "" CACHE STRING "Optional URL prefix for GitHub dependency downloads, e.g. https://gh-proxy.com/")
 
+# Reserved Linux platform branch (16.1): GE_PLATFORM_LINUX is defined automatically for
+# non-Windows builds (see ge_options) and platform/POSIX stubs exist, but Linux is not
+# officially supported yet.
+
 # ---------------------------------------------------------------------------
 # Interface options target
 # ---------------------------------------------------------------------------
@@ -63,15 +67,15 @@ set(GE_CORE_SOURCES
   src/render/GLRenderer.cpp
 )
 if(WIN32)
-  list(APPEND GE_CORE_SOURCES src/platform/CrashHandlerWin.cpp src/platform/HttpClientWin.cpp)
+  list(APPEND GE_CORE_SOURCES src/platform/CrashHandlerWin.cpp src/platform/HttpClientWin.cpp src/platform/ProcessWin.cpp)
 else()
-  list(APPEND GE_CORE_SOURCES src/platform/CrashHandlerPosix.cpp src/platform/HttpClientPosix.cpp)
+  list(APPEND GE_CORE_SOURCES src/platform/CrashHandlerPosix.cpp src/platform/HttpClientPosix.cpp src/platform/ProcessPosix.cpp)
 endif()
 
 add_library(ge_core STATIC ${GE_CORE_SOURCES})
 target_link_libraries(ge_core PUBLIC ge_options SDL2::SDL2-static)
 if(WIN32)
-  target_link_libraries(ge_core PUBLIC opengl32 dbghelp winhttp)
+  target_link_libraries(ge_core PUBLIC opengl32 dbghelp winhttp psapi)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -228,6 +232,24 @@ if(GE_ENABLE_AI)
 endif()
 
 # ---------------------------------------------------------------------------
+# ge_build: stage 16 packaging (.gebuild/.gepak/BuildPipeline) + 16.1 asset import/update
+# ---------------------------------------------------------------------------
+set(GE_BUILD_SOURCES
+  src/build/BuildConfig.cpp
+  src/build/PakArchive.cpp
+  src/build/BuildPipeline.cpp
+  src/build/AssetImport.cpp
+  src/build/UpdateChecker.cpp
+)
+add_library(ge_build STATIC ${GE_BUILD_SOURCES})
+target_link_libraries(ge_build PUBLIC ge_core ge_resource)
+if(MINGW)
+  # MinGW runtime DLLs (libstdc++/libgcc/libwinpthread) are bundled next to exported games.
+  get_filename_component(GE_MINGW_RUNTIME_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+  target_compile_definitions(ge_build PRIVATE GE_MINGW_RUNTIME_DIR="${GE_MINGW_RUNTIME_DIR}")
+endif()
+
+# ---------------------------------------------------------------------------
 # ge_imgui: Dear ImGui (docking) + SDL2 / OpenGL3 backends
 # ---------------------------------------------------------------------------
 add_library(ge_imgui STATIC
@@ -264,6 +286,8 @@ set(GE_EDITOR_LIB_SOURCES
   src/editor/code_editor/LuaCompletion.cpp
   src/editor/ai_facade/AiEditorFacade.cpp
   src/editor/ai_panel/AiPanel.cpp
+  src/editor/onboarding/Onboarding.cpp
+  src/editor/panels/ExtraPanels.cpp
   src/editor/EditorModules.cpp
 )
 if(GE_BUILD_CODE_EDITOR)
@@ -282,9 +306,18 @@ if(GE_BUILD_CODE_EDITOR)
     set_source_files_properties(${GE_TEXT_EDITOR_DIR}/TextEditor.cpp PROPERTIES COMPILE_OPTIONS "-w")
   endif()
 endif()
-target_link_libraries(ge_editor PUBLIC ge_imgui ge_core ge_resource ge_audio ge_scene ge_scripting ge_blueprint)
+target_link_libraries(ge_editor PUBLIC ge_imgui ge_core ge_resource ge_audio ge_scene ge_scripting ge_blueprint ge_build)
 if(GE_ENABLE_AI)
   target_link_libraries(ge_editor PUBLIC ge_ai)
+endif()
+
+# Platform abstraction (16.1): Windows-only APIs live in platform/ (CrashHandlerWin,
+# HttpClientWin, ProcessWin, GLHeaders). GE_PLATFORM_LINUX is reserved: POSIX stubs exist
+# but Linux is not officially supported yet.
+if(WIN32)
+  message(STATUS "[ge_platform] Windows platform layer (WinHTTP / MiniDump / Job Objects)")
+elseif(UNIX AND NOT APPLE)
+  message(STATUS "[ge_platform] GE_PLATFORM_LINUX reserved branch (POSIX stubs, not officially supported)")
 endif()
 
 # ---------------------------------------------------------------------------
@@ -305,7 +338,15 @@ endif()
 add_executable(GEEditor ${GE_EDITOR_SOURCES})
 target_include_directories(GEEditor PRIVATE ${CMAKE_SOURCE_DIR}/tests)
 target_compile_definitions(GEEditor PRIVATE GE_ENABLE_TESTS=$<BOOL:${GE_ENABLE_TESTS}>)
-target_link_libraries(GEEditor PRIVATE ge_editor ge_core ge_resource ge_audio ge_scene ge_scripting ge_blueprint)
+target_link_libraries(GEEditor PRIVATE ge_editor ge_core ge_resource ge_audio ge_scene ge_scripting ge_blueprint ge_build)
+
+# ---------------------------------------------------------------------------
+# GERuntime executable (packaged game runtime: no editor / ImGui / AI modules)
+# ---------------------------------------------------------------------------
+add_executable(GERuntime src/runtime/main_runtime.cpp)
+target_link_libraries(GERuntime PRIVATE ge_core ge_resource ge_audio ge_scene ge_scripting ge_blueprint ge_build)
+# Export tests spawn GERuntime from next to GEEditor.exe, so build it together.
+add_dependencies(GEEditor GERuntime)
 
 if(GE_ENABLE_TESTS)
   add_custom_target(ge_tests COMMENT "GE_TEST suite is built into GEEditor")

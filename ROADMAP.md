@@ -19,7 +19,7 @@
 - [x] 13 预制体系统：`.geprefab` 模板存读、实例化（全新 UID/根节点携带 prefab 链接）、基线快照差异识别覆盖、同步（模板变更生效+实例覆盖保留+新子节点重建）、断开连接、场景 JSON 保留 prefab 链接；场景编辑器命令化实例化/同步/断开（可撤销）与层级/检查器入口
 - [x] 14 着色器与材质：`.geshader`（`format_version`/`vertex`/`fragment`/类型化 `params`）结构校验与解析、`GLShaderProgram`（`SDL_GL_GetProcAddress` 动态加载 GL，无上下文仅结构校验降级）、`.gemat` 参数绑定（缺失用默认/未知 Warn 忽略/类型强制转换与回退）、`MaterialLibrary` 共享缓存与热重载、`MaterialComponent.materialPath` 与检查器、示例资源与 `docs/shaders.md`
 - [x] 15 AI Agent 系统：`ge_ai` 不依赖编辑器（Provider 抽象 + OpenAI 兼容 SSE/WinHTTP + 本地 Mock 可脚本化）、`ToolRegistry` 读工具与提案型写工具（`script.write` diff、`scene.create_node/set_property/add_component`）、`AgentCore` 工具循环（最多5轮，同步/异步工作线程+主线程应用）、`ContextBuilder` 裁剪上下文、`AgentBridgeServer`（cpp-httplib，仅 127.0.0.1 随机端口、Bearer token、/mcp JSON-RPC 与 /mcp/tools）、`AiRuntime` + `EditorFacade`/`AiEditorFacade`（提案经 SceneEditor 命令/文件写命令入 UndoStack）、AI 面板 Dock/工作区（Provider/模型/权限档位/上下文 chips/Diff 预览应用放弃/设置弹窗 Key 掩码/Bridge 开关/停止）、输出面板右键发错给 AI、`ai_config.local.json` 不入库
-- [ ] 16 打包导出
+- [x] 16 打包导出：`.gebuild` 导出配置（`BuildConfig` 校验/存读）、`.gepak` 资源归档（`PakArchive` 路径安全/防穿越/损坏拒绝）、`BuildPipeline` 一键导出（校验起始场景→收集 `project.geproj`+`assets/**`→写 pak→复制 `GERuntime`→MinGW 运行时 DLL 随包→隐藏 `--headless --smoke` 运行与日志校验→`logs/build_<name>.log`）、独立 `GERuntime` 目标（仅 core/resource/audio/scene/scripting/blueprint/build，无 editor/ImGui/AI）、`.gepak` 自动发现/解压与 `ProjectRoot` 路径重映射、CLI `--headless --export <name|file.gebuild>` JSON 摘要、编辑器「项目→导出游戏」对话框、`docs/packaging.md`
 
 ## v2.1 增补阶段（穿插进行）
 
@@ -31,4 +31,4 @@
 - [x] 13.1 两个项目模板 `templates/2d_platformer`（玩家移动/跳跃/金币/示例 Lua/金币预制体）与 `templates/fps_target`（第一人称占位/靶子预制体/计分蓝图事件）、`ProjectTemplate` 复制模板并替换工程名与重新生成 UID、`project.geproj` 起始场景支持、新建工程向导 UI、无头模板夹具测试
 - [x] 14.1 `format_version` 迁移链（Prefab/Shader/Material 补齐 `RegisterMigration/ClearMigrations`，与 Scene/Blueprint 一致）、Lua/蓝图 `api_version` 与废弃 Warn（`LuaApiRegistry`/`BlueprintNodeRegistry` 元数据、运行时废弃警告、`TestVersionCompat` 验证）
 - [x] 15.1 AI Token 预算（单次/每日、超限拦截提示）、敏感文件禁发（.git/、ai_config.local.json、*.key、*.pem、*.dmp、logs/、agent_bridge_token 与越界路径）、`logs/ai_audit.log` 完整审计（chat/tool_call/proposal/apply/reject/blocked/fallback 等）、Provider 失败自动降级本地 Mock、只读档位兜底、Key 环境变量/本地文件与界面掩码；`docs/ai_agent.md` 与 11 个无头测试
-- [ ] 16.1 i18n 框架、资源导入向导、更新检查（只读）、新手引导、Linux 平台抽象预留
+- [x] 16.1 i18n 框架（zh-CN/en-US key 一致性校验、菜单切换语言并持久化）、资源导入向导（`AssetImport` 贴图/OBJ/音频分级 Error/Warn/Tip + `.geimport` 生成、菜单文件→导入资源窗口）、更新检查（`UpdateChecker` 只读 GET、`update_url` 存 `user_settings.json`、失败静默 Warn、不自动安装）、首次启动 5 步新手引导（`Onboarding` 状态存 `user_settings.json`、可跳过/完成/重播）、Linux 平台抽象预留（`platform/Process*`、`HttpClientPosix`、`GLHeaders.h`、核心层无 `windows.h` 泄漏扫描测试、CMake `GE_PLATFORM_LINUX` 预留分支与 POSIX 源文件）；`docs/editor_tools.md`

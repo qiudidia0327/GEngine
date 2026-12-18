@@ -1,29 +1,13 @@
 #include "core/CommandLine.h"
 
+#include "platform/Process.h"
+
 #include <cstdlib>
 #include <cstring>
 
-#if defined(_WIN32)
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#else
-#include <unistd.h>
-#endif
-
 namespace ge {
 
-int CurrentProcessId() {
-#if defined(_WIN32)
-    return static_cast<int>(GetCurrentProcessId());
-#else
-    return static_cast<int>(getpid());
-#endif
-}
+int CurrentProcessId() { return platform::CurrentProcessId(); }
 
 AppOptions ParseCommandLine(int argc, char** argv) {
     AppOptions o;
@@ -70,6 +54,8 @@ AppOptions ParseCommandLine(int argc, char** argv) {
             if (const char* v = needValue(i)) o.scenePath = v;
         } else if (a == "--export") {
             if (const char* v = needValue(i)) o.exportTemplate = v;
+        } else if (a == "--pak") {
+            if (const char* v = needValue(i)) o.pakPath = v;
         } else if (a == "--frames") {
             if (const char* v = needValue(i)) o.frames = std::atoi(v);
         } else if (a == "--test-timeout") {
@@ -100,7 +86,8 @@ std::string UsageText() {
            "  --project <dir>         Project directory (.geproj)\n"
            "  --scene <file>          Startup scene file (.gescene)\n"
            "  --runtime               Run without editor UI\n"
-           "  --export <name>         Export/package project (stage 16)\n"
+           "  --export <name|file.gebuild>  Export/package the project into a standalone exe\n"
+           "  --pak <file.gepak>      Run a packaged .gepak (runtime)\n"
            "  --version               Print version and exit\n"
            "  --help                  Print this help\n";
 }

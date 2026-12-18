@@ -55,9 +55,9 @@ runtime / build（打包）
 | `ge_blueprint` | 图结构、解释 VM、节点注册表、JSON | ge_core, ge_scripting |
 | `ge_ai` | Provider/AgentCore/ToolRegistry/ContextBuilder/AgentBridgeServer/AiRuntime + 15.1 预算/敏感拦截/审计/降级 | ge_core, ge_scene, ge_scripting, ge_blueprint, cpp-httplib, ws2_32 |
 | `ge_editor` | 外壳/主题/场景编辑器/蓝图编辑器/代码编辑器/AI 面板/撤销/快捷键 | 以上 + ImGui + OpenGL |
-| `ge_build` | 打包导出 `.gebuild` / `.gepak` | ge_core |
-| `GEEditor` | 编辑器可执行文件 | ge_editor 等 |
-| `GERuntime` | 运行时（不含 editor / ai） | ge_core..ge_blueprint, ge_build |
+| `ge_build` | 打包导出：`BuildConfig`(.gebuild)、`PakArchive`(.gepak)、`BuildPipeline`；16.1 `AssetImport` 导入分级与 `.geimport`、`UpdateChecker` 只读更新检查 | ge_core, ge_resource |
+| `GEEditor` | 编辑器可执行文件 | ge_editor 等 + ge_build（测试/导出） |
+| `GERuntime` | 独立游戏运行时（不含 editor / ai / ImGui，含 `ge_build` 解包） | ge_core..ge_blueprint, ge_build |
 
 ## ADR 记录
 
@@ -71,3 +71,5 @@ runtime / build（打包）
 - ADR-008（阶段13）：预制体实例根保存 `prefab` 路径与 `prefab_base` 基线快照（按子节点索引路径记录可比较节点 JSON）；同步时当前子树与基线对比得出用户覆盖，新模板与基线对比得出模板更新，从而两者互不干扰；同步保留实例根对象/UID 并重建子节点（新 UID）；编辑器以 JSON 快照命令封装同步/断开。模板项目由 `ProjectTemplate` 复制并重写 `project.geproj`、重生成 UID，起始场景由 `SceneModule` 从 `project.geproj` 解析。
 - ADR-009（阶段14/14.1）：着色器/材质作为纯数据层放入 `ge_resource/render`（不依赖 ImGui/编辑器，可无头单测）。`.geshader`/`.gemat` 统一带 `format_version` 与迁移链，高版本拒绝、低版本逐级迁移。无 GL 上下文时 `ShaderDefinition::Validate` 做结构校验（`#version`/`void main()`/括号平衡/uniform 声明/参数默认值类型），`GLShaderProgram` 通过 `SDL_GL_GetProcAddress` 动态加载 GL 函数，无上下文只校验不调用 GL、`Handle()==0`。材质参数解析规则：材质值优先并强制转换、缺失用 shader 默认、未知参数忽略并 Warn、非法类型回退默认并 Warn；`MaterialLibrary` 以规范路径为键共享 `shared_ptr` 并支持按路径热重载。
 - ADR-010（阶段15/15.1）：AI 核心置于 `ge_ai`，不依赖编辑器/ImGui；编辑器通过 `ai::EditorFacade` 抽象提供选中信息、应用提案（走共享 `UndoStack`）与动作执行，UI 在 `editor/ai_panel`。所有写工具只生成 `AiProposal`（diff + payload），绝不在工具调用中直接改场景/文件；`AgentCore` 同步 `RunTurn` 用于测试，编辑器走异步 `StartTurn`/`PollTurn`：仅 Provider `Chat` 网络 IO 在工作线程（结果经原子标志回主线程），工具执行/提案应用/撤销栈/审计/预算均在主线程，`Cancel()` 可中断。`platform/HttpClient` 将 WinHTTP 隔离在 platform 层（Linux 预留 stub）；`OpenAICompatProvider` 流式解析 SSE 增量并兼容普通 JSON。15.1：超预算拦截不调 Provider；敏感/越界路径在工具与 `ContextBuilder` 双重拦截；审计为 JSON Lines `logs/ai_audit.log`（不记录 Key）；Provider 失败自动降级本地 `MockProvider`；`AgentBridgeServer` 仅监听 `127.0.0.1` 随机端口、Bearer token、默认关闭、写工具仅返回提案。
+- ADR-011（阶段16）：打包管线置于 `ge_build`（仅依赖 `ge_core`/`ge_resource`）；`GEEditor` 与 `GERuntime` 分离，`GERuntime` 只链接 core/resource/audio/scene/scripting/blueprint/build，不链接 `ge_editor`/`ge_imgui`/`ge_ai`。`.gepak` 为自描述未压缩归档，条目路径强制工程相对且禁止 `..`/绝对路径，防止解压越界。导出后的**路径重映射**通过运行时解压 pak 到 `<exeDir>/.gepak_cache/<stem>/` 并把该目录设为 `ProjectRoot` 实现，场景/脚本/资源解析代码无需知道 pak 存在；失败时回退临时目录。日志校验 = `BuildPipeline` 隐藏启动导出 exe `--headless --smoke`（platform::RunProcessHidden，CREATE_NO_WINDOW/IDLE/Job Object/超时）并检查退出码 0 与捕获日志中的 `SMOKE PASS`；构建日志 `logs/build_<name>.log` 无论成败均写入。MinGW 导出目录随包复制运行时 DLL 保证可独立运行。
+- ADR-012（阶段16.1）：导入向导/更新检查逻辑也在 `ge_build`（可无头测试）；校验按 Error/Warn/Tip 分级，有 Error 时不允许写 `.geimport`；更新检查只读 GET、URL 存 `user_settings.json`、失败仅 Warn 不弹窗；引导状态 `Onboarding` 存 `user_settings.json`（保存时合并 JSON 保留 shortcuts/language/update_url）。平台抽象补充 `platform/Process*`（进程 id/峰值内存/隐藏子进程）与 `platform/GLHeaders.h`，核心/基准/渲染不再直接包含 `windows.h`；CMake 保留 `GE_PLATFORM_LINUX=1` 与 POSIX stub 源文件（Linux 未官方支持）。测试扫描 `src/`（除 `platform/`）拦截任何 Windows API 泄漏。
