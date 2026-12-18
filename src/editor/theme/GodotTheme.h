@@ -24,16 +24,16 @@ struct GodotTheme {
     static ImVec4 SeparatorColor();   // #1e242c
 
     // ---- metrics ----
-    static constexpr float kWindowRounding = 6.0f;
-    static constexpr float kFrameRounding = 4.0f;
-    static constexpr float kChildRounding = 4.0f;
-    static constexpr float kGrabRounding = 4.0f;
-    static constexpr float kTabRounding = 4.0f;
-    static constexpr float kPanelPadding = 8.0f;
-    static constexpr float kFramePaddingX = 6.0f;
-    static constexpr float kFramePaddingY = 3.0f;
-    static constexpr float kItemSpacingX = 6.0f;
-    static constexpr float kItemSpacingY = 4.0f;
+    static constexpr float kWindowRounding = 8.0f;
+    static constexpr float kFrameRounding = 6.0f;
+    static constexpr float kChildRounding = 8.0f;
+    static constexpr float kGrabRounding = 6.0f;
+    static constexpr float kTabRounding = 6.0f;
+    static constexpr float kPanelPadding = 10.0f;
+    static constexpr float kFramePaddingX = 8.0f;
+    static constexpr float kFramePaddingY = 4.0f;
+    static constexpr float kItemSpacingX = 8.0f;
+    static constexpr float kItemSpacingY = 5.0f;
     static constexpr float kScrollbarSize = 12.0f;
     static constexpr float kFontSize = 15.0f; // ~13px Godot feel scaled for Windows DPI
 

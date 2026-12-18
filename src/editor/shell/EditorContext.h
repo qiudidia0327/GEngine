@@ -95,6 +95,8 @@ struct EditorContext {
     std::function<void()> onSceneReset;
     // Opens a script file in the built-in code editor (File System panel double click).
     std::function<bool(const std::string& path)> openScriptFile;
+    // Opens a .gebp blueprint file in the blueprint editor workspace.
+    std::function<bool(const std::string& path)> openBlueprintFile;
     // Jumps to a script error location (Output panel double click).
     std::function<bool(const std::string& path, int line, const std::string& message)>
         jumpToScriptLocation;

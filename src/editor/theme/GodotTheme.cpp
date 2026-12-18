@@ -131,7 +131,13 @@ void GodotTheme::Apply(float uiScale) {
     style.ItemSpacing = ImVec2(kItemSpacingX, kItemSpacingY);
     style.ScrollbarSize = kScrollbarSize;
     style.WindowBorderSize = 1.0f;
-    style.FrameBorderSize = 0.0f;
+    style.FrameBorderSize = 1.0f;
+    style.PopupBorderSize = 1.0f;
+    style.TabBorderSize = 0.0f;
+    style.TabBarBorderSize = 0.0f;
+    style.TabBarOverlineSize = 2.0f;
+    style.DockingSeparatorSize = 2.0f;
+    style.SeparatorTextBorderSize = 1.0f;
     style.IndentSpacing = 16.0f;
 
     ImVec4* colors = style.Colors;
@@ -168,14 +174,21 @@ void GodotTheme::Apply(float uiScale) {
     colors[ImGuiCol_ResizeGripHovered] = AccentHover();
     colors[ImGuiCol_ResizeGripActive] = AccentActive();
     colors[ImGuiCol_Tab] = BaseColor();
-    colors[ImGuiCol_TabHovered] = AccentHover();
-    colors[ImGuiCol_TabSelected] = PanelHeaderColor();
-    colors[ImGuiCol_TabDimmed] = BaseColor();
-    colors[ImGuiCol_TabDimmedSelected] = PanelColor();
+    colors[ImGuiCol_TabHovered] = PanelHeaderColor();
+    colors[ImGuiCol_TabSelected] = PanelColor();
+    colors[ImGuiCol_TabDimmed] = ImVec4(BaseColor().x, BaseColor().y, BaseColor().z, 0.85f);
+    colors[ImGuiCol_TabDimmedSelected] = PanelHeaderColor();
+    colors[ImGuiCol_TabSelectedOverline] = AccentColor();
+    colors[ImGuiCol_TabDimmedSelectedOverline] = ImVec4(AccentColor().x, AccentColor().y, AccentColor().z, 0.5f);
     colors[ImGuiCol_DockingPreview] = ImVec4(AccentColor().x, AccentColor().y, AccentColor().z, 0.6f);
     colors[ImGuiCol_DockingEmptyBg] = BaseColor();
     colors[ImGuiCol_TextSelectedBg] = SelectionColor();
-    colors[ImGuiCol_NavHighlight] = AccentColor();
+    colors[ImGuiCol_NavCursor] = AccentColor();
+    colors[ImGuiCol_TableHeaderBg] = PanelHeaderColor();
+    colors[ImGuiCol_TableRowBg] = ImVec4(0, 0, 0, 0);
+    colors[ImGuiCol_TableRowBgAlt] = ImVec4(1, 1, 1, 0.025f);
+    colors[ImGuiCol_TableBorderStrong] = BorderColor();
+    colors[ImGuiCol_TableBorderLight] = SeparatorColor();
 
     if (uiScale > 0.0f && uiScale != 1.0f) {
         style.ScaleAllSizes(uiScale);

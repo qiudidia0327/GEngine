@@ -14,6 +14,7 @@
 #include "editor/code_editor/CodeEditorBuffer.h"
 #include "editor/scene_editor/SceneEditor.h"
 #include "editor/theme/GodotTheme.h"
+#include "editor/ui/Widgets.h"
 #include "platform/Desktop.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
@@ -26,6 +27,7 @@
 #include "imgui.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -85,6 +87,19 @@ void DrawInstantiatePrefabItems(EditorContext& ctx, Node* parent) {
     for (const std::string& rel : prefabs) {
         if (ImGui::MenuItem(rel.c_str())) ctx.sceneEditor->InstantiatePrefab(rel, parent);
     }
+}
+
+std::string g_sceneTreeFilterLower;
+
+bool NodeMatchesFilter(const Node* node, const std::string& filterLower) {
+    if (filterLower.empty()) return true;
+    std::string name = node->Name();
+    for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (name.find(filterLower) != std::string::npos) return true;
+    for (const auto& child : node->Children()) {
+        if (child && NodeMatchesFilter(child.get(), filterLower)) return true;
+    }
+    return false;
 }
 
 void DrawNodeTreeRecursive(EditorContext& ctx, Node* node, bool isRoot) {
@@ -162,7 +177,9 @@ void DrawNodeTreeRecursive(EditorContext& ctx, Node* node, bool isRoot) {
     }
     if (opened && !leaf) {
         for (const auto& child : node->Children()) {
-            if (child) DrawNodeTreeRecursive(ctx, child.get(), false);
+            if (child && NodeMatchesFilter(child.get(), g_sceneTreeFilterLower)) {
+                DrawNodeTreeRecursive(ctx, child.get(), false);
+            }
         }
         ImGui::TreePop();
     }
@@ -321,7 +338,14 @@ void DrawSceneTreePanel(EditorContext& ctx) {
     }
     SceneEditor* editor = ctx.sceneEditor;
     if (locked) ImGui::BeginDisabled(true); // Play mode locks scene editing
-    if (ImGui::Button(tr("scene.add_node").c_str()) && editor != nullptr) {
+    const float s = ctx.uiScale > 0.0f ? ctx.uiScale : 1.0f;
+    const float treeBtnH = 28.0f * s;
+    auto btnW = [&](const std::string& label) {
+        return ImGui::CalcTextSize(label.c_str()).x + ImGui::GetFontSize() * 0.95f + 26.0f * s;
+    };
+    const std::string addLabel = tr("scene.add_node");
+    if (ui::IconTextButton("scene_add_node", ui::Icon::Plus, addLabel.c_str(),
+                           ImVec2(btnW(addLabel), treeBtnH)) && editor != nullptr) {
         Node* parent = editor->SelectedNode();
         if (parent == nullptr || editor->GetScene() == nullptr || parent == editor->GetScene()->Root()) {
             parent = nullptr;
@@ -332,9 +356,24 @@ void DrawSceneTreePanel(EditorContext& ctx) {
     const bool canDelete = editor != nullptr && editor->SelectedNode() != nullptr &&
                            editor->GetScene() != nullptr &&
                            editor->SelectedNode() != editor->GetScene()->Root();
-    if (ImGui::Button(tr("scene.delete_node").c_str()) && canDelete) editor->DeleteSelected();
+    const std::string delLabel = tr("scene.delete_node");
+    if (canDelete) {
+        if (ui::IconTextButton("scene_delete_node", ui::Icon::Trash, delLabel.c_str(),
+                               ImVec2(btnW(delLabel), treeBtnH), false, false, true)) {
+            editor->DeleteSelected();
+        }
+    } else {
+        ImGui::BeginDisabled(true);
+        ui::IconTextButton("scene_delete_node", ui::Icon::Trash, delLabel.c_str(),
+                           ImVec2(btnW(delLabel), treeBtnH));
+        ImGui::EndDisabled();
+    }
     ImGui::SameLine();
-    if (ImGui::Button(tr("scene.prefab_menu").c_str())) ImGui::OpenPopup("##prefab_menu");
+    const std::string prefabLabel = tr("scene.prefab_menu");
+    if (ui::IconTextButton("scene_prefab_menu", ui::Icon::Folder, prefabLabel.c_str(),
+                           ImVec2(btnW(prefabLabel), treeBtnH))) {
+        ImGui::OpenPopup("##prefab_menu");
+    }
     if (ImGui::BeginPopup("##prefab_menu")) {
         Node* parent = editor != nullptr ? editor->SelectedNode() : nullptr;
         if (parent != nullptr && editor->GetScene() != nullptr &&
@@ -344,6 +383,16 @@ void DrawSceneTreePanel(EditorContext& ctx) {
         DrawInstantiatePrefabItems(ctx, parent);
         ImGui::EndPopup();
     }
+    ImGui::Separator();
+    static char treeFilter[96] = "";
+    ImGui::SetNextItemWidth(-1.0f);
+    ImGui::InputTextWithHint("##scene_tree_filter", tr("scene.search_hint").c_str(), treeFilter,
+                             sizeof(treeFilter));
+    std::string filterLower = treeFilter;
+    for (char& c : filterLower) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    g_sceneTreeFilterLower = filterLower;
     ImGui::Separator();
     if (ctx.sceneModule != nullptr) {
         Scene& scene = ctx.sceneModule->GetScene();
@@ -383,6 +432,7 @@ void DrawFileSystemPanel(EditorContext& ctx) {
         ImGui::End();
         return;
     }
+    const float s = ctx.uiScale > 0.0f ? ctx.uiScale : 1.0f;
     static const std::vector<std::string> kExtensions = {
         ".gelua", ".gescene", ".gebp", ".geshader", ".geprefab",
         ".png",   ".jpg",     ".obj", ".ogg",       ".wav"};
@@ -398,16 +448,68 @@ void DrawFileSystemPanel(EditorContext& ctx) {
         s_lastRefresh = now;
     }
     const std::vector<std::string>& files = s_cachedFiles;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float rowH = 27.0f * s;
     for (const auto& rel : files) {
+        ImGui::PushID(rel.c_str());
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        const float rowW = std::max(40.0f * s, ImGui::GetContentRegionAvail().x);
         const bool selected = (ctx.selectedAssetPath == rel);
-        if (ImGui::Selectable(rel.c_str(), selected, ImGuiSelectableFlags_AllowDoubleClick)) {
+        const bool activated = ImGui::InvisibleButton("##fs_row", ImVec2(rowW, rowH));
+        const bool hovered = ImGui::IsItemHovered();
+        if (hovered) ImGui::SetTooltip("%s", rel.c_str());
+        if (selected) {
+            dl->AddRectFilled(p, ImVec2(p.x + rowW, p.y + rowH),
+                              ui::ColorU32(ImVec4(GodotTheme::AccentColor().x, GodotTheme::AccentColor().y,
+                                                  GodotTheme::AccentColor().z, 0.26f)),
+                              4.0f * s);
+        } else if (hovered) {
+            dl->AddRectFilled(p, ImVec2(p.x + rowW, p.y + rowH),
+                              ui::ColorU32(GodotTheme::PanelHeaderColor()), 4.0f * s);
+        }
+        const std::string ext = fs::Extension(rel);
+        const ui::Icon icon = ext == ".gelua" ? ui::Icon::Script
+                              : (ext == ".gescene" || ext == ".geprefab") ? ui::Icon::Scene
+                              : ext == ".gebp" ? ui::Icon::Blueprint
+                              : ext == ".geshader" ? ui::Icon::Shader
+                              : (ext == ".png" || ext == ".jpg") ? ui::Icon::Image
+                              : ext == ".ogg" || ext == ".wav" ? ui::Icon::Audio
+                              : ui::Icon::File;
+        const ImVec4 iconCol = ext == ".gelua" ? ImVec4(0.82f, 0.68f, 0.98f, 1.0f)
+                               : (ext == ".gescene" || ext == ".geprefab") ? GodotTheme::AccentHover()
+                               : ext == ".gebp" ? ImVec4(0.68f, 0.58f, 0.95f, 1.0f)
+                               : GodotTheme::TextDimColor();
+        ui::DrawIcon(dl, icon, ImVec2(p.x + 14.0f * s, p.y + rowH * 0.5f), 15.0f * s,
+                     ui::ColorU32(iconCol));
+        const std::string label = fs::FileName(rel);
+        dl->AddText(ImVec2(p.x + 26.0f * s, p.y + (rowH - ImGui::GetFontSize()) * 0.5f),
+                    ui::ColorU32(GodotTheme::TextColor()), label.c_str());
+        if (activated) {
             ctx.selectedAssetPath = rel;
-            // Double click on a Lua script opens it in the built-in code editor.
-            if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
-                fs::Extension(rel) == ".gelua" && ctx.openScriptFile) {
+            if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && ext == ".gelua" &&
+                ctx.openScriptFile) {
                 ctx.openScriptFile(rel);
             }
+            if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && ext == ".gebp" &&
+                ctx.openBlueprintFile) {
+                ctx.openBlueprintFile(rel);
+            }
         }
+        if (ImGui::BeginPopupContextItem("##fs_ctx")) {
+            if (ext == ".gelua" && ctx.openScriptFile &&
+                ImGui::MenuItem(tr("fm.open_script").c_str())) {
+                ctx.openScriptFile(rel);
+            }
+            if (ext == ".gebp" && ctx.openBlueprintFile &&
+                ImGui::MenuItem(tr("fm.open_blueprint").c_str())) {
+                ctx.openBlueprintFile(rel);
+            }
+            if (ImGui::MenuItem(tr("fm.copy_path").c_str())) {
+                ImGui::SetClipboardText(rel.c_str());
+            }
+            ImGui::EndPopup();
+        }
+        ImGui::PopID();
     }
     if (files.empty()) ImGui::TextDisabled("(%s)", tr("panel.file_system").c_str());
     ImGui::End();
@@ -467,7 +569,7 @@ void DrawInspectorPanel(EditorContext& ctx) {
     }
     ImGui::Separator();
     if (editable) {
-        ImGui::TextUnformatted(tr("inspector.transform").c_str());
+        ImGui::TextColored(GodotTheme::AccentColor(), "%s", tr("inspector.transform").c_str());
         static bool s_dragging = false;
         static Transform s_before;
         auto beginEdit = [&]() {
@@ -525,8 +627,8 @@ void DrawInspectorPanel(EditorContext& ctx) {
         }
     }
     ImGui::Separator();
-    ImGui::Text("%s (%d)", tr("inspector.components").c_str(),
-                static_cast<int>(node->Components().size()));
+    ImGui::TextColored(GodotTheme::AccentColor(), "%s (%d)", tr("inspector.components").c_str(),
+                       static_cast<int>(node->Components().size()));
     if (editable) {
         int removeIndex = -1;
         for (int i = 0; i < static_cast<int>(node->Components().size()); ++i) {
@@ -564,9 +666,16 @@ void DrawOutputPanel(EditorContext& ctx) {
         return;
     }
     static char filter[128] = "";
-    if (ImGui::Button(tr("output.clear").c_str())) ctx.ClearLogs();
+    const float s = ctx.uiScale > 0.0f ? ctx.uiScale : 1.0f;
+    const std::string clearLabel = tr("output.clear");
+    const float clearW =
+        ImGui::CalcTextSize(clearLabel.c_str()).x + ImGui::GetFontSize() * 0.95f + 26.0f * s;
+    if (ui::IconTextButton("out_clear", ui::Icon::Trash, clearLabel.c_str(),
+                           ImVec2(clearW, 28.0f * s))) {
+        ctx.ClearLogs();
+    }
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(220.0f);
+    ImGui::SetNextItemWidth(220.0f * s);
     ImGui::InputTextWithHint("##filter", tr("output.filter").c_str(), filter, sizeof(filter));
     ImGui::Separator();
 

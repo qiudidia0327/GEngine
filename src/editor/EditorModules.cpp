@@ -47,6 +47,13 @@ public:
         ctx.workspaceContent[static_cast<int>(Workspace::Blueprint)] = [bp](EditorContext& c) {
             bp->Draw(c);
         };
+        ctx.openBlueprintFile = [this, &ctx](const std::string& path) -> bool {
+            const std::string abs = fs::IsRegularFile(path) ? path : fs::JoinPath(paths::ProjectRoot(), path);
+            if (!m_blueprintEditor.LoadFromFile(abs)) return false;
+            ctx.SetWorkspace(Workspace::Blueprint);
+            ctx.statusMessage = std::string(tr("fm.opened_blueprint")) + ": " + path;
+            return true;
+        };
         shell->AddSaveHandler([this](EditorContext& c, bool saveAs) -> bool {
             if (c.workspace == Workspace::Blueprint) {
                 const bool ok = m_blueprintEditor.SaveToFile(saveAs ? "" : m_blueprintEditor.FilePath());

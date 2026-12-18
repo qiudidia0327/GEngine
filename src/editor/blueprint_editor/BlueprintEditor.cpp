@@ -212,6 +212,12 @@ bool BlueprintEditor::LoadFromFile(const std::string& path) {
     m_filePath = path;
     m_dirty = false;
     m_selectedId.clear();
+    m_panX = 0.0f;
+    m_panY = 0.0f;
+    m_zoom = 1.0f;
+    m_spawnCounter = 0;
+    m_linkDragging = false;
+    m_previewLog.clear();
     Undo().Clear();
     return true;
 }

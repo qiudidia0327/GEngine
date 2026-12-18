@@ -9,6 +9,7 @@
 #include "editor/onboarding/Onboarding.h"
 #include "editor/panels/Panels.h"
 #include "editor/theme/GodotTheme.h"
+#include "editor/ui/Widgets.h"
 #include "editor/welcome/WelcomeScreen.h"
 #include "log/Logger.h"
 #include "platform/FileSystem.h"
@@ -200,6 +201,7 @@ void EditorShell::BuildDefaultLayout(unsigned int dockId, const ImGuiViewport* v
     ImGui::DockBuilderDockWindow(tr("panel.inspector").c_str(), rightCol);
     ImGui::DockBuilderDockWindow(tr("panel.ai").c_str(), rightCol);
     ImGui::DockBuilderDockWindow(tr("panel.output").c_str(), bottomRow);
+    ImGui::DockBuilderDockWindow(tr("panel.file_manager").c_str(), bottomRow);
     ImGui::DockBuilderDockWindow(tr("panel.debugger").c_str(), bottomRow);
     ImGui::DockBuilderDockWindow(tr("panel.resources").c_str(), bottomRow);
     ImGui::DockBuilderDockWindow(tr("panel.search").c_str(), bottomRow);
@@ -302,60 +304,71 @@ void EditorShell::DrawToolbar(const ImGuiViewport* viewport, float topOffset, fl
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f * s, 4.0f * s));
     ImGui::PushStyleColor(ImGuiCol_WindowBg, theme::GodotTheme::BaseColor());
     if (ImGui::Begin("##GodotToolbar", nullptr, flags)) {
-        const float buttonH = height - 14.0f * s;
+        const float buttonH = height - 12.0f * s;
+        const float iconBtn = 32.0f * s;
         // ---- gizmo tool buttons (left) ----
-        const char* toolLabels[4] = {"Q", "W", "E", "R"};
+        struct ToolDef {
+            ui::Icon icon;
+            const char* tooltipKey;
+        };
+        const ToolDef tools[4] = {
+            {ui::Icon::Cursor, "tool.select"},
+            {ui::Icon::Move, "tool.move"},
+            {ui::Icon::Rotate, "tool.rotate"},
+            {ui::Icon::Scale, "tool.scale"},
+        };
         for (int i = 0; i < 4; ++i) {
             if (i > 0) ImGui::SameLine();
-            const bool active = (m_ctx.gizmoMode == i);
-            if (active) {
-                ImGui::PushStyleColor(ImGuiCol_Button, theme::GodotTheme::AccentColor());
-                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+            if (ui::IconOnlyButton((std::string("gizmo_") + std::to_string(i)).c_str(), tools[i].icon,
+                                   ImVec2(iconBtn, buttonH), m_ctx.gizmoMode == i,
+                                   tr(tools[i].tooltipKey).c_str())) {
+                m_ctx.gizmoMode = i;
             }
-            if (ImGui::Button(toolLabels[i], ImVec2(30.0f * s, buttonH))) m_ctx.gizmoMode = i;
-            if (active) ImGui::PopStyleColor(2);
         }
         ImGui::SameLine();
-        ImGui::Checkbox("Snap", &m_ctx.gizmoSnap);
+        ImGui::Checkbox(tr("tool.snap").c_str(), &m_ctx.gizmoSnap);
 
         // ---- workspace pill tabs (center) ----
         ImGui::SameLine();
         ImGui::SetCursorPosX(viewport->Size.x * 0.30f);
+        const ui::Icon workspaceIcons[] = {ui::Icon::Scene, ui::Icon::Image, ui::Icon::Cube,
+                                           ui::Icon::Blueprint, ui::Icon::Script,
+                                           ui::Icon::Sparkle};
         for (int i = 0; i < static_cast<int>(Workspace::Count); ++i) {
             const Workspace ws = static_cast<Workspace>(i);
             if (i > 0) ImGui::SameLine();
-            const bool active = m_ctx.workspace == ws;
-            ImGui::PushStyleColor(ImGuiCol_Button, active ? theme::GodotTheme::AccentColor()
-                                                          : theme::GodotTheme::PanelColor());
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, active ? theme::GodotTheme::AccentHover()
-                                                                 : theme::GodotTheme::PanelHeaderColor());
-            ImGui::PushStyleColor(ImGuiCol_Text, active ? ImVec4(1.0f, 1.0f, 1.0f, 1.0f)
-                                                        : theme::GodotTheme::TextColor());
-            if (ImGui::Button(tr(WorkspaceKey(ws)).c_str(), ImVec2(0.0f, buttonH))) {
+            const std::string label = tr(WorkspaceKey(ws));
+            const float tabW = ImGui::CalcTextSize(label.c_str()).x + ImGui::GetFontSize() * 0.95f +
+                               28.0f * s;
+            if (ui::IconTextButton((std::string("ws_tab_") + std::to_string(i)).c_str(),
+                                   workspaceIcons[i % 6], label.c_str(), ImVec2(tabW, buttonH),
+                                   m_ctx.workspace == ws, false, false)) {
                 m_ctx.SetWorkspace(ws);
             }
-            ImGui::PopStyleColor(3);
         }
 
         // ---- play controls (right) ----
-        const float controlsWidth = 238.0f * s;
+        const float playW = 78.0f * s;
+        const float gap = 8.0f * s;
+        const float controlsWidth = playW * 3.0f + gap * 2.0f;
         ImGui::SameLine();
-        ImGui::SetCursorPosX(std::max(0.0f, viewport->Size.x - controlsWidth));
-        ImGui::PushStyleColor(ImGuiCol_Button, theme::GodotTheme::SuccessColor());
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.05f, 0.08f, 0.05f, 1.0f));
-        if (ImGui::Button(tr("play.run").c_str(), ImVec2(72.0f * s, buttonH))) m_ctx.Play();
-        ImGui::PopStyleColor(2);
+        ImGui::SetCursorPosX(std::max(0.0f, viewport->Size.x - controlsWidth - 10.0f * s));
+        if (ui::IconTextButton("toolbar_play", ui::Icon::Play, tr("play.run").c_str(),
+                               ImVec2(playW, buttonH), false, true)) {
+            m_ctx.Play();
+        }
         ImGui::SameLine();
-        if (ImGui::Button(m_ctx.playState == PlayState::Paused ? tr("play.resume").c_str()
-                                                              : tr("play.pause").c_str(),
-                          ImVec2(72.0f * s, buttonH))) {
+        const bool paused = m_ctx.playState == PlayState::Paused;
+        if (ui::IconTextButton("toolbar_pause", paused ? ui::Icon::Play : ui::Icon::Pause,
+                               paused ? tr("play.resume").c_str() : tr("play.pause").c_str(),
+                               ImVec2(playW, buttonH))) {
             m_ctx.PauseResume();
         }
         ImGui::SameLine();
-        ImGui::PushStyleColor(ImGuiCol_Button, theme::GodotTheme::ErrorColor());
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
-        if (ImGui::Button(tr("play.stop").c_str(), ImVec2(72.0f * s, buttonH))) m_ctx.Stop();
-        ImGui::PopStyleColor(2);
+        if (ui::IconTextButton("toolbar_stop", ui::Icon::Stop, tr("play.stop").c_str(),
+                               ImVec2(playW, buttonH), false, false, true)) {
+            m_ctx.Stop();
+        }
     }
     ImGui::End();
     ImGui::PopStyleColor();
@@ -511,6 +524,7 @@ void EditorShell::OnUpdate(float dt) {
     DrawFileSystemPanel(m_ctx);
     DrawInspectorPanel(m_ctx);
     DrawOutputPanel(m_ctx);
+    DrawFileManagerPanel(m_ctx);
     DrawDebuggerPanel(m_ctx);
     DrawResourcePanel(m_ctx);
     DrawSearchPanel(m_ctx);

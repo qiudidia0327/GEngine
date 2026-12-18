@@ -7,6 +7,7 @@ namespace ge::editor {
 // Dock panels of the Godot-style editor shell (all UI code lives in src/editor/).
 void DrawSceneTreePanel(EditorContext& ctx);
 void DrawFileSystemPanel(EditorContext& ctx);
+void DrawFileManagerPanel(EditorContext& ctx);
 void DrawInspectorPanel(EditorContext& ctx);
 void DrawOutputPanel(EditorContext& ctx);
 void DrawDebuggerPanel(EditorContext& ctx);
