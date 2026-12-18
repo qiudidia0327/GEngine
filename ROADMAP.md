@@ -40,3 +40,11 @@
 - [x] 19 导出游戏向导 2.0 + 桌面平台集成：全新导出窗口（平台卡片 Windows x64 可用、Web/Android 灰显预留；起始场景下拉 `BuildPipeline::ListProjectScenes`；可执行名自动清洗与产物预览；输出目录浏览；校验/保存配置；成功结果卡片含文件数/包大小/运行验证/路径与打开输出文件夹/复制路径/定位日志按钮；失败重试）；`DefaultConfigForProject` 场景回退修复；成功后保存 `project.gebuild` 并在下次打开自动读取；`platform/Desktop`（`PickFolder` / `RevealInFileManager` / `OpenExternalUrl`，Win32 实现 + POSIX stub），接入导出向导、欢迎页与新建工程向导
 - [x] 20 UI 现代化 2.0 + 底部文件管理器：`editor/ui/Widgets` 矢量图标库（30+ 自绘图标 + DPI 缩放圆角图标按钮）；`GodotTheme` 精修（Tab 选中上边线/Docking 分隔条/Table 配色/圆角间距）；工具栏图标化 Gizmo/胶囊工作区标签/图标化运行控制；场景树图标按钮 + 搜索、文件系统图标行 + 右键操作、检查器/输出美化；底部新 Dock「文件管理器」（路径面包屑/后退/上级/根目录/刷新/过滤；四列列表带图标/大小/时间；双击进入文件夹或打开 `.gelua`/`.gebp`；右键菜单；右侧详情卡与打开脚本/蓝图/定位/复制按钮）
 - [x] 21 蓝图编辑器重做与修复：修正节点边框 AddRect 参数顺序、节点命中矩形含引脚行、DPI/字体/缩放统一（消除文字溢出与引脚重叠）、输出标签宽度错位；标准拖拽连线（输出→输入松开即连，兼容高亮/Esc 取消）与点击连线；Space+左键/中键平移、滚轮绕光标缩放、Home/适应视图；阴影/圆角/分类色头部/选中双层高亮/标签截断；全中文界面（节点库搜索/属性按类型编辑/变量管理/预览输出）；空画布提示与一键示例流程；文件系统与文件管理器支持双击/右键打开 `.gebp`
+- [x] 22 蓝图视角导航修复：画布输入改为 hovered||active（修复拖拽中丢失输入）；左键拖空白/右键/中键/Space 或 Alt+左键拖拽平移、方向键平移、滚轮与 +/- 缩放、Home 复位，画布底部操作提示（`bp.hint_nav`）
+- [x] 23 真 3D 渲染与性能优化：`SceneRenderer`（OpenGL 3.3 Core：方向光 + 4 点光源 + 半球环境光 + 高光/边缘光/雾/自发光、线框网格着色器、网格 GPU 缓冲缓存、视锥 AABB 剔除、FBO 预览复用、渲染统计）；`LightComponent` + `MaterialComponent.emissive`；内置 `cube/plane/sphere.obj` 与生成脚本；`Scene3DViewport`（轨道相机/统计 HUD/坐标轴/选中标记/空场景提示，Scene 工作区自动识别 3D，Play 自动用游戏主相机）；`GERuntime`/`--runtime` 直接 3D 渲染到窗口
+- [x] 24 引擎内 3D 游戏「Neon Range」：升级 `templates/fps_target` 为可玩的 3D FPS 打靶场（3D 场景/光源/旋转靶球/预制体，Lua 控制器 WASD+方向键+射击命中+重生+计分日志）；`PlayNeonRange.cmd` 一键启动独立运行时；新增 4 个无头测试（总计 113）
+
+## 后续候选（未开始）
+
+- [ ] 25 Vulkan 渲染后端迁移（ADR-017）：引入 Vulkan-Headers + 导入库与 SPIR-V 编译工具链；先把 3D 场景渲染切到 Vulkan（Instance/Device/Swapchain/RenderPass/GraphicsPipeline/Depth/Uniform/描述符 + SPIR-V 着色器），保留 OpenGL 回退；再迁移 ImGui 到 `imgui_impl_vulkan`；需要真实 GUI 验证（黑屏/驱动兼容/Resize/最小化）
+- [ ] 26 更多 3D 能力：纹理贴图材质（UV/PBR）、阴影贴图、天空盒、骨骼/动画、3D 物理碰撞与射线检测

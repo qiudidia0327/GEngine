@@ -97,7 +97,7 @@
   "shortcuts.conflict": "Conflict",
   "shortcuts.close": "Close",
   "about.title": "About GEngine",
-  "about.version": "Version 0.16.0 - Game engine, difficulties gone",
+  "about.version": "Version 0.17.0 - Game engine, difficulties gone",
   "wizard.title": "New Project Wizard",
   "wizard.template": "Choose a template",
   "wizard.no_templates": "No templates found (templates/)",
@@ -400,5 +400,11 @@
   "bp.category.script": "Script",
   "scene.search_hint": "Search nodes...",
   "fm.open_blueprint": "Open in Blueprint Editor",
-  "fm.opened_blueprint": "Opened in blueprint editor"
+  "fm.opened_blueprint": "Opened in blueprint editor",
+  "bp.hint_nav": "Drag empty / right / middle / Space+drag to pan · wheel or +/- zoom · Home reset",
+  "scene3d.hint": "Right-drag orbit · middle-drag pan · wheel zoom · Home reset",
+  "scene3d.stats": "Draw: %d · Tris: %d · Culled: %d · Lights: %d",
+  "scene3d.no_camera": "Free camera",
+  "scene3d.play_hint": "Playing: WASD move · arrows look · Space/Left click shoot · R reset",
+  "scene3d.empty": "No 3D mesh in scene: add MeshComponent and LightComponent to a node"
 }

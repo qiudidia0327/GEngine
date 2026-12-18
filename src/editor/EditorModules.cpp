@@ -1,12 +1,18 @@
 #include "editor/EditorModules.h"
 
 #include "core/Application.h"
+#include "components/CameraComponent.h"
+#include "components/LightComponent.h"
+#include "components/MeshComponent.h"
 #include "editor/blueprint_editor/BlueprintEditor.h"
 #include "editor/i18n/I18n.h"
+#include "editor/panels/Panels.h"
 #include "editor/scene_editor/SceneEditor.h"
 #include "editor/shell/EditorShell.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
+#include "scene/Node.h"
+#include "scene/Scene.h"
 #include "scene/SceneModule.h"
 #include "scripting/ScriptModule.h"
 
@@ -69,9 +75,40 @@ public:
         ctx.sceneEditor = &m_sceneEditor;
         ctx.onSceneReset = [this]() { m_sceneEditor.OnSceneReloaded(); };
         SceneEditor* sceneEditor = &m_sceneEditor;
-        auto drawSceneWorkspace = [sceneEditor](EditorContext& c) { sceneEditor->DrawViewport(c); };
-        ctx.workspaceContent[static_cast<int>(Workspace::Scene)] = drawSceneWorkspace;
+        auto drawSceneWorkspace = [sceneEditor](EditorContext& c) {
+            sceneEditor->DrawViewport(c);
+        };
+        // The main "Scene" workspace picks the 3D viewport automatically when the scene has
+        // 3D content (mesh/light/perspective camera), otherwise stays on the 2D editor.
+        ctx.workspaceContent[static_cast<int>(Workspace::Scene)] = [sceneEditor](EditorContext& c) {
+            bool has3D = false;
+            ge::Scene* scene = c.sceneModule != nullptr ? &c.sceneModule->GetScene()
+                                                         : (c.sceneEditor != nullptr ? c.sceneEditor->GetScene() : nullptr);
+            if (scene != nullptr && scene->Root() != nullptr) {
+                std::function<void(const Node*)> visit = [&](const Node* n) {
+                    if (n == nullptr || has3D) return;
+                    if (n->GetComponent<MeshComponent>() != nullptr ||
+                        n->GetComponent<LightComponent>() != nullptr) {
+                        has3D = true;
+                        return;
+                    }
+                    if (const CameraComponent* cam = n->GetComponent<CameraComponent>()) {
+                        if (!cam->orthographic) {
+                            has3D = true;
+                            return;
+                        }
+                    }
+                    for (const auto& child : n->Children()) visit(child.get());
+                };
+                visit(scene->Root());
+            }
+            if (has3D) DrawScene3DViewport(c);
+            else sceneEditor->DrawViewport(c);
+        };
         ctx.workspaceContent[static_cast<int>(Workspace::Scene2D)] = drawSceneWorkspace;
+        ctx.workspaceContent[static_cast<int>(Workspace::Scene3D)] = [](EditorContext& c) {
+            DrawScene3DViewport(c);
+        };
         ctx.shortcuts.SetAction("delete_selection", [this, &ctx]() {
             if (ctx.workspace != Workspace::Scene && ctx.workspace != Workspace::Scene2D) return;
             if (m_sceneEditor.IsEditable()) m_sceneEditor.DeleteSelected();

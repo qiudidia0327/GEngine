@@ -20,6 +20,7 @@ public:
     Vec2 uvOffset{0.0f, 0.0f};
     float metallic = 0.0f;
     float roughness = 0.5f;
+    float emissive = 0.0f; // 0..2 self-illumination boost (3D lit shader)
 };
 
 } // namespace ge

@@ -9,6 +9,7 @@
 namespace ge {
 
 class Application;
+class SceneRenderer;
 
 // Engine module that owns the active scene and drives physics, scripting hooks, audio update
 // and scene lifecycle in sync with the Application main loop.
@@ -49,6 +50,9 @@ private:
     bool m_initialized = false;
     bool m_simEnabled = true;
     bool m_simPaused = false;
+    Application* m_app = nullptr;
+    bool m_runtimeRender = false;
+    std::unique_ptr<SceneRenderer> m_sceneRenderer;
 };
 
 // Registers the standard engine modules (SceneModule) on an Application.

@@ -3,6 +3,6 @@
   "name": "FPS Target",
   "engine_version": "0.1.0",
   "template": "fps_target",
-  "description": "FPS 打靶模板：第一人称占位视角、靶子预制体、计分蓝图事件",
+  "description": "3D FPS 打靶场示例（Neon Range）：WASD 移动、方向键转视角、空格/左键射击、3D 网格/光照渲染与 Lua 控制器",
   "start_scene": "assets/scenes/main.gescene"
 }

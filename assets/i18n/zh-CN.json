@@ -97,7 +97,7 @@
   "shortcuts.conflict": "冲突",
   "shortcuts.close": "关闭",
   "about.title": "关于 GEngine",
-  "about.version": "版本 0.16.0 — 游戏引擎，难点消失",
+  "about.version": "版本 0.17.0 — 游戏引擎，难点消失",
   "wizard.title": "新建工程向导",
   "wizard.template": "选择模板",
   "wizard.no_templates": "未找到模板（templates/）",
@@ -400,5 +400,11 @@
   "bp.category.script": "脚本",
   "scene.search_hint": "搜索节点…",
   "fm.open_blueprint": "在蓝图编辑器中打开",
-  "fm.opened_blueprint": "已在蓝图编辑器打开"
+  "fm.opened_blueprint": "已在蓝图编辑器打开",
+  "bp.hint_nav": "左键拖空白 / 右键 / 中键 / Space+左键 平移 · 滚轮或 +/- 缩放 · Home 复位",
+  "scene3d.hint": "右键拖拽旋转 · 中键平移 · 滚轮缩放 · Home 复位",
+  "scene3d.stats": "Draw: %d · 三角面: %d · 剔除: %d · 光源: %d",
+  "scene3d.no_camera": "自由镜头",
+  "scene3d.play_hint": "游玩中：WASD 移动 · 方向键转视角 · 空格/左键射击 · R 重置",
+  "scene3d.empty": "场景中没有 3D 模型：给节点添加 MeshComponent 与 LightComponent 即可显示"
 }

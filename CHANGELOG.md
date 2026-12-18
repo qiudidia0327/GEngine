@@ -2,6 +2,17 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [v0.17.0] - 2026-12-18
+
+### Added
+- 阶段22 蓝图视角导航修复：画布输入判定由 `IsItemHovered()` 改为 `IsItemHovered() || IsItemActive()`（修复拖拽时因鼠标按下/移出导致无法平移）；平移支持 **左键拖空白、右键拖拽、中键拖拽、Space/Alt + 左键拖拽**；滚轮缩放保留围绕光标，新增 `+`/`-` 围绕画布中心缩放与方向键平移；`Home` 复位；画布左下角显示操作提示（`bp.hint_nav` 中英 i18n）
+- 阶段23 真 3D 渲染与性能优化：新增 `render/SceneRenderer`（OpenGL 3.3 Core，`GLEW` 风格动态加载扩展 + 无上下文不进 GL）：内置 3D 光照着色器（半球环境光 + 主方向光 + 最多 4 个点光源衰减 + 高光/边缘光/雾效 + `emissive` 自发光）、线框网格着色器与地面网格；`MeshComponent` 的 OBJ 网格 GPU 缓冲缓存（VAO/VBO/EBO 按路径复用，热重载尺寸变化自动重传）；`Frustum`（Gribb-Hartmann 六平面）与世界空间 AABB 视锥剔除；离屏 FBO 预览纹理（尺寸不变复用，上限 1920×1080）；`RenderStats`（draw calls/三角面/剔除数/光源数）
+- 3D 场景数据与编辑器：新增 `LightComponent`（Directional/Point、颜色/强度/半径，注册表 JSON 与检查器可编辑），`MaterialComponent.emissive`（JSON + 检查器）；内置模型 `assets/models/cube.obj|plane.obj|sphere.obj` 与生成脚本 `scripts/gen_models.py`；新增 3D 视口 `Scene3DViewport`（右键/Alt+左键旋转、中键/Shift+右键平移、滚轮缩放、Home 复位、F 聚焦选中、FBO 画面显示、统计/光源 HUD、坐标轴指示器、选中节点屏幕标记、空场景提示），「场景」工作区在检测到网格/光源/透视相机时自动切到 3D，「2D」固定 2D，「3D」固定 3D；**Play 模式下 3D 视口自动切换为场景主相机（第一人称视角）并隐藏网格**，可在编辑器内直接游玩
+- 运行时 3D 渲染：`SceneModule` 在 `GERuntime` / `GEEditor --runtime` 下创建 `SceneRenderer` 并每帧用场景主相机渲染到窗口；`main_runtime` 标记 `noEditor`；`GERuntime` 独立导出的游戏现在真正渲染 3D 画面（不再只有逻辑）
+- 阶段24 引擎内 3D 游戏「Neon Range」（`templates/fps_target`）：3D 靶场场景（地面/后墙/柱子/霓虹灯柱/方向光 + 2 点光源/5 个旋转发光靶球/第一人称相机），Lua 控制器重写（WASD 相对视角移动并限制场地边界、方向键偏航/俯仰、空格或左键边沿触发射击并做视角锥命中判定、靶子旋转动画、全部击倒 2 秒自动重生、R 重置、命中/重置日志计分）；靶子预制体加入 `MeshComponent`/`MaterialComponent`；新增 `PlayNeonRange.cmd` 一键启动独立运行时游玩（`GERuntime --no-agent --project templates/fps_target`）
+- Vulkan 说明（ADR-017）：本轮 3D 渲染落在 OpenGL 3.3 Core 并由 `SceneRenderer` 收口为可替换后端；当前离线工具链没有 Vulkan-Headers/Vulkan 导入库与 SPIR-V 编译器（glslangValidator/glslc），且自动化流程不能启动 GUI 验收，强行整体切换 Vulkan + ImGui Vulkan 后端有黑屏/崩溃风险，因此 Vulkan 后端列为下一阶段迁移项（见 ROADMAP 阶段25）
+- 测试：113 个全绿（新增 `render3d.frustum_culling_and_camera_math`、`render3d.light_and_material_components_json`、`render3d.builtin_obj_models_load`、`templates.fps_3d_range_move_and_shoot`；原模板/蓝图/AI/打包/i18n 测试全部通过）
+
 ## [v0.16.0] - 2026-12-18
 
 ### Added

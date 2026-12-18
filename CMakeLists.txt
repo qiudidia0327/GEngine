@@ -108,6 +108,7 @@ set(GE_SCENE_SOURCES
   src/components/ComponentRegistry.cpp
   src/components/SpriteComponent.cpp
   src/components/MeshComponent.cpp
+  src/components/LightComponent.cpp
   src/components/MaterialComponent.cpp
   src/components/CameraComponent.cpp
   src/components/Collider2D.cpp
@@ -121,6 +122,7 @@ set(GE_SCENE_SOURCES
   src/scene/Prefab.cpp
   src/scene/ProjectTemplate.cpp
   src/scene/SceneModule.cpp
+  src/render/SceneRenderer.cpp
   src/benchmark/Benchmark.cpp
 )
 add_library(ge_scene STATIC ${GE_SCENE_SOURCES})
@@ -289,6 +291,7 @@ set(GE_EDITOR_LIB_SOURCES
   src/editor/onboarding/Onboarding.cpp
   src/editor/panels/ExtraPanels.cpp
   src/editor/panels/FileManagerPanel.cpp
+  src/editor/scene_editor/Scene3DViewport.cpp
   src/editor/ui/Widgets.cpp
   src/editor/welcome/WelcomeScreen.cpp
   src/editor/EditorModules.cpp

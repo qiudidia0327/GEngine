@@ -3,6 +3,7 @@
 /build_agent/
 cmake-build-*/
 /out/
+/templates/*/dist/
 
 # ---- Local portable toolchain (not part of repo) ----
 .toolchain/

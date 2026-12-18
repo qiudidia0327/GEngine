@@ -51,6 +51,7 @@ int main(int argc, char** argv) {
     }
 
     ge::AppOptions effective = opts;
+    effective.noEditor = true; // runtime: no editor UI, 3D scene renders directly to the window
     const std::string exeAbs = ge::fs::Normalize(ge::fs::Absolute(argv0));
     const std::string exeDir = ge::fs::ParentPath(exeAbs);
     const std::string exeStem = ge::fs::Stem(ge::fs::FileName(exeAbs));

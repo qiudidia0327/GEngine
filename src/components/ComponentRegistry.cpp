@@ -3,6 +3,7 @@
 #include "components/AudioSourceComponent.h"
 #include "components/CameraComponent.h"
 #include "components/Collider2D.h"
+#include "components/LightComponent.h"
 #include "components/MaterialComponent.h"
 #include "components/MeshComponent.h"
 #include "components/RigidBody2DComponent.h"
@@ -165,6 +166,7 @@ void ComponentRegistry::RegisterBuiltins() {
             j["uvOffset"] = Vec2Json(m.uvOffset);
             j["metallic"] = m.metallic;
             j["roughness"] = m.roughness;
+            j["emissive"] = m.emissive;
         },
         [](Component& c, const json& j) {
             auto& m = static_cast<MaterialComponent&>(c);
@@ -175,6 +177,29 @@ void ComponentRegistry::RegisterBuiltins() {
             if (j.contains("uvOffset")) m.uvOffset = Vec2From(j["uvOffset"], m.uvOffset);
             m.metallic = j.value("metallic", m.metallic);
             m.roughness = j.value("roughness", m.roughness);
+            m.emissive = j.value("emissive", m.emissive);
+        });
+
+    // ---- LightComponent ----
+    Register(
+        "LightComponent", [] { return std::make_unique<LightComponent>(); },
+        [](const Component& c, json& j) {
+            const auto& l = static_cast<const LightComponent&>(c);
+            j["lightType"] = static_cast<int>(l.type);
+            j["color"] = json::array({l.color.x, l.color.y, l.color.z});
+            j["intensity"] = l.intensity;
+            j["radius"] = l.radius;
+        },
+        [](Component& c, const json& j) {
+            auto& l = static_cast<LightComponent&>(c);
+            l.type = static_cast<LightType>(j.value("lightType", static_cast<int>(l.type)));
+            if (j.contains("color") && j["color"].is_array() && j["color"].size() >= 3) {
+                l.color.x = j["color"][0].get<float>();
+                l.color.y = j["color"][1].get<float>();
+                l.color.z = j["color"][2].get<float>();
+            }
+            l.intensity = j.value("intensity", l.intensity);
+            l.radius = j.value("radius", l.radius);
         });
 
     // ---- CameraComponent ----

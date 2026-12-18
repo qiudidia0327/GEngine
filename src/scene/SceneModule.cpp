@@ -7,6 +7,8 @@
 #include "physics/Physics2D.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
+#include "platform/Window.h"
+#include "render/SceneRenderer.h"
 #include "resource/ResourceManager.h"
 #include "scene/SceneSerializer.h"
 
@@ -20,6 +22,7 @@ SceneModule::~SceneModule() = default;
 
 bool SceneModule::OnInitialize(Application& app) {
     const bool headless = app.IsHeadless();
+    m_app = &app;
 
     ResourceManager& resources = ResourceManager::Get();
     resources.Initialize(paths::ProjectRoot());
@@ -75,6 +78,17 @@ bool SceneModule::OnInitialize(Application& app) {
     }
 
     m_initialized = true;
+    // Standalone runtime (GERuntime / --runtime): draw the 3D scene into the window each frame.
+    // The editor renders 3D through the orbit Scene3D viewport FBO instead.
+    m_runtimeRender = !headless && app.Options().noEditor;
+    if (m_runtimeRender) {
+        m_sceneRenderer = std::make_unique<SceneRenderer>();
+        if (!m_sceneRenderer->Initialize()) {
+            GE_WARN("render", ErrorCode::GLContextFailed,
+                    "3D runtime renderer init failed; scene will not be drawn");
+            m_sceneRenderer.reset();
+        }
+    }
     GE_INFOF("scene", ErrorCode::Ok, "SceneModule ready (scene='%s', nodes=%llu, headless=%d)",
              m_scene->Name().c_str(), static_cast<unsigned long long>(m_scene->NodeCount()),
              headless ? 1 : 0);
@@ -83,6 +97,11 @@ bool SceneModule::OnInitialize(Application& app) {
 
 void SceneModule::OnShutdown() {
     if (!m_initialized) return;
+    if (m_sceneRenderer) {
+        m_sceneRenderer->Shutdown();
+        m_sceneRenderer.reset();
+    }
+    m_app = nullptr;
     if (m_scene) m_scene->Clear();
     AudioSystem::Get().Shutdown();
     Physics2D::Get().Shutdown();
@@ -114,6 +133,21 @@ void SceneModule::OnRender(float dt) {
     (void)dt;
     if (!m_initialized || !m_scene) return;
     m_scene->Render();
+    if (!m_runtimeRender || !m_sceneRenderer || m_app == nullptr) return;
+    Window* window = m_app->GetWindow();
+    if (window == nullptr) return;
+    const int w = window->Width();
+    const int h = window->Height();
+    if (w <= 0 || h <= 0) return;
+    const float aspect = static_cast<float>(w) / static_cast<float>(h);
+    Mat4 view;
+    Mat4 proj;
+    Vec4 clear{0.045f, 0.055f, 0.075f, 1.0f};
+    if (!SceneRenderer::ComputeSceneCamera(*m_scene, aspect, view, proj, clear)) {
+        view = SceneRenderer::BuildOrbitView(Vec3{0.0f, 1.5f, 0.0f}, 35.0f, -20.0f, 11.0f);
+        proj = SceneRenderer::BuildPerspective(60.0f, aspect, 0.1f, 300.0f);
+    }
+    m_sceneRenderer->RenderScene(*m_scene, view, proj, w, h, false, nullptr, &clear);
 }
 
 void SceneModule::ResetScene() {

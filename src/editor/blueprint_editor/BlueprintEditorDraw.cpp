@@ -184,8 +184,9 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
     ImGui::TextColored(GodotTheme::TextColor(), "%s%s", m_graph.Name().c_str(),
                        m_dirty ? " *" : "");
     ImGui::SameLine();
-    ImGui::TextDisabled(" | %s", tr("bp.nodes_links").c_str(), static_cast<int>(m_graph.Nodes().size()),
-                        static_cast<int>(m_graph.Links().size()));
+    const std::string counts = ge::editor::trf("bp.nodes_links", static_cast<int>(m_graph.Nodes().size()),
+                                             static_cast<int>(m_graph.Links().size()));
+    ImGui::TextDisabled(" | %s", counts.c_str());
     ImGui::SameLine();
     ImGui::TextDisabled(" | %s", tr("bp.hint_link").c_str());
     ImGui::Separator();
@@ -270,6 +271,8 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
                                    ImGuiButtonFlags_MouseButtonMiddle);
         const ImVec2 mouse = ImGui::GetMousePos();
         const bool canvasHovered = ImGui::IsItemHovered();
+        const bool canvasActive = ImGui::IsItemActive();
+        const bool canvasInput = canvasHovered || canvasActive;
         const float scale = m_zoom * s;
 
         auto toScreen = [&](float wx, float wy) {
@@ -279,19 +282,34 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
             return ImVec2((scr.x - origin.x - m_panX) / scale, (scr.y - origin.y - m_panY) / scale);
         };
 
-        // Pan: middle mouse drag, or Space + left mouse drag.
+        // Pan: middle drag, right drag, Space/Alt + left drag, or left drag on empty canvas.
+        const ImGuiIO& io = ImGui::GetIO();
         const bool spaceHeld = ImGui::IsKeyDown(ImGuiKey_Space);
-        const bool panning = canvasHovered &&
-                             (ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0.0f) ||
-                              (spaceHeld && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 0.0f)));
-        if (panning) {
-            m_panX += ImGui::GetIO().MouseDelta.x;
-            m_panY += ImGui::GetIO().MouseDelta.y;
+        const bool altHeld = ImGui::IsKeyDown(ImGuiKey_LeftAlt) ||
+                             ImGui::IsKeyDown(ImGuiKey_RightAlt);
+        const bool basePanning =
+            canvasInput &&
+            (ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0.0f) ||
+             ImGui::IsMouseDragging(ImGuiMouseButton_Right, 0.0f) ||
+             ((spaceHeld || altHeld) && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 0.0f)));
+        static bool emptyPanActive = false;
+        const bool panning = basePanning || emptyPanActive;
+        if (basePanning) {
+            m_panX += io.MouseDelta.x;
+            m_panY += io.MouseDelta.y;
+        }
+        if (emptyPanActive) {
+            if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+                m_panX += io.MouseDelta.x;
+                m_panY += io.MouseDelta.y;
+            } else {
+                emptyPanActive = false;
+            }
         }
         // Zoom around cursor.
-        if (canvasHovered && ImGui::GetIO().MouseWheel != 0.0f) {
+        if (canvasHovered && io.MouseWheel != 0.0f) {
             const float oldZoom = m_zoom;
-            m_zoom = std::clamp(m_zoom * (1.0f + 0.12f * ImGui::GetIO().MouseWheel), 0.4f, 2.2f);
+            m_zoom = std::clamp(m_zoom * (1.0f + 0.12f * io.MouseWheel), 0.4f, 2.2f);
             const float oldScale = oldZoom * s;
             const float newScale = m_zoom * s;
             const ImVec2 worldBefore((mouse.x - origin.x - m_panX) / oldScale,
@@ -299,10 +317,33 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
             m_panX = mouse.x - origin.x - worldBefore.x * newScale;
             m_panY = mouse.y - origin.y - worldBefore.y * newScale;
         }
-        if (canvasHovered && ImGui::IsKeyPressed(ImGuiKey_Home, false)) {
-            m_zoom = 1.0f;
-            m_panX = 0.0f;
-            m_panY = 0.0f;
+        // Keyboard navigation while the canvas is hovered: arrows pan, +/- zoom, Home resets.
+        if (canvasHovered) {
+            const float dt = io.DeltaTime > 0.0f ? io.DeltaTime : (1.0f / 60.0f);
+            const float panSpeed = 420.0f * s * dt;
+            if (ImGui::IsKeyDown(ImGuiKey_LeftArrow)) m_panX += panSpeed;
+            if (ImGui::IsKeyDown(ImGuiKey_RightArrow)) m_panX -= panSpeed;
+            if (ImGui::IsKeyDown(ImGuiKey_UpArrow)) m_panY += panSpeed;
+            if (ImGui::IsKeyDown(ImGuiKey_DownArrow)) m_panY -= panSpeed;
+            float zoomStep = 0.0f;
+            if (ImGui::IsKeyPressed(ImGuiKey_Equal, true)) zoomStep += 0.05f;
+            if (ImGui::IsKeyPressed(ImGuiKey_Minus, true)) zoomStep -= 0.05f;
+            if (zoomStep != 0.0f) {
+                const float oldZoom = m_zoom;
+                m_zoom = std::clamp(m_zoom + zoomStep, 0.4f, 2.2f);
+                const ImVec2 center(origin.x + avail.x * 0.5f, origin.y + avail.y * 0.5f);
+                const float oldScale = oldZoom * s;
+                const float newScale = m_zoom * s;
+                const ImVec2 worldBefore((center.x - origin.x - m_panX) / oldScale,
+                                         (center.y - origin.y - m_panY) / oldScale);
+                m_panX = center.x - origin.x - worldBefore.x * newScale;
+                m_panY = center.y - origin.y - worldBefore.y * newScale;
+            }
+            if (ImGui::IsKeyPressed(ImGuiKey_Home, false)) {
+                m_zoom = 1.0f;
+                m_panX = 0.0f;
+                m_panY = 0.0f;
+            }
         }
 
         // Background.
@@ -495,6 +536,11 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
         }
         dl->PopClipRect();
 
+        // Navigation hint in the bottom-left corner.
+        dl->AddText(font, baseFont * 0.85f,
+                    ImVec2(origin.x + 10.0f * s, canvasEnd.y - 22.0f * s),
+                    IM_COL32(150, 164, 184, 200), tr("bp.hint_nav").c_str());
+
         // Empty canvas hint.
         if (m_graph.Nodes().empty()) {
             const char* hint = tr("bp.empty_hint").c_str();
@@ -541,7 +587,7 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
             return nullptr;
         };
 
-        if (canvasHovered && !panning) {
+        if (canvasInput && !panning) {
             if (leftClicked) {
                 if (hoverPin != nullptr) {
                     if (hoverPin->isOutput) {
@@ -569,6 +615,7 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
                     } else {
                         m_selectedId.clear();
                         dragNodeId.clear();
+                        if (!spaceHeld && !altHeld) emptyPanActive = true;
                     }
                 }
             }

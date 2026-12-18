@@ -5,11 +5,13 @@
 #include "blueprint/BlueprintVM.h"
 #include "components/CameraComponent.h"
 #include "components/Collider2D.h"
+#include "components/MeshComponent.h"
 #include "components/SpriteComponent.h"
 #include "core/Application.h"
 #include "platform/FileSystem.h"
 #include "platform/Input.h"
 #include "platform/Paths.h"
+#include "resource/ResourceManager.h"
 #include "scene/Node.h"
 #include "scene/SceneModule.h"
 #include "scene/Prefab.h"
@@ -146,6 +148,8 @@ GE_TEST(templates, list_and_create_projects_from_templates) {
     GE_CHECK(fs::Exists(fs::JoinPath(f.projectDir, "assets/prefabs/target.geprefab")));
     GE_CHECK(fs::Exists(fs::JoinPath(f.projectDir, "assets/blueprints/on_target_hit.gebp")));
     GE_CHECK(fs::Exists(fs::JoinPath(f.projectDir, "assets/scripts/fps_controller.gelua")));
+    GE_CHECK(fs::Exists(fs::JoinPath(f.projectDir, "assets/models/cube.obj")));
+    GE_CHECK(fs::Exists(fs::JoinPath(f.projectDir, "assets/models/sphere.obj")));
     fs::RemoveDirectoryRecursive(rootDir);
 }
 
@@ -266,6 +270,8 @@ GE_TEST(templates, templates_run_headless_as_fixtures) {
         GE_CHECK_NOT_NULL(target);
         GE_CHECK(Prefab::IsInstance(target));
         GE_CHECK(target->GetComponent<CircleCollider2D>() != nullptr);
+        GE_CHECK(target->GetComponent<MeshComponent>() != nullptr);
+        GE_CHECK(fs::Exists(fs::JoinPath(f.projectDir, "assets/models/sphere.obj")));
 
         // Target prefab loads standalone.
         std::unique_ptr<Node> targetPrefab;
@@ -302,10 +308,61 @@ GE_TEST(templates, templates_run_headless_as_fixtures) {
             vm.UpdateScene(scene, 1.0f / 60.0f);
         }
         GE_CHECK(vm.LastError().empty());
-        GE_CHECK_LT(player->RotationEuler().y, -1.0f); // yaw turned left
+        GE_CHECK_GT(player->RotationEuler().y, 1.0f); // yaw turned left (positive Y looks left)
         vm.StopScene(scene);
         vm.Shutdown();
         input.Reset();
     }
+    fs::RemoveDirectoryRecursive(rootDir);
+}
+
+GE_TEST(templates, fps_3d_range_move_and_shoot) {
+    const std::string rootDir = fs::JoinPath(paths::BuildTmpDir(), "unit_templates_fps3d");
+    fs::RemoveDirectoryRecursive(rootDir);
+    TemplateCreateResult f = ProjectTemplate::CreateProject(
+        "fps_target", "NeonRange", fs::JoinPath(rootDir, "fps"));
+    GE_CHECK_MSG(f.ok, f.message.c_str());
+    ProjectRootGuard rootGuard(f.projectDir);
+    ResourceManager& resources = ResourceManager::Get();
+    resources.Initialize(f.projectDir);
+    resources.Clear();
+
+    Scene scene("Loaded");
+    ErrorCode err = ErrorCode::Ok;
+    GE_CHECK(SceneSerializer::LoadFromFile(scene, fs::JoinPath(f.projectDir, f.startScene), &err));
+    Node* player = scene.FindNodeByName("Player");
+    Node* target1 = scene.FindNodeByName("Target1");
+    GE_CHECK_NOT_NULL(player);
+    GE_CHECK_NOT_NULL(target1);
+    GE_CHECK(target1->IsActiveSelf());
+
+    Input& input = Input::Get();
+    input.Reset();
+    LuaVM vm;
+    GE_CHECK(vm.Initialize());
+    vm.SetScene(&scene);
+    scene.Start();
+    vm.StartScene(scene);
+    const float startZ = player->Position().z;
+    for (int i = 0; i < 20; ++i) {
+        input.BeginFrame();
+        if (i == 0) {
+            input.OnKeyDown(Key::W);
+            input.OnKeyDown(Key::Space); // fires on first frame while facing Target1
+        }
+        if (i == 1) {
+            input.OnKeyUp(Key::Space);
+        }
+        scene.Update(1.0f / 60.0f);
+        vm.UpdateScene(scene, 1.0f / 60.0f);
+    }
+    GE_CHECK(vm.LastError().empty());
+    GE_CHECK_LT(player->Position().z, startZ); // W moved the player forward
+    GE_CHECK_FALSE(target1->IsActiveSelf());   // Space shot hit Target1
+    vm.StopScene(scene);
+    vm.Shutdown();
+    input.Reset();
+    resources.Clear();
+    resources.Initialize(paths::ProjectRoot());
     fs::RemoveDirectoryRecursive(rootDir);
 }

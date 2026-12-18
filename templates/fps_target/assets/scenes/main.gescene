@@ -14,12 +14,248 @@
     "components": [],
     "children": [
       {
+        "name": "SunLight",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000010",
+        "active": true,
+        "transform": {
+          "position": [0.0, 8.0, 0.0],
+          "rotation": [-50.0, -25.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "components": [
+          {
+            "type": "LightComponent",
+            "lightType": 0,
+            "color": [1.0, 0.96, 0.88],
+            "intensity": 1.15,
+            "radius": 0.0
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "WarmLamp",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000011",
+        "active": true,
+        "transform": {
+          "position": [0.0, 4.5, -9.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "components": [
+          {
+            "type": "LightComponent",
+            "lightType": 1,
+            "color": [1.0, 0.72, 0.4],
+            "intensity": 1.5,
+            "radius": 18.0
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "CoolLamp",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000012",
+        "active": true,
+        "transform": {
+          "position": [-6.0, 3.5, 1.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "components": [
+          {
+            "type": "LightComponent",
+            "lightType": 1,
+            "color": [0.45, 0.65, 1.0],
+            "intensity": 1.1,
+            "radius": 16.0
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Ground",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000013",
+        "active": true,
+        "transform": {
+          "position": [0.0, 0.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [40.0, 1.0, 40.0]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/plane.obj",
+            "color": [0.17, 0.21, 0.27, 1.0],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [1.0, 1.0, 1.0, 1.0],
+            "tiling": [1.0, 1.0],
+            "uvOffset": [0.0, 0.0],
+            "metallic": 0.0,
+            "roughness": 0.7,
+            "emissive": 0.0
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "BackWall",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000014",
+        "active": true,
+        "transform": {
+          "position": [0.0, 2.5, -16.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [22.0, 5.0, 0.5]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [0.13, 0.17, 0.25, 1.0],
+            "visible": true
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "PillarLeft",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000015",
+        "active": true,
+        "transform": {
+          "position": [-5.5, 1.5, -6.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.2, 3.0, 1.2]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [0.22, 0.27, 0.35, 1.0],
+            "visible": true
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "PillarRight",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000016",
+        "active": true,
+        "transform": {
+          "position": [5.5, 1.5, -6.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.2, 3.0, 1.2]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [0.22, 0.27, 0.35, 1.0],
+            "visible": true
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "PillarFar",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000017",
+        "active": true,
+        "transform": {
+          "position": [0.0, 2.0, -13.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.4, 4.0, 1.4]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [0.2, 0.25, 0.33, 1.0],
+            "visible": true
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "NeonPylon",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000018",
+        "active": true,
+        "transform": {
+          "position": [-8.0, 2.2, -14.0],
+          "rotation": [0.0, 20.0, 0.0],
+          "scale": [0.7, 4.4, 0.7]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [0.15, 0.65, 0.85, 1.0],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [1.0, 1.0, 1.0, 1.0],
+            "tiling": [1.0, 1.0],
+            "uvOffset": [0.0, 0.0],
+            "metallic": 0.0,
+            "roughness": 0.5,
+            "emissive": 0.8
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "NeonPylon2",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000019",
+        "active": true,
+        "transform": {
+          "position": [8.0, 2.2, -14.0],
+          "rotation": [0.0, -20.0, 0.0],
+          "scale": [0.7, 4.4, 0.7]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [0.85, 0.3, 0.55, 1.0],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [1.0, 1.0, 1.0, 1.0],
+            "tiling": [1.0, 1.0],
+            "uvOffset": [0.0, 0.0],
+            "metallic": 0.0,
+            "roughness": 0.5,
+            "emissive": 0.8
+          }
+        ],
+        "children": []
+      },
+      {
         "name": "Player",
         "kind": "Node",
         "uid": "b1000000-0000-4000-8000-000000000002",
         "active": true,
         "transform": {
-          "position": [0.0, 0.0, 0.0],
+          "position": [0.0, 0.0, 4.0],
           "rotation": [0.0, 0.0, 0.0],
           "scale": [1.0, 1.0, 1.0]
         },
@@ -44,7 +280,7 @@
                 "fovY": 75.0,
                 "near": 0.1,
                 "far": 200.0,
-                "clearColor": [0.04, 0.05, 0.08, 1.0],
+                "clearColor": [0.035, 0.05, 0.08, 1.0],
                 "primary": true
               }
             ],
@@ -53,48 +289,33 @@
         ]
       },
       {
-        "name": "Arena",
-        "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000004",
-        "active": true,
-        "transform": {
-          "position": [0.0, -1.0, -8.0],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [16.0, 0.5, 1.0]
-        },
-        "components": [
-          {
-            "type": "BoxCollider2D",
-            "size": [16.0, 0.5],
-            "offset": [0.0, 0.0],
-            "trigger": false,
-            "density": 1.0,
-            "friction": 0.6,
-            "restitution": 0.0
-          }
-        ],
-        "children": []
-      },
-      {
         "name": "Target1",
         "kind": "Node",
         "uid": "b1000000-0000-4000-8000-000000000005",
         "active": true,
         "prefab": "assets/prefabs/target.geprefab",
         "transform": {
-          "position": [0.0, 2.0, -8.0],
+          "position": [0.0, 2.4, -12.0],
           "rotation": [0.0, 0.0, 0.0],
           "scale": [1.0, 1.0, 1.0]
         },
         "components": [
           {
-            "type": "SpriteComponent",
-            "texture": "",
-            "color": [0.9, 0.25, 0.25, 1.0],
-            "size": [1.0, 1.0],
-            "flipX": false,
-            "flipY": false,
+            "type": "MeshComponent",
+            "mesh": "assets/models/sphere.obj",
+            "color": [0.95, 0.26, 0.22, 1.0],
             "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [1.0, 1.0, 1.0, 1.0],
+            "tiling": [1.0, 1.0],
+            "uvOffset": [0.0, 0.0],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 0.35
           },
           {
             "type": "CircleCollider2D",
@@ -115,19 +336,27 @@
         "active": true,
         "prefab": "assets/prefabs/target.geprefab",
         "transform": {
-          "position": [3.0, 2.2, -10.0],
+          "position": [4.5, 2.0, -10.0],
           "rotation": [0.0, 0.0, 0.0],
           "scale": [1.0, 1.0, 1.0]
         },
         "components": [
           {
-            "type": "SpriteComponent",
-            "texture": "",
-            "color": [0.9, 0.25, 0.25, 1.0],
-            "size": [1.0, 1.0],
-            "flipX": false,
-            "flipY": false,
+            "type": "MeshComponent",
+            "mesh": "assets/models/sphere.obj",
+            "color": [0.95, 0.26, 0.22, 1.0],
             "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [1.0, 1.0, 1.0, 1.0],
+            "tiling": [1.0, 1.0],
+            "uvOffset": [0.0, 0.0],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 0.35
           },
           {
             "type": "CircleCollider2D",
@@ -148,19 +377,109 @@
         "active": true,
         "prefab": "assets/prefabs/target.geprefab",
         "transform": {
-          "position": [-3.0, 1.6, -12.0],
+          "position": [-4.5, 2.6, -10.0],
           "rotation": [0.0, 0.0, 0.0],
           "scale": [1.0, 1.0, 1.0]
         },
         "components": [
           {
-            "type": "SpriteComponent",
-            "texture": "",
-            "color": [0.9, 0.25, 0.25, 1.0],
-            "size": [1.0, 1.0],
-            "flipX": false,
-            "flipY": false,
+            "type": "MeshComponent",
+            "mesh": "assets/models/sphere.obj",
+            "color": [0.95, 0.26, 0.22, 1.0],
             "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [1.0, 1.0, 1.0, 1.0],
+            "tiling": [1.0, 1.0],
+            "uvOffset": [0.0, 0.0],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 0.35
+          },
+          {
+            "type": "CircleCollider2D",
+            "radius": 0.5,
+            "offset": [0.0, 0.0],
+            "trigger": true,
+            "density": 1.0,
+            "friction": 0.3,
+            "restitution": 0.0
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Target4",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000020",
+        "active": true,
+        "prefab": "assets/prefabs/target.geprefab",
+        "transform": {
+          "position": [7.5, 1.8, -6.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/sphere.obj",
+            "color": [0.95, 0.26, 0.22, 1.0],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [1.0, 1.0, 1.0, 1.0],
+            "tiling": [1.0, 1.0],
+            "uvOffset": [0.0, 0.0],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 0.35
+          },
+          {
+            "type": "CircleCollider2D",
+            "radius": 0.5,
+            "offset": [0.0, 0.0],
+            "trigger": true,
+            "density": 1.0,
+            "friction": 0.3,
+            "restitution": 0.0
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Target5",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000021",
+        "active": true,
+        "prefab": "assets/prefabs/target.geprefab",
+        "transform": {
+          "position": [-7.5, 3.0, -5.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/sphere.obj",
+            "color": [0.95, 0.26, 0.22, 1.0],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [1.0, 1.0, 1.0, 1.0],
+            "tiling": [1.0, 1.0],
+            "uvOffset": [0.0, 0.0],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 0.35
           },
           {
             "type": "CircleCollider2D",

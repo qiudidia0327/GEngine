@@ -210,8 +210,10 @@ int main(int argc, char** argv) {
     ge::RegisterDefaultEngineModules(app);
     ge::RegisterScriptingModule(app);
     ge::RegisterBlueprintModule(app);
-    ge::editor::RegisterEditorShell(app);
-    ge::editor::RegisterEditorModules(app);
+    if (!opts.noEditor) {
+        ge::editor::RegisterEditorShell(app);
+        ge::editor::RegisterEditorModules(app);
+    }
     if (!app.Initialize(argv0)) {
         return 1;
     }

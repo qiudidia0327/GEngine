@@ -4,6 +4,7 @@
 #include "components/AudioSourceComponent.h"
 #include "components/CameraComponent.h"
 #include "components/Collider2D.h"
+#include "components/LightComponent.h"
 #include "components/ComponentRegistry.h"
 #include "components/MaterialComponent.h"
 #include "components/MeshComponent.h"
@@ -277,6 +278,27 @@ void DrawComponentEditor(EditorContext& ctx, Node* node, Component* component) {
         dragVec2("UV Offset", material->uvOffset, 0.05f, "Edit Material");
         dragFloat("Metallic", material->metallic, 0.01f, "Edit Material");
         dragFloat("Roughness", material->roughness, 0.01f, "Edit Material");
+        dragFloat("Emissive", material->emissive, 0.02f, "Edit Material");
+    } else if (auto* light = dynamic_cast<LightComponent*>(component)) {
+        const nlohmann::json before = registry.ToJson(*component);
+        int type = static_cast<int>(light->type);
+        const char* types[] = {"Directional", "Point"};
+        if (ImGui::Combo("Light Type", &type, types, 2)) {
+            light->type = static_cast<LightType>(type);
+            const nlohmann::json after = registry.ToJson(*component);
+            if (editor != nullptr) {
+                editor->ApplyComponentJson(node, component, before, after, "Edit Light");
+            }
+        }
+        float color[3] = {light->color.x, light->color.y, light->color.z};
+        beginDrag();
+        if (ImGui::ColorEdit3("Color", color)) {
+            light->color = Vec3{color[0], color[1], color[2]};
+            s_editing = true;
+        }
+        endDrag("Edit Light");
+        dragFloat("Intensity", light->intensity, 0.05f, "Edit Light");
+        dragFloat("Radius", light->radius, 0.2f, "Edit Light");
     } else if (auto* camera = dynamic_cast<CameraComponent*>(component)) {
         checkbox("Orthographic", camera->orthographic, "Edit Camera");
         dragFloat("Ortho Size", camera->orthoSize, 0.1f, "Edit Camera");

@@ -13,6 +13,7 @@ void DrawOutputPanel(EditorContext& ctx);
 void DrawDebuggerPanel(EditorContext& ctx);
 void DrawResourcePanel(EditorContext& ctx);
 void DrawSearchPanel(EditorContext& ctx);
+void DrawScene3DViewport(EditorContext& ctx);
 
 // Floating windows opened from the Help/File menus.
 void DrawShortcutsWindow(EditorContext& ctx);

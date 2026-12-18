@@ -1,15 +1,141 @@
--- FPS target template: placeholder first-person look controller.
--- Arrow keys rotate the view (yaw/pitch); the Camera3D child provides the FOV projection.
+-- FPS 3D target range controller ("Neon Range").
+-- WASD move, Arrow keys look, Space / Left mouse shoot, R resets the targets.
+-- Runs on the Player node; Camera3D is a child that inherits yaw and adds pitch.
+
 local yaw = 0.0
 local pitch = 0.0
+local eyeHeight = 1.6
+local camera = nil
+local targets = {}
+local score = 0
+local respawnTimer = 0.0
+local spin = 0.0
+local fireWasDown = false
+
+local function rad(deg)
+  return deg * (math.pi / 180.0)
+end
+
+local function clamp(v, lo, hi)
+  if v < lo then return lo end
+  if v > hi then return hi end
+  return v
+end
+
+function OnStart(self)
+  yaw = 0.0
+  pitch = 0.0
+  camera = nil
+  targets = {}
+  score = 0
+  respawnTimer = 0.0
+  spin = 0.0
+  fireWasDown = false
+  for i = 1, 5 do
+    local t = ge.find_node("Target" .. i)
+    if t ~= nil then
+      targets[#targets + 1] = t
+    end
+  end
+  ge.log("Neon Range ready: WASD move, arrow keys look, Space / Left click shoot, R reset")
+end
+
+local function reset_targets()
+  score = 0
+  respawnTimer = 0.0
+  for i = 1, #targets do
+    targets[i]:set_active(true)
+  end
+  ge.log("Targets reset")
+end
+
+local function shoot(self, px, py, pz)
+  local cp = math.cos(rad(pitch))
+  local fx = -math.sin(rad(yaw)) * cp
+  local fy = math.sin(rad(pitch))
+  local fz = -math.cos(rad(yaw)) * cp
+  local ex, ey, ez = px, py + eyeHeight, pz
+  local best = nil
+  local bestDot = 0.982
+  for i = 1, #targets do
+    local t = targets[i]
+    if t:active() then
+      local tx, ty, tz = t:position()
+      local dx, dy, dz = tx - ex, ty - ey, tz - ez
+      local len = math.sqrt(dx * dx + dy * dy + dz * dz)
+      if len > 0.001 then
+        local d = (dx * fx + dy * fy + dz * fz) / len
+        if d > bestDot then
+          bestDot = d
+          best = t
+        end
+      end
+    end
+  end
+  if best ~= nil then
+    best:set_active(false)
+    score = score + 1
+    ge.log("HIT " .. best:name() .. "! score=" .. score)
+    local remaining = 0
+    for i = 1, #targets do
+      if targets[i]:active() then remaining = remaining + 1 end
+    end
+    if remaining == 0 then
+      respawnTimer = 2.0
+      ge.log("All targets down! Respawning in 2s...")
+    end
+  end
+end
 
 function OnUpdate(self, dt)
+  -- Look (positive Y yaw turns the camera left in the right-handed Y-up world).
   local turn = 120.0 * dt
-  if ge.is_key_down("Left") then yaw = yaw - turn end
-  if ge.is_key_down("Right") then yaw = yaw + turn end
-  if ge.is_key_down("Up") then pitch = pitch - turn end
-  if ge.is_key_down("Down") then pitch = pitch + turn end
-  if pitch > 60.0 then pitch = 60.0 end
-  if pitch < -60.0 then pitch = -60.0 end
-  self:set_rotation(pitch, yaw, 0.0)
+  if ge.is_key_down("Left") then yaw = yaw + turn end
+  if ge.is_key_down("Right") then yaw = yaw - turn end
+  if ge.is_key_down("Up") then pitch = pitch + turn end
+  if ge.is_key_down("Down") then pitch = pitch - turn end
+  pitch = clamp(pitch, -70.0, 70.0)
+
+  -- Move on the XZ plane relative to view yaw.
+  local px, py, pz = self:position()
+  local move = 5.5 * dt
+  local forwardX = -math.sin(rad(yaw))
+  local forwardZ = -math.cos(rad(yaw))
+  local rightX = math.cos(rad(yaw))
+  local rightZ = -math.sin(rad(yaw))
+  if ge.is_key_down("W") then px = px + forwardX * move; pz = pz + forwardZ * move end
+  if ge.is_key_down("S") then px = px - forwardX * move; pz = pz - forwardZ * move end
+  if ge.is_key_down("D") then px = px + rightX * move; pz = pz + rightZ * move end
+  if ge.is_key_down("A") then px = px - rightX * move; pz = pz - rightZ * move end
+  px = clamp(px, -9.0, 9.0)
+  pz = clamp(pz, -14.5, 9.0)
+  self:set_position(px, 0.0, pz)
+  self:set_rotation(0.0, yaw, 0.0)
+
+  if camera == nil then camera = self:find_child("Camera3D") end
+  if camera ~= nil then camera:set_rotation(pitch, 0.0, 0.0) end
+
+  -- Animate targets and handle reset input.
+  spin = spin + 55.0 * dt
+  for i = 1, #targets do
+    if targets[i]:active() then
+      targets[i]:set_rotation(0.0, spin + i * 35.0, 0.0)
+    end
+  end
+  if ge.is_key_pressed("R") then reset_targets() end
+  if respawnTimer > 0.0 then
+    respawnTimer = respawnTimer - dt
+    if respawnTimer <= 0.0 then reset_targets() end
+  end
+
+  -- Shooting (edge triggered so holding the button fires once).
+  local fireDown = ge.is_key_down("Space") or ge.is_mouse_down("left")
+  if fireDown and (not fireWasDown) then
+    shoot(self, px, py, pz)
+  end
+  fireWasDown = fireDown
+end
+
+function OnDestroy(self)
+  ge.log("Neon Range controller stopped (final score=" .. score .. ")")
 end
