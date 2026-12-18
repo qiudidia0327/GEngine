@@ -20,12 +20,16 @@ GE_TEST(commandline, flags) {
     const AppOptions def = Parse({"GEEditor.exe"});
     GE_CHECK_FALSE(def.headless);
     GE_CHECK_FALSE(def.runTests);
-    GE_CHECK_FALSE(def.IsHeadless());
-    // In a GE_AGENT_MODE build agentMode defaults on; in normal builds off.
+    // In a GE_AGENT_MODE build agentMode defaults on (=> IsHeadless()); normal builds off.
 #if defined(GE_AGENT_MODE) && GE_AGENT_MODE
     GE_CHECK(def.agentMode);
+    GE_CHECK(def.IsHeadless());
+    const AppOptions off = Parse({"GEEditor.exe", "--no-agent"});
+    GE_CHECK_FALSE(off.agentMode);
+    GE_CHECK_FALSE(off.IsHeadless());
 #else
     GE_CHECK_FALSE(def.agentMode);
+    GE_CHECK_FALSE(def.IsHeadless());
 #endif
 
     const AppOptions o = Parse({"GEEditor.exe", "--headless", "--run-tests", "math.", "--frames", "12",

@@ -51,7 +51,7 @@ public:
 // Runs all registered tests whose name contains `filter` (empty = all).
 // Returns process exit code (0 all pass, 1 some failed, 124 timeout).
 int RunAllTests(const std::string& filter, int defaultTimeoutSec);
-int RunAllTests(const std::string& filter) { return RunAllTests(filter, 30); }
+inline int RunAllTests(const std::string& filter) { return RunAllTests(filter, 30); }
 
 inline std::string MakeFailureText(const char* file, int line, const std::string& message) {
     const char* base = file;

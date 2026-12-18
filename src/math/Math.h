@@ -142,14 +142,12 @@ struct Vec4 {
 struct Mat4 {
     float m[16];
 
-    Mat4() { Identity(); }
-
-    static Mat4 Identity() {
-        Mat4 r;
-        for (int i = 0; i < 16; ++i) r.m[i] = 0.0f;
-        r.m[0] = r.m[5] = r.m[10] = r.m[15] = 1.0f;
-        return r;
+    Mat4() {
+        for (int i = 0; i < 16; ++i) m[i] = 0.0f;
+        m[0] = m[5] = m[10] = m[15] = 1.0f;
     }
+
+    static Mat4 Identity() { return Mat4(); }
     static Mat4 Zero() {
         Mat4 r;
         for (int i = 0; i < 16; ++i) r.m[i] = 0.0f;

@@ -15,7 +15,7 @@ GE_TEST(math, vec2_basic) {
     GE_CHECK_NEAR(a.Dot(b), 11.0f, 1e-6f);
     const Vec2 n = a.Normalized();
     GE_CHECK_NEAR(n.Length(), 1.0f, 1e-5f);
-    GE_CHECK_NEAR(a.Distance(b), std::sqrt(13.0f), 1e-5f);
+    GE_CHECK_NEAR(a.Distance(b), std::sqrt(8.0f), 1e-5f);
 }
 
 GE_TEST(math, vec3_ops) {

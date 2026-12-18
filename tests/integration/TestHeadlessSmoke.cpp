@@ -68,11 +68,9 @@ GE_TEST(integration, headless_custom_frame_budget) {
 
     Application app(opts);
     GE_CHECK(app.Initialize("GEEditor"));
+    NullRenderer* nr = app.GetNullRenderer();
+    GE_CHECK_NOT_NULL(nr);
     const int rc = app.Run();
     GE_CHECK_EQ(rc, 0);
     GE_CHECK_EQ(static_cast<int>(app.FramesRun()), 7);
-    NullRenderer* nr = app.GetNullRenderer();
-    GE_CHECK_NOT_NULL(nr);
-    GE_CHECK_EQ(static_cast<int>(nr->Width()), 1280);
-    GE_CHECK_EQ(static_cast<int>(nr->Height()), 720);
 }

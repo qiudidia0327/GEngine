@@ -26,7 +26,7 @@ GE_TEST(filesystem, read_write_and_list) {
     GE_CHECK(fs::WriteTextFile(textPath, "hello GEngine\n"));
     GE_CHECK(fs::Exists(textPath));
     GE_CHECK(fs::IsRegularFile(textPath));
-    GE_CHECK_EQ(static_cast<int>(fs::FileSize(textPath)), 15);
+    GE_CHECK_EQ(static_cast<int>(fs::FileSize(textPath)), 14);
     std::string content;
     GE_CHECK(fs::ReadTextFile(textPath, content));
     GE_CHECK_EQ(content, std::string("hello GEngine\n"));
@@ -43,7 +43,7 @@ GE_TEST(filesystem, read_write_and_list) {
     fs::WriteTextFile(fs::JoinPath(dir, "b.gelua"), "print('b')");
     fs::WriteTextFile(fs::JoinPath(dir, "c.txt"), "c");
     const auto all = fs::ListDirectory(dir, true);
-    GE_CHECK_EQ(static_cast<int>(all.size()), 4);
+    GE_CHECK_EQ(static_cast<int>(all.size()), 5); // hello.txt, sub/bin.dat, a.gelua, b.gelua, c.txt
     const auto lua = fs::ListDirectory(dir, true, ".gelua");
     GE_CHECK_EQ(static_cast<int>(lua.size()), 2);
 

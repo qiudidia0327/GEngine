@@ -2,8 +2,7 @@
 # All PATH modifications are PROCESS-LOCAL ONLY (never system/user PATH).
 
 function Get-GeRepoRoot {
-    $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-    return (Split-Path -Parent $scriptDir)
+    return (Split-Path -Parent $PSScriptRoot)
 }
 
 function Initialize-GeToolchain {
@@ -74,6 +73,8 @@ function Start-GeHiddenProcess {
     if ($StdOutLog) { $params.RedirectStandardOutput = $StdOutLog }
     if ($StdErrLog) { $params.RedirectStandardError = $StdErrLog }
     $proc = Start-Process @params
+    # Touch Handle so ExitCode is populated later (PowerShell Start-Process quirk).
+    try { $null = $proc.Handle } catch { }
     if ($IdlePriority) {
         try { $proc.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::Idle } catch { }
     }

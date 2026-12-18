@@ -118,6 +118,7 @@ int RunAllTests(const std::string& filter, int defaultTimeoutSec) {
         if (failure.empty()) {
             ++passed;
             std::printf("[PASS] %s (%lld ms)\n", tc->name.c_str(), static_cast<long long>(elapsed));
+            std::fflush(stdout);
             log::Logger::Get().Logf(log::Level::Info, "test", 0, "[PASS] %s (%lld ms)",
                                     tc->name.c_str(), static_cast<long long>(elapsed));
         } else {

@@ -97,5 +97,7 @@ int main(int argc, char** argv) {
     if (!app.Initialize(argv0)) {
         return 1;
     }
-    return app.Run();
+    const int rc = app.Run();
+    ge::log::Logger::Get().Shutdown();
+    return rc;
 }

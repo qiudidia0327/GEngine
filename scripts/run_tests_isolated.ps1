@@ -22,9 +22,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'common.ps1')
+. (Join-Path $PSScriptRoot 'common.ps1')
 
-$repoRoot = Get-GeRepoRoot
+$repoRoot = Split-Path -Parent $PSScriptRoot
 $logsDir = Join-Path $repoRoot 'logs'
 $buildDir = Join-Path $repoRoot 'build_agent'
 $logFile = Join-Path $logsDir 'test_agent.log'
@@ -64,14 +64,14 @@ if (-not $SkipBuild) {
             $ninja = $tc.NinjaExe
             if (-not (Test-Path $ninja)) { $ninja = $tc.NinjaOnPath }
             if ($ninja) {
-                $configureArgs += @('-G', 'Ninja', '-DCMAKE_MAKE_PROGRAM=' + $ninja,
-                                    '-DCMAKE_C_COMPILER=' + $gcc, '-DCMAKE_CXX_COMPILER=' + $gxx)
+                $configureArgs += @('-G', 'Ninja', "-DCMAKE_MAKE_PROGRAM=$ninja",
+                                    "-DCMAKE_C_COMPILER=$gcc", "-DCMAKE_CXX_COMPILER=$gxx")
             } else {
-                $configureArgs += @('-G', 'MinGW Makefiles', '-DCMAKE_C_COMPILER=' + $gcc, '-DCMAKE_CXX_COMPILER=' + $gxx)
+                $configureArgs += @('-G', 'MinGW Makefiles', "-DCMAKE_C_COMPILER=$gcc", "-DCMAKE_CXX_COMPILER=$gxx")
             }
         }
         if ($env:GE_DEPS_MIRROR) {
-            $configureArgs += @('-DGE_DEPS_MIRROR=' + $env:GE_DEPS_MIRROR)
+            $configureArgs += @("-DGE_DEPS_MIRROR=$($env:GE_DEPS_MIRROR)")
         }
         Write-Lifecycle "Configuring: cmake $($configureArgs -join ' ')"
         $cfg = Start-GeHiddenProcess -FilePath $cmake -ArgumentList $configureArgs -WorkingDirectory $repoRoot `
@@ -163,7 +163,7 @@ public static class GeJobRunner
     static extern bool TerminateJobObject(IntPtr job, uint exitCode);
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool CloseHandle(IntPtr handle);
-    [DllImport("kernel32.dll", SetLastError = true)]
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern bool CreateProcessW(string app, System.Text.StringBuilder cmd, IntPtr pa, IntPtr ta,
         bool inherit, uint flags, IntPtr env, string cwd, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
     [DllImport("kernel32.dll", SetLastError = true)]
@@ -229,7 +229,7 @@ public static class GeJobRunner
         PROCESS_INFORMATION pi;
         bool created = CreateProcessW(exePath, cmd, IntPtr.Zero, IntPtr.Zero, true,
             CREATE_SUSPENDED | CREATE_NO_WINDOW, IntPtr.Zero, workingDir, ref si, out pi);
-        if (!created) { CloseHandle(job); logHandle.Close(); nulHandle.Close(); return -3; }
+        if (!created) { int err = Marshal.GetLastWin32Error(); CloseHandle(job); logHandle.Close(); nulHandle.Close(); return -(100000 + err); }
 
         AssignProcessToJobObject(job, pi.hProcess);
         SetPriorityClass(pi.hProcess, IDLE_PRIORITY_CLASS);
@@ -266,6 +266,7 @@ if (-not ('GeJobRunner' -as [type])) {
 # Run inside Job Object
 # ---------------------------------------------------------------------------
 $childLog = Join-Path $logsDir 'test_agent_child.log'
+$runStamp = Get-Date
 if ($Mode -eq 'tests') {
     $argLine = "--headless --run-tests $Filter"
 } elseif ($Mode -eq 'smoke') {
@@ -289,6 +290,18 @@ $rc = [GeJobRunner]::Run($exe, $argLine, $repoRoot, $childLog, $timeoutMs, $memL
 $sw.Stop()
 Write-Lifecycle "Child finished with exit code $rc in $([math]::Round($sw.Elapsed.TotalSeconds, 2)) s"
 
+# Collect child output: GEEditor writes structured logs to logs/agent_<pid>.log.
+$agentLogs = Get-ChildItem (Join-Path $logsDir 'agent_*.log') -ErrorAction SilentlyContinue |
+    Where-Object { $_.LastWriteTime -ge $runStamp.AddSeconds(-2) } |
+    Sort-Object LastWriteTime -Descending
+if ($agentLogs) {
+    $newest = $agentLogs | Select-Object -First 1
+    Write-Lifecycle "Child log: $($newest.Name)"
+    Get-Content $newest.FullName -ErrorAction SilentlyContinue | ForEach-Object {
+        Add-Content -Path $logFile -Value $_ -Encoding UTF8
+        Write-Host $_
+    }
+}
 if (Test-Path $childLog) {
     Get-Content $childLog -ErrorAction SilentlyContinue | ForEach-Object {
         Add-Content -Path $logFile -Value $_ -Encoding UTF8

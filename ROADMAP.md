@@ -4,8 +4,8 @@
 
 ## 主阶段
 
-- [ ] 1 底层基座：SDL 窗口/主循环/输入/日志/时间/数学/随机
-- [ ] 2 无头模式与测试隔离：`--headless` `--run-tests` `--smoke`、NullRenderer、`run_tests_isolated.ps1`、`.qoder/rules.md`
+- [x] 1 底层基座：SDL 窗口/主循环/输入/日志/时间/数学/随机
+- [x] 2 无头模式与测试隔离：`--headless` `--run-tests` `--smoke`、NullRenderer、`run_tests_isolated.ps1`、`.qoder/rules.md`
 - [ ] 3 资源系统：缓存/引用计数/图片/OBJ/OGG/热重载/异步/降级
 - [ ] 4 节点场景核心：Node 树/Transform/生命周期/UID/JSON
 - [ ] 5 组件系统：Component/Sprite/Mesh/Material/Box2D/Audio
@@ -23,9 +23,9 @@
 
 ## v2.1 增补阶段（穿插进行）
 
-- [ ] 1.9 Git 仓库初始化、`.gitignore`、commit/tag 规范
-- [ ] 2.1 错误码枚举、崩溃 minidump、日志滚动、`docs/error_codes.md`
-- [ ] 2.2 测试金字塔骨架：`GE_TEST`、smoke、集成测试目录、统一隔离入口
+- [x] 1.9 Git 仓库初始化、`.gitignore`、commit/tag 规范
+- [x] 2.1 错误码枚举、崩溃 minidump、日志滚动、`docs/error_codes.md`
+- [x] 2.2 测试金字塔骨架：`GE_TEST`、smoke、集成测试目录、统一隔离入口
 - [ ] 8.1 快捷键管理器与 `docs/shortcuts.md`、帮助面板
 - [ ] 12.1 性能基准场景与 `--benchmark` JSON 输出、基线文档
 - [ ] 13.1 两个项目模板 + 新建工程向导

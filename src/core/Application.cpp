@@ -49,7 +49,8 @@ Application::~Application() {
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
         }
         CrashHandler::Uninstall();
-        log::Logger::Get().Shutdown();
+        // Note: the global Logger is process-wide; its shutdown is owned by main() so that
+        // embedding Application inside tests does not tear down the test runner's log file.
         m_initialized = false;
     }
 }
@@ -218,7 +219,6 @@ int Application::Run() {
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }
     CrashHandler::Uninstall();
-    log::Logger::Get().Shutdown();
     m_initialized = false;
     return m_exitCode;
 }
