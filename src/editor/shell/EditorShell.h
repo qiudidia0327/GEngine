@@ -44,6 +44,7 @@ private:
 
     EditorContext m_ctx;
     bool m_active = false;
+    bool m_showWelcome = false;
     bool m_layoutBuilt = false;
     std::vector<SaveHandler> m_saveHandlers;
     bool RequestSave(bool saveAs);

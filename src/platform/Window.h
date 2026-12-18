@@ -40,6 +40,8 @@ public:
 
     int Width() const { return m_width; }
     int Height() const { return m_height; }
+    // Display DPI scale used when the window was created (1.0 = 96 dpi, 1.5 = 150% scaling).
+    float DpiScale() const { return m_dpiScale; }
     void* NativeHandle() const;   // SDL_Window*
     void* GLContext() const { return m_glContext; }
     bool HasGL() const { return m_glContext != nullptr; }
@@ -56,6 +58,7 @@ private:
     bool m_shouldClose = false;
     int m_width = 0;
     int m_height = 0;
+    float m_dpiScale = 1.0f;
     std::function<void(const SDL_Event&)> m_eventHook;
 };
 

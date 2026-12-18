@@ -2,15 +2,18 @@
 
 #include "core/Application.h"
 #include "editor/blueprint_editor/BlueprintEditor.h"
+#include "editor/i18n/I18n.h"
 #include "editor/scene_editor/SceneEditor.h"
 #include "editor/shell/EditorShell.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
+#include "scene/SceneModule.h"
 #include "scripting/ScriptModule.h"
 
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #if defined(GE_ENABLE_AI) && GE_ENABLE_AI
 #include "ai/AiRuntime.h"
@@ -145,6 +148,30 @@ public:
             ed->OpenCompletion(true);
         });
 #endif
+        // ---- project switching from the start hub / open project flow ----
+        ctx.openProject = [this, &ctx](const std::string& projectDir) -> bool {
+            if (ctx.sceneModule == nullptr) return false;
+            if (ctx.playState != PlayState::Stopped) ctx.Stop();
+            if (ctx.scriptModule != nullptr) ctx.scriptModule->StopScripts();
+            if (!ctx.sceneModule->OpenProject(projectDir)) return false;
+            if (ctx.onSceneReset) ctx.onSceneReset();
+#if defined(GE_BUILD_CODE_EDITOR) && GE_BUILD_CODE_EDITOR
+            m_codeEditor.CloseAll();
+            const std::vector<std::string> scripts = m_codeEditor.ListProjectScripts();
+            if (!scripts.empty()) m_codeEditor.OpenFile(scripts.front(), true);
+#endif
+            m_blueprintEditor.NewGraph("Blueprint");
+            ctx.selectedAssetPath.clear();
+            ctx.selectedNode = nullptr;
+            ctx.statusMessage = tr("welcome.opened") + ": " + paths::ProjectRoot();
+#if defined(GE_ENABLE_AI) && GE_ENABLE_AI
+            if (m_aiRuntime) {
+                m_aiRuntime->SetScene(ctx.sceneModule != nullptr ? &ctx.sceneModule->GetScene()
+                                                                : nullptr);
+            }
+#endif
+            return true;
+        };
 #if defined(GE_ENABLE_AI) && GE_ENABLE_AI
         // ---- AI assistant runtime (stage 15): agent core, tool registry, bridge server ----
         {

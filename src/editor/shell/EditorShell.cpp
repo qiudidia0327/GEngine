@@ -9,6 +9,7 @@
 #include "editor/onboarding/Onboarding.h"
 #include "editor/panels/Panels.h"
 #include "editor/theme/GodotTheme.h"
+#include "editor/welcome/WelcomeScreen.h"
 #include "log/Logger.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
@@ -24,6 +25,7 @@
 
 #include <SDL.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <string>
@@ -31,7 +33,7 @@
 namespace ge::editor {
 
 namespace {
-constexpr float kToolbarHeight = 38.0f;
+constexpr float kToolbarHeight = 44.0f;
 constexpr float kStatusBarHeight = 24.0f;
 
 std::string UserSettingsPath() {
@@ -91,13 +93,20 @@ bool EditorShell::OnInitialize(Application& app) {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.IniFilename = "imgui.ini";
 
-    theme::GodotTheme::Apply();
-    theme::GodotTheme::LoadFonts();
+    const float uiScale = window->DpiScale() > 0.0f ? window->DpiScale() : 1.0f;
+    m_ctx.uiScale = uiScale;
+    theme::GodotTheme::Apply(uiScale);
+    theme::GodotTheme::LoadFonts(theme::GodotTheme::kFontSize * uiScale);
 
     ImGui_ImplSDL2_InitForOpenGL(static_cast<SDL_Window*>(window->NativeHandle()),
                                  window->GLContext());
     ImGui_ImplOpenGL3_Init("#version 330");
     window->SetEventHook([](const SDL_Event& event) { ImGui_ImplSDL2_ProcessEvent(&event); });
+
+    // Direct --project/--scene launches skip the start hub; plain launches show it first.
+    const AppOptions& options = app.Options();
+    m_showWelcome = options.projectDir.empty() && options.scenePath.empty();
+    m_ctx.showOnboarding = false;
 
     // Editor starts in editing mode: simulation is stopped until the user presses Play.
     if (m_ctx.sceneModule != nullptr) m_ctx.sceneModule->SetSimulationEnabled(false);
@@ -106,7 +115,7 @@ bool EditorShell::OnInitialize(Application& app) {
     RegisterShortcuts();
     m_ctx.shortcuts.LoadFromFile(fs::JoinPath(paths::ProjectRoot(), "user_settings.json"));
     Onboarding::Get().LoadFromFile(UserSettingsPath());
-    m_ctx.showOnboarding = Onboarding::Get().ShouldShowOnFirstRun();
+    if (!m_showWelcome) m_ctx.showOnboarding = Onboarding::Get().ShouldShowOnFirstRun();
 
     log::Logger::Get().SetOutputSink([this](log::Level level, int code, const std::string& module,
                                             const std::string& message, const std::string& raw) {
@@ -178,21 +187,23 @@ void EditorShell::BuildDefaultLayout(unsigned int dockId, const ImGuiViewport* v
     ImGui::DockBuilderRemoveNode(dockId);
     ImGui::DockBuilderAddNode(dockId, ImGuiDockNodeFlags_DockSpace);
     ImGui::DockBuilderSetNodeSize(dockId, viewport->WorkSize);
-    ImGuiID mainId = dockId;
-    const ImGuiID leftId = ImGui::DockBuilderSplitNode(mainId, ImGuiDir_Left, 0.20f, nullptr, &mainId);
-    const ImGuiID bottomId = ImGui::DockBuilderSplitNode(mainId, ImGuiDir_Down, 0.28f, nullptr, &mainId);
-    const ImGuiID rightId = ImGui::DockBuilderSplitNode(mainId, ImGuiDir_Right, 0.26f, nullptr, &mainId);
-    const ImGuiID leftBottomId =
-        ImGui::DockBuilderSplitNode(leftId, ImGuiDir_Down, 0.35f, nullptr, nullptr);
-    ImGui::DockBuilderDockWindow(tr("panel.scene_tree").c_str(), leftId);
-    ImGui::DockBuilderDockWindow(tr("panel.file_system").c_str(), leftBottomId);
-    ImGui::DockBuilderDockWindow(tr("panel.inspector").c_str(), rightId);
-    ImGui::DockBuilderDockWindow(tr("panel.ai").c_str(), rightId);
-    ImGui::DockBuilderDockWindow(tr("panel.output").c_str(), bottomId);
-    ImGui::DockBuilderDockWindow(tr("panel.debugger").c_str(), bottomId);
-    ImGui::DockBuilderDockWindow(tr("panel.resources").c_str(), bottomId);
-    ImGui::DockBuilderDockWindow(tr("panel.search").c_str(), bottomId);
-    ImGui::DockBuilderDockWindow(tr("panel.workspace").c_str(), mainId);
+    (void)viewport;
+    ImGuiID centerId = dockId;
+    // Columns: left (scene tree + files) 22%, right (inspector + AI) 27%, bottom output 27%.
+    const ImGuiID leftCol = ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Left, 0.22f, nullptr, &centerId);
+    const ImGuiID rightCol = ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Right, 0.27f, nullptr, &centerId);
+    const ImGuiID bottomRow = ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Down, 0.27f, nullptr, &centerId);
+    ImGuiID leftTop = leftCol;
+    const ImGuiID leftBottom = ImGui::DockBuilderSplitNode(leftTop, ImGuiDir_Down, 0.42f, nullptr, &leftTop);
+    ImGui::DockBuilderDockWindow(tr("panel.scene_tree").c_str(), leftTop);
+    ImGui::DockBuilderDockWindow(tr("panel.file_system").c_str(), leftBottom);
+    ImGui::DockBuilderDockWindow(tr("panel.inspector").c_str(), rightCol);
+    ImGui::DockBuilderDockWindow(tr("panel.ai").c_str(), rightCol);
+    ImGui::DockBuilderDockWindow(tr("panel.output").c_str(), bottomRow);
+    ImGui::DockBuilderDockWindow(tr("panel.debugger").c_str(), bottomRow);
+    ImGui::DockBuilderDockWindow(tr("panel.resources").c_str(), bottomRow);
+    ImGui::DockBuilderDockWindow(tr("panel.search").c_str(), bottomRow);
+    ImGui::DockBuilderDockWindow(tr("panel.workspace").c_str(), centerId);
     ImGui::DockBuilderFinish(dockId);
 }
 
@@ -278,6 +289,7 @@ void EditorShell::DrawMainMenuBar() {
 }
 
 void EditorShell::DrawToolbar(const ImGuiViewport* viewport, float topOffset, float height) {
+    const float s = m_ctx.uiScale > 0.0f ? m_ctx.uiScale : 1.0f;
     ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x, viewport->Pos.y + topOffset));
     ImGui::SetNextWindowSize(ImVec2(viewport->Size.x, height));
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
@@ -285,53 +297,69 @@ void EditorShell::DrawToolbar(const ImGuiViewport* viewport, float topOffset, fl
                                    ImGuiWindowFlags_NoSavedSettings |
                                    ImGuiWindowFlags_NoDocking |
                                    ImGuiWindowFlags_NoBringToFrontOnFocus;
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 4.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f * s, 5.0f * s));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8.0f * s);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f * s, 4.0f * s));
     ImGui::PushStyleColor(ImGuiCol_WindowBg, theme::GodotTheme::BaseColor());
     if (ImGui::Begin("##GodotToolbar", nullptr, flags)) {
+        const float buttonH = height - 14.0f * s;
         // ---- gizmo tool buttons (left) ----
         const char* toolLabels[4] = {"Q", "W", "E", "R"};
         for (int i = 0; i < 4; ++i) {
             if (i > 0) ImGui::SameLine();
             const bool active = (m_ctx.gizmoMode == i);
-            if (active) ImGui::PushStyleColor(ImGuiCol_Button, theme::GodotTheme::AccentColor());
-            if (ImGui::Button(toolLabels[i])) m_ctx.gizmoMode = i;
-            if (active) ImGui::PopStyleColor();
+            if (active) {
+                ImGui::PushStyleColor(ImGuiCol_Button, theme::GodotTheme::AccentColor());
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+            }
+            if (ImGui::Button(toolLabels[i], ImVec2(30.0f * s, buttonH))) m_ctx.gizmoMode = i;
+            if (active) ImGui::PopStyleColor(2);
         }
         ImGui::SameLine();
         ImGui::Checkbox("Snap", &m_ctx.gizmoSnap);
 
-        // ---- workspace tabs (center-ish) ----
+        // ---- workspace pill tabs (center) ----
         ImGui::SameLine();
-        ImGui::SetCursorPosX(viewport->Size.x * 0.32f);
+        ImGui::SetCursorPosX(viewport->Size.x * 0.30f);
         for (int i = 0; i < static_cast<int>(Workspace::Count); ++i) {
             const Workspace ws = static_cast<Workspace>(i);
             if (i > 0) ImGui::SameLine();
             const bool active = m_ctx.workspace == ws;
-            if (active) ImGui::PushStyleColor(ImGuiCol_Button, theme::GodotTheme::AccentColor());
-            if (ImGui::Button(tr(WorkspaceKey(ws)).c_str())) m_ctx.SetWorkspace(ws);
-            if (active) ImGui::PopStyleColor();
+            ImGui::PushStyleColor(ImGuiCol_Button, active ? theme::GodotTheme::AccentColor()
+                                                          : theme::GodotTheme::PanelColor());
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, active ? theme::GodotTheme::AccentHover()
+                                                                 : theme::GodotTheme::PanelHeaderColor());
+            ImGui::PushStyleColor(ImGuiCol_Text, active ? ImVec4(1.0f, 1.0f, 1.0f, 1.0f)
+                                                        : theme::GodotTheme::TextColor());
+            if (ImGui::Button(tr(WorkspaceKey(ws)).c_str(), ImVec2(0.0f, buttonH))) {
+                m_ctx.SetWorkspace(ws);
+            }
+            ImGui::PopStyleColor(3);
         }
 
         // ---- play controls (right) ----
-        const float controlsWidth = 150.0f;
+        const float controlsWidth = 238.0f * s;
         ImGui::SameLine();
-        ImGui::SetCursorPosX(viewport->Size.x - controlsWidth);
+        ImGui::SetCursorPosX(std::max(0.0f, viewport->Size.x - controlsWidth));
         ImGui::PushStyleColor(ImGuiCol_Button, theme::GodotTheme::SuccessColor());
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.05f, 0.08f, 0.05f, 1.0f));
-        if (ImGui::Button(m_ctx.playState == PlayState::Stopped ? "Play" : "Restart")) m_ctx.Play();
+        if (ImGui::Button(tr("play.run").c_str(), ImVec2(72.0f * s, buttonH))) m_ctx.Play();
         ImGui::PopStyleColor(2);
         ImGui::SameLine();
-        if (ImGui::Button(m_ctx.playState == PlayState::Paused ? "Resume" : "Pause")) {
+        if (ImGui::Button(m_ctx.playState == PlayState::Paused ? tr("play.resume").c_str()
+                                                              : tr("play.pause").c_str(),
+                          ImVec2(72.0f * s, buttonH))) {
             m_ctx.PauseResume();
         }
         ImGui::SameLine();
         ImGui::PushStyleColor(ImGuiCol_Button, theme::GodotTheme::ErrorColor());
-        if (ImGui::Button("Stop")) m_ctx.Stop();
-        ImGui::PopStyleColor();
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+        if (ImGui::Button(tr("play.stop").c_str(), ImVec2(72.0f * s, buttonH))) m_ctx.Stop();
+        ImGui::PopStyleColor(2);
     }
     ImGui::End();
     ImGui::PopStyleColor();
-    ImGui::PopStyleVar();
+    ImGui::PopStyleVar(3);
 }
 
 void EditorShell::DrawDockHost(const ImGuiViewport* viewport, float topOffset,
@@ -444,17 +472,40 @@ void EditorShell::OnUpdate(float dt) {
     if (!m_active) return;
     static bool s_loggedFirstFrame = false;
     const auto frameStart = std::chrono::steady_clock::now();
+    auto logFirstFrame = [&]() {
+        if (s_loggedFirstFrame) return;
+        s_loggedFirstFrame = true;
+        const double ms = std::chrono::duration<double, std::milli>(
+                              std::chrono::steady_clock::now() - frameStart)
+                              .count();
+        GE_INFOF("editor", ErrorCode::Ok, "First UI frame rendered in %.1f ms", ms);
+    };
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplSDL2_NewFrame();
     ImGui::NewFrame();
 
+    if (m_showWelcome) {
+        const bool wasWelcome = m_showWelcome;
+        DrawWelcomeScreen(m_ctx, m_showWelcome);
+        if (wasWelcome && !m_showWelcome) {
+            Onboarding::Get().LoadFromFile(UserSettingsPath());
+            m_ctx.showOnboarding = Onboarding::Get().ShouldShowOnFirstRun();
+        }
+        ImGui::Render();
+        logFirstFrame();
+        return;
+    }
+
     m_ctx.shortcuts.Process();
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    const float s = m_ctx.uiScale > 0.0f ? m_ctx.uiScale : 1.0f;
+    const float toolbarH = kToolbarHeight * s;
+    const float statusH = kStatusBarHeight * s;
     DrawMainMenuBar();
     const float menuHeight = ImGui::GetFrameHeight();
-    DrawToolbar(viewport, menuHeight, kToolbarHeight);
-    DrawDockHost(viewport, menuHeight + kToolbarHeight, kStatusBarHeight);
+    DrawToolbar(viewport, menuHeight, toolbarH);
+    DrawDockHost(viewport, menuHeight + toolbarH, statusH);
 
     DrawSceneTreePanel(m_ctx);
     DrawFileSystemPanel(m_ctx);
@@ -472,16 +523,10 @@ void EditorShell::OnUpdate(float dt) {
     DrawExportDialog(m_ctx);
     DrawOnboardingWindow(m_ctx);
     if (m_ctx.showImGuiMetrics) ImGui::ShowMetricsWindow(&m_ctx.showImGuiMetrics);
-    DrawStatusBar(viewport, kStatusBarHeight);
+    DrawStatusBar(viewport, statusH);
 
     ImGui::Render();
-    if (!s_loggedFirstFrame) {
-        s_loggedFirstFrame = true;
-        const double ms = std::chrono::duration<double, std::milli>(
-                              std::chrono::steady_clock::now() - frameStart)
-                              .count();
-        GE_INFOF("editor", ErrorCode::Ok, "First UI frame rendered in %.1f ms", ms);
-    }
+    logFirstFrame();
 }
 
 void EditorShell::OnRender(float dt) {

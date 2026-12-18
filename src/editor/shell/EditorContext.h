@@ -99,6 +99,10 @@ struct EditorContext {
         jumpToScriptLocation;
     // AI runtime owned by EditorWorkspaceModule (null when GE_ENABLE_AI is off / headless).
     ge::ai::AiRuntime* aiRuntime = nullptr;
+    // UI scale derived from the display DPI (1.0 = 96 dpi). Used for toolbar/status metrics.
+    float uiScale = 1.0f;
+    // Opens another project (validated project.geproj) and reloads scene/resources in-process.
+    std::function<bool(const std::string& projectDir)> openProject;
 
     void AddLog(log::Level level, int code, const std::string& module, const std::string& message,
                 const std::string& raw);

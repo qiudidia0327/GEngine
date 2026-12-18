@@ -288,6 +288,7 @@ set(GE_EDITOR_LIB_SOURCES
   src/editor/ai_panel/AiPanel.cpp
   src/editor/onboarding/Onboarding.cpp
   src/editor/panels/ExtraPanels.cpp
+  src/editor/welcome/WelcomeScreen.cpp
   src/editor/EditorModules.cpp
 )
 if(GE_BUILD_CODE_EDITOR)

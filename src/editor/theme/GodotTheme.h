@@ -37,12 +37,17 @@ struct GodotTheme {
     static constexpr float kScrollbarSize = 12.0f;
     static constexpr float kFontSize = 15.0f; // ~13px Godot feel scaled for Windows DPI
 
-    // Applies the theme to the current ImGui context (style metrics + colors).
-    static void Apply();
+    // Applies the theme to the current ImGui context (style metrics + colors). uiScale > 1
+    // scales paddings/roundings for high-DPI displays.
+    static void Apply(float uiScale = 1.0f);
 
     // Loads the preferred CJK-capable font (Noto Sans SC / Microsoft YaHei / SimHei fallback),
     // or the default ImGui font when none is available. Call once after ImGui::CreateContext.
+    // Glyph coverage = common Chinese set + every character used by the zh-CN UI table.
     static void LoadFonts(float sizePixels = kFontSize);
+
+    // Optional ASCII display font for large headings (welcome screen title); may be null.
+    static ImFont* TitleFont();
 };
 
 } // namespace ge::editor::theme

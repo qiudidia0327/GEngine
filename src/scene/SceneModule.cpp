@@ -131,6 +131,52 @@ void SceneModule::ResetScene() {
     }
 }
 
+bool SceneModule::OpenProject(const std::string& projectDir) {
+    const std::string root = fs::Normalize(fs::Absolute(projectDir));
+    const std::string projectFile = fs::JoinPath(root, "project.geproj");
+    if (root.empty() || !fs::IsRegularFile(projectFile)) {
+        GE_WARNF("scene", ErrorCode::SceneFileNotFound, "Project file not found: '%s'",
+                 projectFile.c_str());
+        return false;
+    }
+    std::string startRel = "assets/scenes/main.gescene";
+    std::string text;
+    if (fs::ReadTextFile(projectFile, text)) {
+        const nlohmann::json doc = nlohmann::json::parse(text, nullptr, false);
+        if (!doc.is_discarded() && doc.is_object() && doc.contains("start_scene") &&
+            doc["start_scene"].is_string()) {
+            const std::string rel = doc["start_scene"].get<std::string>();
+            if (!rel.empty()) startRel = rel;
+        }
+    }
+    std::string scenePath = fs::JoinPath(root, startRel);
+    if (!fs::IsRegularFile(scenePath)) {
+        scenePath = fs::JoinPath(root, "assets/scenes/main.gescene");
+    }
+    if (!fs::IsRegularFile(scenePath)) {
+        GE_WARNF("scene", ErrorCode::SceneFileNotFound,
+                 "Start scene not found in project '%s' (tried '%s')", root.c_str(), startRel.c_str());
+        return false;
+    }
+    paths::SetProjectRoot(root);
+    ResourceManager& resources = ResourceManager::Get();
+    resources.Initialize(root);
+    resources.Clear();
+    Physics2D::Get().Clear();
+    m_simPaused = false;
+    ErrorCode err = ErrorCode::Ok;
+    if (!SceneSerializer::LoadFromFile(*m_scene, scenePath, &err)) {
+        GE_WARNF("scene", ErrorCode::SceneParseFailed, "Failed to load scene '%s' (code %d)",
+                 scenePath.c_str(), ToInt(err));
+        return false;
+    }
+    m_loadedPath = scenePath;
+    m_requestedScenePath = scenePath;
+    GE_INFOF("scene", ErrorCode::Ok, "Opened project '%s' (scene='%s')", root.c_str(),
+             scenePath.c_str());
+    return true;
+}
+
 void RegisterDefaultEngineModules(Application& app) {
     app.RegisterModule(std::make_unique<SceneModule>(app.Options().scenePath));
 }

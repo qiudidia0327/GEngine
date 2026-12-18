@@ -38,6 +38,9 @@ public:
     bool IsSimulationPaused() const { return m_simPaused; }
     // Stops simulation, clears the scene and reloads the scene file (editor Stop button).
     void ResetScene();
+    // Switches the active project in-process: sets ProjectRoot, re-initializes resources and
+    // loads the project's start scene (project.geproj) into the existing Scene instance.
+    bool OpenProject(const std::string& projectDir);
 
 private:
     std::unique_ptr<Scene> m_scene;
