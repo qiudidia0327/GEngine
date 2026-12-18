@@ -113,9 +113,13 @@ set(GE_SCENE_SOURCES
   src/scene/Scene.cpp
   src/scene/SceneSerializer.cpp
   src/scene/SceneModule.cpp
+  src/benchmark/Benchmark.cpp
 )
 add_library(ge_scene STATIC ${GE_SCENE_SOURCES})
 target_link_libraries(ge_scene PUBLIC ge_core ge_resource ge_audio box2d)
+if(WIN32)
+  target_link_libraries(ge_scene PRIVATE psapi)
+endif()
 
 # ---------------------------------------------------------------------------
 # ge_lua: Lua 5.4.7 runtime compiled from source (no CMake project upstream)
@@ -225,6 +229,8 @@ set(GE_EDITOR_LIB_SOURCES
   src/editor/panels/Panels.cpp
   src/editor/blueprint_editor/BlueprintEditor.cpp
   src/editor/blueprint_editor/BlueprintEditorDraw.cpp
+  src/editor/scene_editor/SceneEditor.cpp
+  src/editor/scene_editor/SceneEditorDraw.cpp
   src/editor/code_editor/CodeEditorBuffer.cpp
   src/editor/code_editor/LuaCompletion.cpp
   src/editor/EditorModules.cpp

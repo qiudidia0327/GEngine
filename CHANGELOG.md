@@ -2,6 +2,16 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [v0.10.0] - 2026-12-18
+
+### Added
+- 阶段12 场景编辑器 `editor/scene_editor`：`SceneEditor` 数据层（选择以 Uid 存储，撤销/重做重载场景不产生悬空指针）与全部命令式操作：`AddNode`/`RemoveNode`（子树保留 Uid 可撤销恢复）/`RenameNode`/`ReparentNode`（防循环校验+恢复原序）/`SetNodeActive`/`SetNodeScriptPath`/`SetNodeTransform`/`CommitTransforms`（拖动实时提交单命令）/`AddComponent`/`RemoveComponent`/`ApplyComponentJson`（组件 JSON 快照撤销，`ApplyJson` 原地应用）；`ComponentRegistry::Names/ApplyJson`
+- 2D 视口 `SceneEditorDraw`：自适应网格与坐标轴、Sprite/BoxCollider/CircleCollider/节点标识绘制（含未激活淡化）、悬停/选中描边与名称、Gizmo 工具指示（Q 框选/W 移动/E 旋转/R 缩放）、框选多选（Ctrl 加选）、节点拖拽移动/旋转/缩放（网格吸附）、中键或 Space+左键平移、滚轮围绕光标缩放、F 聚焦选中/Home 全览、Escape 取消拖拽；Play 模式锁定编辑并提示
+- 面板升级（`Panels.cpp`）：场景树（新建/删除按钮、双击或右键重命名弹窗、右键添加子节点、拖拽改父、非激活标记）；检查器（名称/激活/变换 DragFloat3/脚本路径/组件添加菜单/逐组件编辑：Sprite/Mesh/Material/Camera/RigidBody2D/BoxCollider2D/CircleCollider2D/AudioSource，实时编辑并在交互结束时生成单条 `ApplyComponentJson` 命令）；Play 模式展示只读属性
+- `EditorContext` 新增 `sceneEditor` 与 `onSceneReset` 钩子（Play/Stop 重载场景时清理选择与拖拽），`EditorModules` 接入 Scene/2D 工作区与 Delete 快捷键；`SceneEditor::DrawViewport` 在 headless/无 ImGui 上下文下不调用
+- 12.1 性能基准：`src/benchmark/Benchmark`（1000 节点帧耗时、100 精灵帧耗时、200 刚体 Box2D 步耗时、2MB BMP 贴图加载与解码、峰值工作集内存、冷启动），`--benchmark` 输出 `logs/benchmark_report.json` 与 stdout JSON，阈值检查仅 Warn 并记录 `violations`；`docs/performance_baseline.md`（阈值表、场景定义、本机样本）
+- 测试：76 个全绿（新增 5 个：基准报告 schema/阈值违例、场景编辑增删改父删除撤销链、组件属性 JSON 撤销重做与移除恢复、选择/Play 锁定/视口坐标与命中/框选）
+
 ## [v0.9.0] - 2026-12-18
 
 ### Added

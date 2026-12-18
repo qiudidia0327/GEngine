@@ -3,6 +3,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 
+#include "benchmark/Benchmark.h"
 #include "blueprint/BlueprintModule.h"
 #include "core/Application.h"
 #include "core/CommandLine.h"
@@ -12,10 +13,12 @@
 #include "editor/EditorModules.h"
 #include "editor/shell/EditorShell.h"
 #include "log/Logger.h"
+#include "platform/FileSystem.h"
 #include "platform/Paths.h"
 #include "scene/SceneModule.h"
 #include "scripting/ScriptModule.h"
 
+#include <chrono>
 #include <cstdio>
 #include <string>
 
@@ -73,6 +76,49 @@ int RunTestsMode(const ge::AppOptions& opts, const char* argv0) {
 }
 #endif
 
+// Runs the headless performance benchmark (--benchmark), writes logs/benchmark_report.json
+// and prints the JSON report to stdout. Threshold violations are Warn-only.
+int RunBenchmarkMode(const ge::AppOptions& opts, const char* argv0) {
+    using Clock = std::chrono::steady_clock;
+    const auto t0 = Clock::now();
+    ge::paths::Initialize(argv0, opts.projectDir);
+    const std::string logsDir = ge::paths::EnsureDir(ge::paths::LogsDir());
+    const std::string logFile =
+        logsDir + "/agent_" + std::to_string(ge::CurrentProcessId()) + ".log";
+    ge::log::Logger::Get().Init(logFile, true, ge::log::Level::Trace);
+    ge::log::Logger::Get().SetRotation(10u * 1024u * 1024u, 5);
+
+    ge::CrashHandler::Options crash;
+    crash.logDir = logsDir;
+    crash.headless = true;
+    crash.enabled = true;
+    ge::CrashHandler::Install(crash);
+
+    ge::Application app(opts);
+    ge::RegisterDefaultEngineModules(app);
+    ge::RegisterScriptingModule(app);
+    ge::RegisterBlueprintModule(app);
+    if (!app.Initialize(argv0)) {
+        ge::CrashHandler::Uninstall();
+        ge::log::Logger::Get().Shutdown();
+        return 1;
+    }
+    const double startupMs =
+        std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+    const ge::BenchmarkReport report = ge::RunBenchmark(startupMs);
+    const nlohmann::json doc = report.ToJson();
+    const std::string reportPath = logsDir + "/benchmark_report.json";
+    ge::fs::WriteTextFile(reportPath, doc.dump(2));
+    std::printf("%s\n", doc.dump(2).c_str());
+    GE_INFOF("benchmark", ge::ErrorCode::Ok,
+             "Benchmark finished: report='%s', within_budget=%d, violations=%d",
+             reportPath.c_str(), report.withinBudget ? 1 : 0,
+             static_cast<int>(report.violations.size()));
+    ge::CrashHandler::Uninstall();
+    ge::log::Logger::Get().Shutdown();
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -91,6 +137,9 @@ int main(int argc, char** argv) {
     }
     if (opts.crashTest) {
         return RunCrashTest(argv0);
+    }
+    if (opts.benchmark) {
+        return RunBenchmarkMode(opts, argv0);
     }
 #if defined(GE_ENABLE_TESTS) && GE_ENABLE_TESTS
     if (opts.runTests) {

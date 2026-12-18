@@ -70,6 +70,8 @@ void EditorContext::Play() {
         sceneModule->ResetScene();
         sceneModule->SetSimulationEnabled(true);
         sceneModule->SetSimulationPaused(false);
+        selectedNode = nullptr;
+        if (onSceneReset) onSceneReset();
         playState = PlayState::Playing;
     } else if (playState == PlayState::Paused) {
         PauseResume();
@@ -94,6 +96,8 @@ void EditorContext::Stop() {
     sceneModule->SetSimulationPaused(false);
     sceneModule->SetSimulationEnabled(false);
     sceneModule->ResetScene();
+    selectedNode = nullptr;
+    if (onSceneReset) onSceneReset();
     playState = PlayState::Stopped;
     statusMessage = "Stop";
 }

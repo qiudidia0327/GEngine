@@ -15,7 +15,7 @@
 - [x] 9 蓝图编辑器：画布/节点库/连线/框选多选/复制粘贴/右键菜单/属性面板/运行预览/撤销重做/`.gebp` 存读
 - [x] 10 内置 Lua 脚本编辑器：ImGuiColorTextEdit 封装 CodeEditor、多标签/文件列表、Lua 高亮、行号/当前行/括号匹配/Tab 4 空格、查找替换、Ctrl+Z/Y、LuaApiRegistry 补全弹窗、保存时语法检查标红错误行、输出面板双击跳转、保存后热重载
 - [x] 11 互通模块：`lua.call` 节点（蓝图→Lua，环境缓存/多返回值/错误隔离）、`ge.run_blueprint`（Lua→蓝图，变量覆盖/延迟流 Tick）、`BlueprintValue` ↔ Lua 值/表双向类型转换
-- [ ] 12 场景编辑器
+- [x] 12 场景编辑器：`SceneEditor`（命令式撤销：增删/重命名/拖拽改父/变换/激活/组件增删与 JSON 属性）、层级树（右键菜单/双击重命名/拖拽改父/新建删除）、检查器（名称/变换/脚本路径/组件字段实时编辑+撤销）、2D 视口（网格/坐标轴/节点图形/选中/悬停/框选/Gizmo 移动旋转缩放/网格吸附/中键平移/滚轮缩放/F 聚焦/Home 全览/Delete）、Play 模式锁定编辑
 - [ ] 13 预制体系统
 - [ ] 14 着色器与材质
 - [ ] 15 AI Agent 系统
@@ -27,7 +27,7 @@
 - [x] 2.1 错误码枚举、崩溃 minidump、日志滚动、`docs/error_codes.md`
 - [x] 2.2 测试金字塔骨架：`GE_TEST`、smoke、集成测试目录、统一隔离入口
 - [x] 8.1 快捷键管理器与 `docs/shortcuts.md`、帮助面板
-- [ ] 12.1 性能基准场景与 `--benchmark` JSON 输出、基线文档
+- [x] 12.1 性能基准场景（1000 节点/100 精灵/200 刚体/2MB 贴图/峰值内存/冷启动）与 `--benchmark` JSON 输出、超阈值 Warn、`docs/performance_baseline.md` 基线文档
 - [ ] 13.1 两个项目模板 + 新建工程向导
 - [ ] 14.1 `format_version` 迁移链、Lua/蓝图 `api_version` 与废弃 Warn
 - [ ] 15.1 AI Token 预算、敏感文件禁发、`ai_audit.log`、失败降级 mock

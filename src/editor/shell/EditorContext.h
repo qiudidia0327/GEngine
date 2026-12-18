@@ -18,6 +18,8 @@ class Node;
 
 namespace ge::editor {
 
+class SceneEditor;
+
 enum class Workspace : int {
     Scene = 0,
     Scene2D = 1,
@@ -77,6 +79,10 @@ struct EditorContext {
     // Workspace editor hooks (code editor / scene editor / AI panel).
     // Undo/redo shortcut hook: returns true when the active workspace editor consumed it.
     std::function<bool(bool redo)> undoHandler;
+    // Scene editor (stage 12) owning hierarchy/inspector/viewport edits.
+    SceneEditor* sceneEditor = nullptr;
+    // Called when Play/Stop reloads the scene so editors drop stale node references.
+    std::function<void()> onSceneReset;
     // Opens a script file in the built-in code editor (File System panel double click).
     std::function<bool(const std::string& path)> openScriptFile;
     // Jumps to a script error location (Output panel double click).

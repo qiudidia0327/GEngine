@@ -1,8 +1,17 @@
 #include "editor/panels/Panels.h"
 
 #include "core/Version.h"
+#include "components/AudioSourceComponent.h"
+#include "components/CameraComponent.h"
+#include "components/Collider2D.h"
+#include "components/ComponentRegistry.h"
+#include "components/MaterialComponent.h"
+#include "components/MeshComponent.h"
+#include "components/RigidBody2DComponent.h"
+#include "components/SpriteComponent.h"
 #include "editor/i18n/I18n.h"
 #include "editor/code_editor/CodeEditorBuffer.h"
+#include "editor/scene_editor/SceneEditor.h"
 #include "editor/theme/GodotTheme.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
@@ -14,6 +23,7 @@
 #include "imgui.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -23,28 +33,222 @@ namespace ge::editor {
 namespace {
 using namespace ge::editor::theme;
 
+struct SceneTreeUiState {
+    Uid renameUid;
+    char renameBuf[128] = "";
+    bool requestRenamePopup = false;
+};
+
+SceneTreeUiState& TreeUi() {
+    static SceneTreeUiState state;
+    return state;
+}
+
 void DrawNodeTreeRecursive(EditorContext& ctx, Node* node, bool isRoot) {
+    SceneEditor* editor = ctx.sceneEditor;
     ImGui::PushID(node);
     ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth |
                                ImGuiTreeNodeFlags_DefaultOpen;
-    if (ctx.selectedNode == node) flags |= ImGuiTreeNodeFlags_Selected;
-    if (node->ChildCount() == 0) flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+    const bool selected = editor != nullptr ? editor->IsSelected(node) : (ctx.selectedNode == node);
+    if (selected) flags |= ImGuiTreeNodeFlags_Selected;
+    const bool leaf = node->ChildCount() == 0;
+    if (leaf) flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
 
-    const bool opened = ImGui::TreeNodeEx(node->Name().c_str(), flags, "%s%s",
-                                          node->IsActiveSelf() ? "" : "(inactive) ", node->Name().c_str());
+    const std::string label = (node->IsActiveSelf() ? "" : "(off) ") + node->Name();
+    const bool opened = ImGui::TreeNodeEx(label.c_str(), flags);
     if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
-        ctx.selectedNode = node;
+        if (editor != nullptr) editor->SelectSingle(node);
+        else ctx.selectedNode = node;
     }
-    if (isRoot) {
-        // Keep the root expanded even if the user clicks around.
+    if (!isRoot && ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
+        editor != nullptr && editor->IsEditable()) {
+        TreeUi().renameUid = node->Id();
+        std::snprintf(TreeUi().renameBuf, sizeof(TreeUi().renameBuf), "%s", node->Name().c_str());
+        TreeUi().requestRenamePopup = true;
     }
-    if (!(flags & ImGuiTreeNodeFlags_NoTreePushOnOpen) && opened) {
+    // Drag-and-drop reparenting (drop on a node makes it the new parent).
+    if (!isRoot && editor != nullptr && editor->IsEditable()) {
+        if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoDisableHover)) {
+            Node* payload = node;
+            ImGui::SetDragDropPayload("GE_SCENE_NODE", &payload, sizeof(payload));
+            ImGui::Text("%s %s", tr("scene.rename").c_str(), node->Name().c_str());
+            ImGui::EndDragDropSource();
+        }
+    }
+    if (ImGui::BeginDragDropTarget()) {
+        if (editor != nullptr && editor->IsEditable()) {
+            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("GE_SCENE_NODE")) {
+                Node* dragged = nullptr;
+                std::memcpy(&dragged, payload->Data, sizeof(dragged));
+                if (dragged != nullptr && dragged != node) editor->ReparentNode(dragged, node);
+            }
+        }
+        ImGui::EndDragDropTarget();
+    }
+    // Context menu.
+    if (ImGui::BeginPopupContextItem("##node_context")) {
+        if (editor != nullptr && editor->IsEditable()) {
+            if (ImGui::MenuItem(tr("scene.add_child").c_str())) editor->AddNode("", node);
+            ImGui::Separator();
+            if (ImGui::MenuItem(tr("scene.rename").c_str(), "F2")) {
+                TreeUi().renameUid = node->Id();
+                std::snprintf(TreeUi().renameBuf, sizeof(TreeUi().renameBuf), "%s",
+                              node->Name().c_str());
+                TreeUi().requestRenamePopup = true;
+            }
+            if (!isRoot && ImGui::MenuItem(tr("scene.delete_node").c_str(), "Del")) {
+                editor->RemoveNode(node);
+            }
+        } else {
+            ImGui::MenuItem(tr("scene.locked").c_str(), nullptr, false, false);
+        }
+        ImGui::EndPopup();
+    }
+    if (opened && !leaf) {
         for (const auto& child : node->Children()) {
             if (child) DrawNodeTreeRecursive(ctx, child.get(), false);
         }
         ImGui::TreePop();
     }
     ImGui::PopID();
+}
+
+bool DragVec3Row(const char* label, Vec3& value, float speed) {
+    float v[3] = {value.x, value.y, value.z};
+    if (!ImGui::DragFloat3(label, v, speed, 0.0f, 0.0f, "%.3f")) return false;
+    value = Vec3{v[0], v[1], v[2]};
+    return true;
+}
+
+// Inspector editor for one component: fields are edited live and the change is recorded as one
+// undoable ApplyComponentJson command when the widget interaction ends.
+void DrawComponentEditor(EditorContext& ctx, Node* node, Component* component) {
+    SceneEditor* editor = ctx.sceneEditor;
+    ComponentRegistry& registry = ComponentRegistry::Get();
+    static bool s_editing = false;
+    static nlohmann::json s_before;
+    static Component* s_lastComponent = nullptr;
+    if (s_lastComponent != component) {
+        s_lastComponent = component;
+        s_editing = false;
+    }
+    auto beginDrag = [&]() {
+        if (!s_editing) s_before = registry.ToJson(*component);
+    };
+    auto endDrag = [&](const char* desc) {
+        if (!ImGui::IsItemDeactivatedAfterEdit()) return;
+        s_editing = false;
+        const nlohmann::json after = registry.ToJson(*component);
+        if (after != s_before && editor != nullptr) {
+            editor->ApplyComponentJson(node, component, s_before, after, desc);
+        }
+    };
+    auto dragFloat = [&](const char* label, float& value, float speed, const char* desc) {
+        beginDrag();
+        if (ImGui::DragFloat(label, &value, speed, 0.0f, 0.0f, "%.3f")) s_editing = true;
+        endDrag(desc);
+    };
+    auto dragVec2 = [&](const char* label, Vec2& value, float speed, const char* desc) {
+        float v[2] = {value.x, value.y};
+        beginDrag();
+        if (ImGui::DragFloat2(label, v, speed, 0.0f, 0.0f, "%.3f")) {
+            value = Vec2{v[0], v[1]};
+            s_editing = true;
+        }
+        endDrag(desc);
+    };
+    auto color4 = [&](const char* label, Vec4& value, const char* desc) {
+        float v[4] = {value.x, value.y, value.z, value.w};
+        beginDrag();
+        if (ImGui::ColorEdit4(label, v)) {
+            value = Vec4{v[0], v[1], v[2], v[3]};
+            s_editing = true;
+        }
+        endDrag(desc);
+    };
+    auto inputText = [&](const char* label, std::string& value, const char* desc) {
+        char buf[256];
+        std::snprintf(buf, sizeof(buf), "%s", value.c_str());
+        beginDrag();
+        if (ImGui::InputText(label, buf, sizeof(buf))) {
+            value = buf;
+            s_editing = true;
+        }
+        endDrag(desc);
+    };
+    auto checkbox = [&](const char* label, bool& value, const char* desc) {
+        const nlohmann::json before = registry.ToJson(*component);
+        if (ImGui::Checkbox(label, &value)) {
+            const nlohmann::json after = registry.ToJson(*component);
+            if (editor != nullptr) editor->ApplyComponentJson(node, component, before, after, desc);
+        }
+    };
+
+    if (auto* sprite = dynamic_cast<SpriteComponent*>(component)) {
+        inputText("Texture", sprite->texturePath, "Edit Sprite");
+        color4("Color", sprite->color, "Edit Sprite");
+        dragVec2("Size", sprite->size, 0.05f, "Edit Sprite");
+        checkbox("Flip X", sprite->flipX, "Edit Sprite");
+        ImGui::SameLine();
+        checkbox("Flip Y", sprite->flipY, "Edit Sprite");
+        checkbox("Visible", sprite->visible, "Edit Sprite");
+    } else if (auto* mesh = dynamic_cast<MeshComponent*>(component)) {
+        inputText("Mesh", mesh->meshPath, "Edit Mesh");
+        color4("Color", mesh->color, "Edit Mesh");
+        checkbox("Visible", mesh->visible, "Edit Mesh");
+    } else if (auto* material = dynamic_cast<MaterialComponent*>(component)) {
+        inputText("Shader", material->shaderPath, "Edit Material");
+        color4("Albedo Tint", material->albedoTint, "Edit Material");
+        dragVec2("Tiling", material->tiling, 0.05f, "Edit Material");
+        dragVec2("UV Offset", material->uvOffset, 0.05f, "Edit Material");
+        dragFloat("Metallic", material->metallic, 0.01f, "Edit Material");
+        dragFloat("Roughness", material->roughness, 0.01f, "Edit Material");
+    } else if (auto* camera = dynamic_cast<CameraComponent*>(component)) {
+        checkbox("Orthographic", camera->orthographic, "Edit Camera");
+        dragFloat("Ortho Size", camera->orthoSize, 0.1f, "Edit Camera");
+        dragFloat("FOV Y", camera->fovY, 0.5f, "Edit Camera");
+        dragFloat("Near", camera->nearZ, 0.05f, "Edit Camera");
+        dragFloat("Far", camera->farZ, 1.0f, "Edit Camera");
+        color4("Clear Color", camera->clearColor, "Edit Camera");
+        checkbox("Primary", camera->primary, "Edit Camera");
+    } else if (auto* rb = dynamic_cast<RigidBody2DComponent*>(component)) {
+        const nlohmann::json before = registry.ToJson(*component);
+        int type = static_cast<int>(rb->bodyType);
+        const char* types[] = {"Static", "Dynamic", "Kinematic"};
+        if (ImGui::Combo("Body Type", &type, types, 3)) {
+            rb->bodyType = static_cast<BodyType2D>(type);
+            const nlohmann::json after = registry.ToJson(*component);
+            if (editor != nullptr) {
+                editor->ApplyComponentJson(node, component, before, after, "Edit RigidBody");
+            }
+        }
+        dragFloat("Gravity Scale", rb->gravityScale, 0.05f, "Edit RigidBody");
+        dragFloat("Linear Damping", rb->linearDamping, 0.01f, "Edit RigidBody");
+        dragFloat("Angular Damping", rb->angularDamping, 0.01f, "Edit RigidBody");
+        checkbox("Fixed Rotation", rb->fixedRotation, "Edit RigidBody");
+        checkbox("Bullet", rb->bullet, "Edit RigidBody");
+    } else if (auto* box = dynamic_cast<BoxCollider2D*>(component)) {
+        dragVec2("Offset", box->offset, 0.05f, "Edit BoxCollider");
+        dragVec2("Size", box->size, 0.05f, "Edit BoxCollider");
+        checkbox("Trigger", box->trigger, "Edit BoxCollider");
+        dragFloat("Density", box->density, 0.05f, "Edit BoxCollider");
+        dragFloat("Friction", box->friction, 0.01f, "Edit BoxCollider");
+        dragFloat("Restitution", box->restitution, 0.01f, "Edit BoxCollider");
+    } else if (auto* circle = dynamic_cast<CircleCollider2D*>(component)) {
+        dragVec2("Offset", circle->offset, 0.05f, "Edit CircleCollider");
+        dragFloat("Radius", circle->radius, 0.05f, "Edit CircleCollider");
+        checkbox("Trigger", circle->trigger, "Edit CircleCollider");
+        dragFloat("Density", circle->density, 0.05f, "Edit CircleCollider");
+        dragFloat("Friction", circle->friction, 0.01f, "Edit CircleCollider");
+        dragFloat("Restitution", circle->restitution, 0.01f, "Edit CircleCollider");
+    } else if (auto* audio = dynamic_cast<AudioSourceComponent*>(component)) {
+        inputText("Clip", audio->clipPath, "Edit AudioSource");
+        dragFloat("Volume", audio->volume, 0.02f, "Edit AudioSource");
+        checkbox("Loop", audio->loop, "Edit AudioSource");
+        checkbox("Play On Start", audio->playOnStart, "Edit AudioSource");
+    } else {
+        ImGui::TextDisabled("(no custom editor)");
+    }
 }
 } // namespace
 
@@ -55,17 +259,54 @@ void DrawSceneTreePanel(EditorContext& ctx) {
     }
     const bool locked = (ctx.playState != PlayState::Stopped);
     if (locked) {
-        ImGui::TextDisabled("%s", tr("state.playing").c_str());
+        ImGui::TextDisabled("%s", tr("scene.locked").c_str());
         ImGui::Separator();
-        ImGui::BeginDisabled(true); // Play mode locks scene editing
     }
+    SceneEditor* editor = ctx.sceneEditor;
+    if (locked) ImGui::BeginDisabled(true); // Play mode locks scene editing
+    if (ImGui::Button(tr("scene.add_node").c_str()) && editor != nullptr) {
+        Node* parent = editor->SelectedNode();
+        if (parent == nullptr || editor->GetScene() == nullptr || parent == editor->GetScene()->Root()) {
+            parent = nullptr;
+        }
+        editor->AddNode("", parent);
+    }
+    ImGui::SameLine();
+    const bool canDelete = editor != nullptr && editor->SelectedNode() != nullptr &&
+                           editor->GetScene() != nullptr &&
+                           editor->SelectedNode() != editor->GetScene()->Root();
+    if (ImGui::Button(tr("scene.delete_node").c_str()) && canDelete) editor->DeleteSelected();
+    ImGui::Separator();
     if (ctx.sceneModule != nullptr) {
         Scene& scene = ctx.sceneModule->GetScene();
-        if (scene.Root() != nullptr) {
-            DrawNodeTreeRecursive(ctx, scene.Root(), true);
-        }
+        if (scene.Root() != nullptr) DrawNodeTreeRecursive(ctx, scene.Root(), true);
     }
     if (locked) ImGui::EndDisabled();
+
+    SceneTreeUiState& ui = TreeUi();
+    if (ui.requestRenamePopup) {
+        ImGui::OpenPopup(tr("scene.rename_title").c_str());
+        ui.requestRenamePopup = false;
+    }
+    if (ImGui::BeginPopupModal(tr("scene.rename_title").c_str(), nullptr,
+                               ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::InputText("##rename", ui.renameBuf, sizeof(ui.renameBuf));
+        const bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter);
+        if (ImGui::Button(tr("scene.ok").c_str()) || enter) {
+            if (editor != nullptr && editor->GetScene() != nullptr) {
+                Node* target = editor->GetScene()->FindNodeByUid(ui.renameUid);
+                if (target != nullptr) editor->RenameNode(target, ui.renameBuf);
+            }
+            ui.renameUid = Uid{};
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(tr("scene.cancel").c_str()) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+            ui.renameUid = Uid{};
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
     ImGui::End();
 }
 
@@ -112,29 +353,130 @@ void DrawInspectorPanel(EditorContext& ctx) {
         ImGui::End();
         return;
     }
-    Node* node = ctx.selectedNode;
+    SceneEditor* editor = ctx.sceneEditor;
+    if (editor != nullptr) editor->ValidateSelection();
+    Node* node = editor != nullptr ? editor->SelectedNode() : ctx.selectedNode;
     if (node == nullptr) {
         ImGui::TextDisabled("%s", tr("inspector.empty").c_str());
         ImGui::End();
         return;
     }
-    ImGui::Text("%s: %s", tr("inspector.name").c_str(), node->Name().c_str());
+    const bool editable = editor != nullptr && editor->IsEditable();
+    if (editable) {
+        static Node* lastEditedNode = nullptr;
+        static char nameBuf[128] = "";
+        if (lastEditedNode != node) {
+            lastEditedNode = node;
+            std::snprintf(nameBuf, sizeof(nameBuf), "%s", node->Name().c_str());
+        }
+        if (ImGui::InputText(tr("inspector.name").c_str(), nameBuf, sizeof(nameBuf),
+                             ImGuiInputTextFlags_EnterReturnsTrue)) {
+            if (editor->RenameNode(node, nameBuf)) lastEditedNode = nullptr;
+        }
+        if (ImGui::IsItemDeactivatedAfterEdit()) {
+            if (editor->RenameNode(node, nameBuf)) lastEditedNode = nullptr;
+        }
+    } else {
+        ImGui::Text("%s: %s", tr("inspector.name").c_str(), node->Name().c_str());
+    }
     ImGui::TextDisabled("UID: %s", node->Id().ToString().c_str());
-    const Vec3 p = node->Position();
-    const Vec3 r = node->RotationEuler();
-    const Vec3 s = node->Scale();
-    ImGui::Text("%s: (%.3f, %.3f, %.3f)", tr("inspector.position").c_str(), p.x, p.y, p.z);
-    ImGui::Text("%s: (%.1f, %.1f, %.1f)", tr("inspector.rotation").c_str(), r.x, r.y, r.z);
-    ImGui::Text("%s: (%.3f, %.3f, %.3f)", tr("inspector.scale").c_str(), s.x, s.y, s.z);
-    ImGui::Text("%s: %s", tr("inspector.active").c_str(), node->IsActiveSelf() ? "true" : "false");
-    if (!node->ScriptPath().empty()) {
-        ImGui::Text("Script: %s", node->ScriptPath().c_str());
+    if (editable) {
+        bool active = node->IsActiveSelf();
+        if (ImGui::Checkbox(tr("inspector.active").c_str(), &active)) {
+            editor->SetNodeActive(node, active);
+        }
+    } else {
+        ImGui::Text("%s: %s", tr("inspector.active").c_str(), node->IsActiveSelf() ? "true" : "false");
+    }
+    ImGui::Separator();
+    if (editable) {
+        ImGui::TextUnformatted(tr("inspector.transform").c_str());
+        static bool s_dragging = false;
+        static Transform s_before;
+        auto beginEdit = [&]() {
+            if (!s_dragging) s_before = node->LocalTransform();
+        };
+        auto endEdit = [&](const char* desc) {
+            if (!ImGui::IsItemDeactivatedAfterEdit()) return;
+            s_dragging = false;
+            if (editor != nullptr) editor->CommitTransforms({node}, {s_before}, desc);
+        };
+        beginEdit();
+        Vec3 p = node->Position();
+        if (DragVec3Row(tr("inspector.position").c_str(), p, 0.1f)) {
+            node->SetPosition(p);
+            s_dragging = true;
+        }
+        endEdit("Move Node");
+        beginEdit();
+        Vec3 r = node->RotationEuler();
+        if (DragVec3Row(tr("inspector.rotation").c_str(), r, 0.5f)) {
+            node->SetRotationEuler(r);
+            s_dragging = true;
+        }
+        endEdit("Rotate Node");
+        beginEdit();
+        Vec3 s = node->Scale();
+        if (DragVec3Row(tr("inspector.scale").c_str(), s, 0.05f)) {
+            node->SetScale(s);
+            s_dragging = true;
+        }
+        endEdit("Scale Node");
+
+        static Node* scriptNode = nullptr;
+        static char scriptBuf[256] = "";
+        if (scriptNode != node) {
+            scriptNode = node;
+            std::snprintf(scriptBuf, sizeof(scriptBuf), "%s", node->ScriptPath().c_str());
+        }
+        if (ImGui::InputText(tr("inspector.script").c_str(), scriptBuf, sizeof(scriptBuf),
+                             ImGuiInputTextFlags_EnterReturnsTrue)) {
+            if (editor->SetNodeScriptPath(node, scriptBuf)) scriptNode = nullptr;
+        }
+        if (ImGui::IsItemDeactivatedAfterEdit()) {
+            if (editor->SetNodeScriptPath(node, scriptBuf)) scriptNode = nullptr;
+        }
+    } else {
+        const Vec3 p = node->Position();
+        const Vec3 r = node->RotationEuler();
+        const Vec3 s = node->Scale();
+        ImGui::Text("%s: (%.3f, %.3f, %.3f)", tr("inspector.position").c_str(), p.x, p.y, p.z);
+        ImGui::Text("%s: (%.1f, %.1f, %.1f)", tr("inspector.rotation").c_str(), r.x, r.y, r.z);
+        ImGui::Text("%s: (%.3f, %.3f, %.3f)", tr("inspector.scale").c_str(), s.x, s.y, s.z);
+        if (!node->ScriptPath().empty()) {
+            ImGui::Text("%s: %s", tr("inspector.script").c_str(), node->ScriptPath().c_str());
+        }
     }
     ImGui::Separator();
     ImGui::Text("%s (%d)", tr("inspector.components").c_str(),
                 static_cast<int>(node->Components().size()));
-    for (const auto& comp : node->Components()) {
-        if (comp) ImGui::BulletText("%s", comp->ClassName().c_str());
+    if (editable) {
+        int removeIndex = -1;
+        for (int i = 0; i < static_cast<int>(node->Components().size()); ++i) {
+            Component* comp = node->Components()[static_cast<size_t>(i)].get();
+            if (comp == nullptr) continue;
+            ImGui::PushID(i);
+            if (ImGui::CollapsingHeader(comp->ClassName().c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
+                if (ImGui::SmallButton(tr("inspector.remove_component").c_str())) removeIndex = i;
+                DrawComponentEditor(ctx, node, comp);
+            }
+            ImGui::PopID();
+        }
+        if (removeIndex >= 0) {
+            Component* comp = node->Components()[static_cast<size_t>(removeIndex)].get();
+            if (comp != nullptr) editor->RemoveComponent(node, comp);
+        }
+        if (ImGui::Button(tr("inspector.add_component").c_str())) ImGui::OpenPopup("##add_component");
+        if (ImGui::BeginPopup("##add_component")) {
+            for (const std::string& className : ComponentRegistry::Get().Names()) {
+                if (ImGui::MenuItem(className.c_str())) editor->AddComponent(node, className);
+            }
+            ImGui::EndPopup();
+        }
+    } else {
+        for (const auto& comp : node->Components()) {
+            if (comp) ImGui::BulletText("%s", comp->ClassName().c_str());
+        }
     }
     ImGui::End();
 }

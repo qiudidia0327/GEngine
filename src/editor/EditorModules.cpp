@@ -2,6 +2,7 @@
 
 #include "core/Application.h"
 #include "editor/blueprint_editor/BlueprintEditor.h"
+#include "editor/scene_editor/SceneEditor.h"
 #include "editor/shell/EditorShell.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
@@ -42,6 +43,20 @@ public:
                 return true;
             }
             return false;
+        });
+
+        // ---- Scene editor (stage 12) ----
+        m_sceneEditor.SetUndoStack(&ctx.undo);
+        m_sceneEditor.SetContext(&ctx);
+        ctx.sceneEditor = &m_sceneEditor;
+        ctx.onSceneReset = [this]() { m_sceneEditor.OnSceneReloaded(); };
+        SceneEditor* sceneEditor = &m_sceneEditor;
+        auto drawSceneWorkspace = [sceneEditor](EditorContext& c) { sceneEditor->DrawViewport(c); };
+        ctx.workspaceContent[static_cast<int>(Workspace::Scene)] = drawSceneWorkspace;
+        ctx.workspaceContent[static_cast<int>(Workspace::Scene2D)] = drawSceneWorkspace;
+        ctx.shortcuts.SetAction("delete_selection", [this, &ctx]() {
+            if (ctx.workspace != Workspace::Scene && ctx.workspace != Workspace::Scene2D) return;
+            if (m_sceneEditor.IsEditable()) m_sceneEditor.DeleteSelected();
         });
 
 #if defined(GE_BUILD_CODE_EDITOR) && GE_BUILD_CODE_EDITOR
@@ -126,6 +141,7 @@ public:
     }
 
     BlueprintEditor& Blueprint() { return m_blueprintEditor; }
+    SceneEditor& Scene() { return m_sceneEditor; }
 
 #if defined(GE_BUILD_CODE_EDITOR) && GE_BUILD_CODE_EDITOR
     MultiTabCodeEditor& Code() { return m_codeEditor; }
@@ -133,6 +149,7 @@ public:
 
 private:
     BlueprintEditor m_blueprintEditor;
+    SceneEditor m_sceneEditor;
 #if defined(GE_BUILD_CODE_EDITOR) && GE_BUILD_CODE_EDITOR
     MultiTabCodeEditor m_codeEditor;
 #endif

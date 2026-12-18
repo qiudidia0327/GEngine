@@ -10,6 +10,8 @@
 #include "core/ErrorCode.h"
 #include "log/Logger.h"
 
+#include <algorithm>
+
 namespace ge {
 
 using json = nlohmann::json;
@@ -72,6 +74,14 @@ std::unique_ptr<Component> ComponentRegistry::Create(const std::string& classNam
     return it->second.factory();
 }
 
+std::vector<std::string> ComponentRegistry::Names() const {
+    std::vector<std::string> names;
+    names.reserve(m_entries.size());
+    for (const auto& kv : m_entries) names.push_back(kv.first);
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
 json ComponentRegistry::ToJson(const Component& component) const {
     json j = json::object();
     j["type"] = component.ClassName();
@@ -80,6 +90,14 @@ json ComponentRegistry::ToJson(const Component& component) const {
         it->second.toJson(component, j);
     }
     return j;
+}
+
+bool ComponentRegistry::ApplyJson(Component& component, const json& j) const {
+    if (!j.is_object()) return false;
+    auto it = m_entries.find(component.ClassName());
+    if (it == m_entries.end() || !it->second.fromJson) return false;
+    it->second.fromJson(component, j);
+    return true;
 }
 
 std::unique_ptr<Component> ComponentRegistry::FromJson(const json& j) const {
