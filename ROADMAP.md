@@ -1,0 +1,34 @@
+# ROADMAP
+
+> 每阶段：编译通过（`build_agent/`）→ 最小测试（无头跑绿）→ Git 提交 → 更新本文件/CHANGELOG → 才进入下一阶段。
+
+## 主阶段
+
+- [ ] 1 底层基座：SDL 窗口/主循环/输入/日志/时间/数学/随机
+- [ ] 2 无头模式与测试隔离：`--headless` `--run-tests` `--smoke`、NullRenderer、`run_tests_isolated.ps1`、`.qoder/rules.md`
+- [ ] 3 资源系统：缓存/引用计数/图片/OBJ/OGG/热重载/异步/降级
+- [ ] 4 节点场景核心：Node 树/Transform/生命周期/UID/JSON
+- [ ] 5 组件系统：Component/Sprite/Mesh/Material/Box2D/Audio
+- [ ] 6 Lua 绑定层：LuaVM、sol2、LuaApiRegistry、异常隔离、示例 `.gelua`
+- [ ] 7 蓝图底层：图结构/解释 VM/节点注册表/JSON/变量
+- [ ] 8 Godot 风格编辑器外壳：菜单栏、Dock 布局、工作区切换、Play 控件、GodotTheme、输出面板
+- [ ] 9 蓝图编辑器
+- [ ] 10 内置 Lua 脚本编辑器
+- [ ] 11 互通模块：CallLua 节点、Lua 加载/运行蓝图、类型转换
+- [ ] 12 场景编辑器
+- [ ] 13 预制体系统
+- [ ] 14 着色器与材质
+- [ ] 15 AI Agent 系统
+- [ ] 16 打包导出
+
+## v2.1 增补阶段（穿插进行）
+
+- [ ] 1.9 Git 仓库初始化、`.gitignore`、commit/tag 规范
+- [ ] 2.1 错误码枚举、崩溃 minidump、日志滚动、`docs/error_codes.md`
+- [ ] 2.2 测试金字塔骨架：`GE_TEST`、smoke、集成测试目录、统一隔离入口
+- [ ] 8.1 快捷键管理器与 `docs/shortcuts.md`、帮助面板
+- [ ] 12.1 性能基准场景与 `--benchmark` JSON 输出、基线文档
+- [ ] 13.1 两个项目模板 + 新建工程向导
+- [ ] 14.1 `format_version` 迁移链、Lua/蓝图 `api_version` 与废弃 Warn
+- [ ] 15.1 AI Token 预算、敏感文件禁发、`ai_audit.log`、失败降级 mock
+- [ ] 16.1 i18n 框架、资源导入向导、更新检查（只读）、新手引导、Linux 平台抽象预留

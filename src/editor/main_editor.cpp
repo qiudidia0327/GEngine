@@ -1,0 +1,101 @@
+// GEEditor entry point.
+// Handles early modes (help/version/tests/crash-test) before constructing the Application.
+#define SDL_MAIN_HANDLED
+#include <SDL.h>
+
+#include "core/Application.h"
+#include "core/CommandLine.h"
+#include "core/CrashHandler.h"
+#include "core/ErrorCode.h"
+#include "core/Version.h"
+#include "log/Logger.h"
+#include "platform/Paths.h"
+
+#include <cstdio>
+#include <string>
+
+#if defined(GE_ENABLE_TESTS) && GE_ENABLE_TESTS
+#include "GE_Test.h"
+#endif
+
+namespace {
+
+// Runs the deliberate-crash path used to validate the minidump pipeline (2.1).
+// Always headless: logs to logs/agent_<pid>.log, writes crash_*.dmp and crash_*.log, exits with
+// the exception code (0xC0000005). Never returns.
+int RunCrashTest(const char* argv0) {
+    ge::paths::Initialize(argv0, "");
+    const std::string logsDir = ge::paths::EnsureDir(ge::paths::LogsDir());
+    const std::string logFile =
+        logsDir + "/agent_" + std::to_string(ge::CurrentProcessId()) + ".log";
+    ge::log::Logger::Get().Init(logFile, false, ge::log::Level::Trace);
+
+    ge::CrashHandler::Options crash;
+    crash.logDir = logsDir;
+    crash.headless = true;
+    crash.enabled = true;
+    ge::CrashHandler::Install(crash);
+
+    for (int i = 0; i < 5; ++i) {
+        GE_INFOF("crash-test", ge::ErrorCode::CrashTest, "about to crash, line %d", i + 1);
+    }
+    ge::CrashHandler::TriggerTestCrash();
+    return 1;
+}
+
+#if defined(GE_ENABLE_TESTS) && GE_ENABLE_TESTS
+int RunTestsMode(const ge::AppOptions& opts, const char* argv0) {
+    ge::paths::Initialize(argv0, opts.projectDir);
+    const std::string logsDir = ge::paths::EnsureDir(ge::paths::LogsDir());
+    const std::string logFile =
+        logsDir + "/agent_" + std::to_string(ge::CurrentProcessId()) + ".log";
+    ge::log::Logger::Get().Init(logFile, true, ge::log::Level::Trace);
+    ge::log::Logger::Get().SetRotation(10u * 1024u * 1024u, 5);
+
+    ge::CrashHandler::Options crash;
+    crash.logDir = logsDir;
+    crash.headless = true;
+    crash.enabled = true;
+    ge::CrashHandler::Install(crash);
+
+    GE_INFOF("test", ge::ErrorCode::Ok, "Test run starting (filter='%s', timeout=%ds)",
+             opts.testFilter.c_str(), opts.testTimeoutSec);
+    const int rc = ge::test::RunAllTests(opts.testFilter, opts.testTimeoutSec);
+    GE_INFOF("test", ge::ErrorCode::Ok, "Test run finished with code %d", rc);
+    ge::CrashHandler::Uninstall();
+    ge::log::Logger::Get().Shutdown();
+    return rc;
+}
+#endif
+
+} // namespace
+
+int main(int argc, char** argv) {
+    SDL_SetMainReady();
+
+    const ge::AppOptions opts = ge::ParseCommandLine(argc, argv);
+    const char* argv0 = argc > 0 && argv[0] != nullptr ? argv[0] : ".";
+
+    if (opts.showHelp) {
+        std::printf("%s\n", ge::UsageText().c_str());
+        return 0;
+    }
+    if (opts.showVersion) {
+        std::printf("%s v%s - %s\n", ge::kEngineName, ge::kEngineVersion, ge::kEngineTagline);
+        return 0;
+    }
+    if (opts.crashTest) {
+        return RunCrashTest(argv0);
+    }
+#if defined(GE_ENABLE_TESTS) && GE_ENABLE_TESTS
+    if (opts.runTests) {
+        return RunTestsMode(opts, argv0);
+    }
+#endif
+
+    ge::Application app(opts);
+    if (!app.Initialize(argv0)) {
+        return 1;
+    }
+    return app.Run();
+}

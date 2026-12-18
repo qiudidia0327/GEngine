@@ -1,0 +1,31 @@
+# ---- Build outputs ----
+build/
+build_agent/
+cmake-build-*/
+out/
+
+# ---- Local portable toolchain (not part of repo) ----
+.toolchain/
+
+# ---- Logs & crash dumps ----
+logs/
+*.dmp
+*.log.tmp
+
+# ---- Local AI config & secrets (never commit) ----
+ai_config.local.json
+*.key
+*.pem
+agent_bridge_token
+
+# ---- Runtime / editor local state ----
+imgui.ini
+user_settings.json
+*.user
+.vs/
+.vscode/
+.idea/
+
+# ---- OS / misc ----
+Thumbs.db
+.DS_Store

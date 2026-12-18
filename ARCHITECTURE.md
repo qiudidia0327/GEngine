@@ -1,0 +1,66 @@
+# GEngine 架构说明（ADR 摘要）
+
+## 分层单向依赖
+
+```
+math / log / platform / core
+        ↓
+resource / scene(+components) / physics / scripting / blueprint
+        ↓
+ai（依赖 scripting、scene、docs；不依赖 editor）
+        ↓
+editor（shell/theme/scene_editor/blueprint_editor/code_editor/ai_panel/undo/shortcuts）
+        ↓
+runtime / build（打包）
+```
+
+- 蓝图 / 场景 / 脚本**数据层不依赖编辑器**，也不 `#include` ImGui。
+- AI 工具通过 `EditorFacade` 接口操作编辑器（撤销、打开文件），AI 核心不依赖 ImGui。
+- `code_editor` 属于 editor 模块；Lua 高亮只依赖 Lua 词法。
+
+## 运行数据流
+
+主循环：`事件泵 → 输入 → 时间 → 固定物理步 → 场景更新 → Lua/蓝图 → 渲染 → 编辑器 UI（仅 Editor）`。
+
+- 物理固定步长 1/50s，独立于帧更新（累加器）。
+- AI 网络 IO 在独立工作线程，结果经线程安全队列回主线程；所有场景/文件修改必须在主线程经 `UndoStack` 执行。
+
+## 关键预决策
+
+| 决策 | 说明 |
+|---|---|
+| 节点 + 组件（非 ECS） | 简单直观，适合轻量引擎与蓝图模型 |
+| Transform 脏标记 | 世界矩阵按需重算 |
+| string UUID | 场景/节点/资源引用可读、易序列化 |
+| ResourceHandle 引用计数 | 缓存共享、归零卸载、缺资源占位降级 |
+| sol2 + protected_function | Lua 异常隔离，报错不崩 |
+| 蓝图解释执行 | 无代码生成，改动即时生效，与编辑器共用数据 |
+| 命令模式撤销 | `ICommand` + `UndoStack`，场景/蓝图/脚本统一 |
+| 固定步长 1/50 | 物理与帧率解耦 |
+| nlohmann JSON + `format_version` | `.ge*` 文件统一带格式版本与迁移链 |
+| 双 target | `GEEditor`（含 editor/AI）与 `GERuntime`（不含 editor/AI，打包用） |
+| 错误码分段 | `ge::ErrorCode` 1xxx 平台 … 9xxx 未知；日志带 `[code]` |
+| 平台抽象 | Windows 专属 API（WinHTTP/Job/MiniDump）集中在 `platform/`，核心层不直接 include `Windows.h`（崩溃处理经 `CrashHandler` 抽象） |
+
+## 目标库划分
+
+| 目标 | 职责 | 依赖 |
+|---|---|---|
+| `ge_core` | 日志、错误码、崩溃处理、数学、时间、平台(文件/路径)、事件总线、应用主循环 | SDL2（窗口/输入） |
+| `ge_resource` | ResourceManager、加载器、引用计数、异步队列、热重载 | ge_core, stb_image, tinyobjloader |
+| `ge_physics` | Box2D 封装、固定步长累加器、碰撞回调 | ge_core, Box2D |
+| `ge_audio` | miniaudio 音频设备与播放 | ge_core, miniaudio |
+| `ge_scene` | Node/Transform/Component/Scene/序列化/预制体 | ge_core, ge_resource, ge_physics, ge_audio |
+| `ge_scripting` | LuaVM、sol2 绑定、LuaApiRegistry | ge_core, ge_scene, Lua, sol2 |
+| `ge_blueprint` | 图结构、解释 VM、节点注册表、JSON | ge_core, ge_scripting |
+| `ge_ai` | Provider/AgentCore/ToolRegistry/ContextBuilder/Bridge | ge_core, ge_scripting, ge_scene, httplib |
+| `ge_editor` | 外壳/主题/场景编辑器/蓝图编辑器/代码编辑器/AI 面板/撤销/快捷键 | 以上 + ImGui + OpenGL |
+| `ge_build` | 打包导出 `.gebuild` / `.gepak` | ge_core |
+| `GEEditor` | 编辑器可执行文件 | ge_editor 等 |
+| `GERuntime` | 运行时（不含 editor / ai） | ge_core..ge_blueprint, ge_build |
+
+## ADR 记录
+
+- ADR-001（阶段1）：采用 `Application + IModule` 主循环抽象；所有子系统以模块形式注册，`--headless` 下不初始化窗口/GL/音频，渲染走 `NullRenderer`。
+- ADR-002（阶段1）：Windows 崩溃转储封装在 `ge::CrashHandler`（实现位于 `platform/`），核心层无平台 API 泄漏。
+- ADR-003（阶段1）：日志同时写控制台与文件；headless/agent 模式日志文件为 `logs/agent_<pid>.log`，不覆盖用户日志；内置 200 条环形缓冲供崩溃时落盘。

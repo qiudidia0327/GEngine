@@ -1,0 +1,104 @@
+cmake_minimum_required(VERSION 3.20)
+project(GEngine VERSION 0.1.0 LANGUAGES C CXX)
+
+# ---------------------------------------------------------------------------
+# Global settings
+# ---------------------------------------------------------------------------
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
+endif()
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+foreach(cfg RELEASE DEBUG RELWITHDEBINFO MINSIZEREL)
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${cfg} ${CMAKE_BINARY_DIR}/bin)
+endforeach()
+
+option(GE_AGENT_MODE "Agent isolation build: pid logs, no dialogs/hot reload, headless-friendly" OFF)
+option(GE_ENABLE_TESTS "Compile GE_TEST unit/integration tests into GEEditor" ON)
+option(GE_ENABLE_AI "Enable AI module (stage 15)" ON)
+option(GE_BUILD_CODE_EDITOR "Enable built-in Lua code editor (stage 10)" ON)
+set(GE_DEPS_MIRROR "" CACHE STRING "Optional URL prefix for GitHub dependency downloads, e.g. https://gh-proxy.com/")
+
+# ---------------------------------------------------------------------------
+# Interface options target
+# ---------------------------------------------------------------------------
+add_library(ge_options INTERFACE)
+target_include_directories(ge_options INTERFACE ${CMAKE_SOURCE_DIR}/src)
+target_compile_definitions(ge_options INTERFACE
+  GE_AGENT_MODE=$<BOOL:${GE_AGENT_MODE}>
+  $<$<PLATFORM_ID:Windows>:GE_PLATFORM_WINDOWS=1>
+  $<$<PLATFORM_ID:Windows>:NOMINMAX>
+  $<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN>
+  $<$<NOT:$<PLATFORM_ID:Windows>>:GE_PLATFORM_LINUX=1>
+)
+if(MSVC)
+  target_compile_options(ge_options INTERFACE /W4 /utf-8 /permissive- /MP)
+else()
+  target_compile_options(ge_options INTERFACE -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
+endif()
+
+# ---------------------------------------------------------------------------
+# Dependencies
+# ---------------------------------------------------------------------------
+include(cmake/Dependencies.cmake)
+
+# ---------------------------------------------------------------------------
+# ge_core: log, error codes, crash handling, math, platform, renderer base, app loop
+# ---------------------------------------------------------------------------
+set(GE_CORE_SOURCES
+  src/core/ErrorCode.cpp
+  src/core/CommandLine.cpp
+  src/core/Application.cpp
+  src/log/Logger.cpp
+  src/math/Random.cpp
+  src/platform/Time.cpp
+  src/platform/FileSystem.cpp
+  src/platform/Paths.cpp
+  src/platform/Input.cpp
+  src/platform/Window.cpp
+  src/render/GLRenderer.cpp
+)
+if(WIN32)
+  list(APPEND GE_CORE_SOURCES src/platform/CrashHandlerWin.cpp)
+else()
+  list(APPEND GE_CORE_SOURCES src/platform/CrashHandlerPosix.cpp)
+endif()
+
+add_library(ge_core STATIC ${GE_CORE_SOURCES})
+target_link_libraries(ge_core PUBLIC ge_options SDL2::SDL2-static)
+if(WIN32)
+  target_link_libraries(ge_core PUBLIC opengl32 dbghelp)
+endif()
+
+# ---------------------------------------------------------------------------
+# GEEditor executable
+# ---------------------------------------------------------------------------
+set(GE_EDITOR_SOURCES
+  src/editor/main_editor.cpp
+)
+
+if(GE_ENABLE_TESTS)
+  file(GLOB_RECURSE GE_TEST_SOURCES CONFIGURE_DEPENDS
+    ${CMAKE_SOURCE_DIR}/tests/GE_Test.cpp
+    ${CMAKE_SOURCE_DIR}/tests/unit/*.cpp
+    ${CMAKE_SOURCE_DIR}/tests/integration/*.cpp)
+  list(APPEND GE_EDITOR_SOURCES ${GE_TEST_SOURCES})
+endif()
+
+add_executable(GEEditor ${GE_EDITOR_SOURCES})
+target_include_directories(GEEditor PRIVATE ${CMAKE_SOURCE_DIR}/tests)
+target_compile_definitions(GEEditor PRIVATE GE_ENABLE_TESTS=$<BOOL:${GE_ENABLE_TESTS}>)
+target_link_libraries(GEEditor PRIVATE ge_core)
+
+if(GE_ENABLE_TESTS)
+  add_custom_target(ge_tests COMMENT "GE_TEST suite is built into GEEditor")
+endif()
+
+# Convenience: copy runtime assets marker next to binary
+add_custom_command(TARGET GEEditor POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/logs
+  COMMENT "Ensuring logs directory exists")
