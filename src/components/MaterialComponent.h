@@ -1,0 +1,24 @@
+#pragma once
+
+#include "components/Component.h"
+#include "math/Math.h"
+
+#include <string>
+
+namespace ge {
+
+// Material description bound to a mesh/sprite node.
+// Stage 5 stores basic parameters; stage 14 adds shader compilation/uniform binding.
+class MaterialComponent : public Component {
+public:
+    MaterialComponent();
+
+    std::string shaderPath;              // empty = engine default shader
+    Vec4 albedoTint{1.0f, 1.0f, 1.0f, 1.0f};
+    Vec2 tiling{1.0f, 1.0f};
+    Vec2 uvOffset{0.0f, 0.0f};
+    float metallic = 0.0f;
+    float roughness = 0.5f;
+};
+
+} // namespace ge

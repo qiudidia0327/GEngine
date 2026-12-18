@@ -2,6 +2,16 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [v0.3.0] - 2026-12-18
+
+### Added
+- 阶段5 组件系统 `ge_scene`：`SpriteComponent`(纹理句柄/颜色/尺寸/翻转)、`MeshComponent`、`MaterialComponent`(着色器路径/染色/平铺/金属度粗糙度)、`CameraComponent`、`AudioSourceComponent`(playOnStart/Play/Stop)
+- Box2D 2.4.1 物理 `ge_physics`→并入 `ge_scene`：`Physics2D` 世界封装（`RigidBody2DComponent` 静态/动态/运动学、`BoxCollider2D`/`CircleCollider2D`、触发器 sensor、碰撞/触发 enter-stay-exit 回调、步后写回节点变换）、`FixedTimestep` 固定步长累加器（防死亡螺旋）
+- 音频 `ge_audio`：miniaudio `ma_engine`/`ma_audio_buffer` 播放；无设备或 headless 时自动降级静音逻辑播放（可测试、不碰音频设备）
+- `ComponentRegistry`：组件工厂 + JSON 序列化单一来源；`SceneSerializer` 存读组件数组（未知类型跳过并 Warn）
+- `SceneModule`：随 Application 模块生命周期驱动资源/物理/音频/场景（smoke 加载 `assets/scenes/smoke.gescene` 跑 60 帧）
+- 测试：48 个全绿（新增 10 个组件/物理/音频测试：组件生命周期钩子、纹理加载与占位降级、组件存读往返、自由落体落地、冲量、碰撞 enter/stay/exit、触发区、运动学刚体、静音音频播放/循环/清理）
+
 ## [v0.2.0] - 2026-12-18
 
 ### Added

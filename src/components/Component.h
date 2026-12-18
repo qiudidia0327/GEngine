@@ -17,6 +17,7 @@ enum class ComponentType : int {
     CircleCollider = 6,
     AudioSource = 7,
     Script = 8,
+    Material = 9,
 };
 
 // Base class for all components attached to a Node.

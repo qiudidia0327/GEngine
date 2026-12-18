@@ -106,7 +106,11 @@ public:
     Component* GetComponent(ComponentType type) const;
     template <typename T>
     T* GetComponent() const {
-        return static_cast<T*>(GetComponent(T::kComponentType));
+        for (const auto& c : m_components) {
+            if (!c) continue;
+            if (T* typed = dynamic_cast<T*>(c.get())) return typed;
+        }
+        return nullptr;
     }
     bool RemoveComponent(Component* component);
     const std::vector<std::unique_ptr<Component>>& Components() const { return m_components; }

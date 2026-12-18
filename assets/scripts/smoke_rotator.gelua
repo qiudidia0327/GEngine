@@ -1,0 +1,13 @@
+-- Smoke example script: rotates its node every frame.
+function OnStart(self)
+    ge.log("smoke_rotator started on " .. self:name())
+end
+
+function OnUpdate(self, dt)
+    local rx, ry, rz = self:rotation()
+    self:set_rotation(rx, ry, rz + 45.0 * dt)
+end
+
+function OnDestroy(self)
+    ge.log("smoke_rotator destroyed on " .. self:name())
+end

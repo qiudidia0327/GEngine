@@ -1,0 +1,43 @@
+#pragma once
+
+#include "core/IModule.h"
+#include "scene/Scene.h"
+
+#include <memory>
+#include <string>
+
+namespace ge {
+
+class Application;
+
+// Engine module that owns the active scene and drives physics, scripting hooks, audio update
+// and scene lifecycle in sync with the Application main loop.
+class SceneModule : public IModule {
+public:
+    explicit SceneModule(std::string scenePath = "");
+    ~SceneModule() override;
+
+    const char* Name() const override { return "SceneModule"; }
+
+    bool OnInitialize(Application& app) override;
+    void OnShutdown() override;
+    void OnFixedUpdate(float fixedDt) override;
+    void OnUpdate(float dt) override;
+    void OnRender(float dt) override;
+
+    Scene& GetScene() { return *m_scene; }
+    const Scene& GetScene() const { return *m_scene; }
+    void SetScene(std::unique_ptr<Scene> scene);
+    const std::string& LoadedPath() const { return m_loadedPath; }
+
+private:
+    std::unique_ptr<Scene> m_scene;
+    std::string m_requestedScenePath;
+    std::string m_loadedPath;
+    bool m_initialized = false;
+};
+
+// Registers the standard engine modules (SceneModule) on an Application.
+void RegisterDefaultEngineModules(Application& app);
+
+} // namespace ge

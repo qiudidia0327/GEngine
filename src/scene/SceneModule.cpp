@@ -1,0 +1,106 @@
+#include "scene/SceneModule.h"
+
+#include "audio/AudioSystem.h"
+#include "core/Application.h"
+#include "core/ErrorCode.h"
+#include "log/Logger.h"
+#include "physics/Physics2D.h"
+#include "platform/FileSystem.h"
+#include "platform/Paths.h"
+#include "resource/ResourceManager.h"
+#include "scene/SceneSerializer.h"
+
+namespace ge {
+
+SceneModule::SceneModule(std::string scenePath) : m_requestedScenePath(std::move(scenePath)) {}
+
+SceneModule::~SceneModule() = default;
+
+bool SceneModule::OnInitialize(Application& app) {
+    const bool headless = app.IsHeadless();
+
+    ResourceManager& resources = ResourceManager::Get();
+    resources.Initialize(paths::ProjectRoot());
+    // Hot reload is an editor-only feature: enabled for interactive editor runs, disabled in
+    // headless/agent/benchmark runs.
+    resources.SetHotReloadEnabled(!headless && !app.IsAgentMode());
+
+    Physics2D::Get().Initialize(Vec2{0.0f, -9.81f});
+    AudioSystem::Get().Initialize(!headless);
+
+    // Determine scene to load: explicit --scene, else default example scene if present.
+    std::string scenePath = m_requestedScenePath;
+    if (scenePath.empty()) {
+        const std::string example = fs::JoinPath(paths::AssetsDir(), "scenes/smoke.gescene");
+        if (fs::Exists(example)) scenePath = example;
+    }
+
+    m_scene = std::make_unique<Scene>("Main");
+    if (!scenePath.empty()) {
+        std::string resolved = scenePath;
+        if (!fs::Exists(resolved)) {
+            // Try relative to project root.
+            resolved = fs::JoinPath(paths::ProjectRoot(), scenePath);
+        }
+        if (fs::Exists(resolved)) {
+            ErrorCode err = ErrorCode::Ok;
+            if (SceneSerializer::LoadFromFile(*m_scene, resolved, &err)) {
+                m_loadedPath = resolved;
+            } else {
+                GE_WARNF("scene", ErrorCode::SceneParseFailed,
+                         "Failed to load scene '%s' (code %d); using empty scene", resolved.c_str(),
+                         ToInt(err));
+            }
+        } else {
+            GE_WARNF("scene", ErrorCode::SceneFileNotFound,
+                     "Scene file '%s' not found; using empty scene", resolved.c_str());
+        }
+    }
+
+    m_initialized = true;
+    GE_INFOF("scene", ErrorCode::Ok, "SceneModule ready (scene='%s', nodes=%llu, headless=%d)",
+             m_scene->Name().c_str(), static_cast<unsigned long long>(m_scene->NodeCount()),
+             headless ? 1 : 0);
+    return true;
+}
+
+void SceneModule::OnShutdown() {
+    if (!m_initialized) return;
+    if (m_scene) m_scene->Clear();
+    AudioSystem::Get().Shutdown();
+    Physics2D::Get().Shutdown();
+    ResourceManager::Get().Shutdown();
+    m_initialized = false;
+}
+
+void SceneModule::SetScene(std::unique_ptr<Scene> scene) {
+    if (m_scene) m_scene->Clear();
+    Physics2D::Get().Clear();
+    m_scene = std::move(scene);
+    if (!m_scene) m_scene = std::make_unique<Scene>("Main");
+}
+
+void SceneModule::OnFixedUpdate(float fixedDt) {
+    if (!m_initialized || !m_scene) return;
+    // Physics advances on the fixed timestep, independent from frame rate.
+    Physics2D::Get().Step(fixedDt);
+    m_scene->FixedUpdate(fixedDt);
+}
+
+void SceneModule::OnUpdate(float dt) {
+    if (!m_initialized || !m_scene) return;
+    m_scene->Update(dt);
+    AudioSystem::Get().Update();
+}
+
+void SceneModule::OnRender(float dt) {
+    (void)dt;
+    if (!m_initialized || !m_scene) return;
+    m_scene->Render();
+}
+
+void RegisterDefaultEngineModules(Application& app) {
+    app.RegisterModule(std::make_unique<SceneModule>(app.Options().scenePath));
+}
+
+} // namespace ge

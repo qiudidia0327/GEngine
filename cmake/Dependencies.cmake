@@ -44,3 +44,12 @@ set(SDL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
 set(SDL_DISABLE_INSTALL_DOCS ON CACHE BOOL "" FORCE)
 ge_declare_dep(SDL2 "https://github.com/libsdl-org/SDL/releases/download/release-2.30.12/SDL2-2.30.12.tar.gz")
 FetchContent_MakeAvailable(SDL2)
+
+# ---- Box2D 2.4.1 (2D physics) ----
+set(BOX2D_BUILD_UNIT_TESTS OFF CACHE BOOL "" FORCE)
+set(BOX2D_BUILD_TESTBED OFF CACHE BOOL "" FORCE)
+set(BOX2D_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(BOX2D_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(BOX2D_BUILD_STATIC ON CACHE BOOL "" FORCE)
+ge_declare_dep(box2d "https://github.com/erincatto/box2d/archive/refs/tags/v2.4.1.tar.gz")
+FetchContent_MakeAvailable(box2d)

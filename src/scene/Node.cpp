@@ -258,6 +258,8 @@ Component* Node::AddComponent(std::unique_ptr<Component> component) {
     Component* raw = component.get();
     raw->AttachTo(this);
     m_components.push_back(std::move(component));
+    // Nodes that are already running get OnAttach immediately; otherwise Scene::Awake fires it.
+    if (m_state == NodeState::Started) raw->OnAttach();
     return raw;
 }
 

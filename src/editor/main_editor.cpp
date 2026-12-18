@@ -10,6 +10,7 @@
 #include "core/Version.h"
 #include "log/Logger.h"
 #include "platform/Paths.h"
+#include "scene/SceneModule.h"
 
 #include <cstdio>
 #include <string>
@@ -94,6 +95,7 @@ int main(int argc, char** argv) {
 #endif
 
     ge::Application app(opts);
+    ge::RegisterDefaultEngineModules(app);
     if (!app.Initialize(argv0)) {
         return 1;
     }

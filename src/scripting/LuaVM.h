@@ -1,0 +1,60 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+
+namespace ge {
+
+class Scene;
+class Node;
+
+// Lua 5.4 + sol2 virtual machine with exception isolation (protected calls).
+// All Lua errors are caught, logged with an ErrorCode and never propagate into C++.
+class LuaVM {
+public:
+    LuaVM();
+    ~LuaVM();
+    LuaVM(const LuaVM&) = delete;
+    LuaVM& operator=(const LuaVM&) = delete;
+
+    bool Initialize();
+    void Shutdown();
+    bool IsInitialized() const;
+
+    void SetScene(Scene* scene);
+    Scene* GetScene() const;
+
+    // Executes a Lua chunk in the global environment. Returns false and sets LastError on failure.
+    bool RunString(const std::string& code, const std::string& chunkName = "=ge_chunk");
+    bool RunFile(const std::string& path);
+
+    // ---- per-node script lifecycle ----
+    // Loads node->ScriptPath() into an isolated per-node environment.
+    bool RunNodeScript(Node* node);
+    // Re-executes a script file for all scene nodes currently bound to it (editor hot reload).
+    int ReloadScript(const std::string& path);
+    void StartScene(Scene& scene);                            // OnAwake + OnStart
+    void FixedUpdateScene(Scene& scene, float fixedDt);       // OnFixedUpdate
+    void UpdateScene(Scene& scene, float dt);                 // OnUpdate
+    void RenderScene(Scene& scene);                           // OnRender
+    void StopScene(Scene& scene);                             // OnDestroy
+
+    const std::string& LastError() const;
+    void ClearLastError();
+    uint64_t ScriptInstanceCount() const;
+    double ElapsedTime() const;
+    float LastDeltaTime() const;
+
+    // Internal accessors used by LuaBindings.cpp (opaque to callers).
+    struct Impl;
+    Impl* GetImpl() { return m_impl.get(); }
+
+private:
+    std::unique_ptr<Impl> m_impl;
+};
+
+// Registers all built-in Lua API functions into the VM and the LuaApiRegistry.
+void RegisterLuaBindings(LuaVM& vm);
+
+} // namespace ge

@@ -1,5 +1,6 @@
 #include "scene/SceneSerializer.h"
 
+#include "components/ComponentRegistry.h"
 #include "log/Logger.h"
 #include "platform/FileSystem.h"
 
@@ -69,7 +70,11 @@ json SceneSerializer::NodeToJson(const Node& node) {
         {"scale", Vec3ToJson(t.scale)},
     };
     if (!node.ScriptPath().empty()) j["script"] = node.ScriptPath();
-    j["components"] = json::array(); // extended in stage 5
+    json components = json::array();
+    for (const auto& comp : node.Components()) {
+        if (comp) components.push_back(ComponentRegistry::Get().ToJson(*comp));
+    }
+    j["components"] = std::move(components);
     json children = json::array();
     for (const auto& child : node.Children()) {
         if (child) children.push_back(NodeToJson(*child));
@@ -97,6 +102,13 @@ std::unique_ptr<Node> SceneSerializer::NodeFromJson(const json& j) {
         node->SetLocalTransform(t);
     }
     node->SetScriptPath(j.value("script", std::string()));
+    if (j.contains("components") && j["components"].is_array()) {
+        for (const auto& cj : j["components"]) {
+            if (auto comp = ComponentRegistry::Get().FromJson(cj)) {
+                node->AddComponent(std::move(comp));
+            }
+        }
+    }
     if (j.contains("children") && j["children"].is_array()) {
         for (const auto& cj : j["children"]) {
             if (auto child = NodeFromJson(cj)) {

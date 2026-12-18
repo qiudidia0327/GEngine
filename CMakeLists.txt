@@ -87,17 +87,35 @@ target_include_directories(ge_resource PUBLIC ${CMAKE_SOURCE_DIR}/third_party)
 target_link_libraries(ge_resource PUBLIC ge_core)
 
 # ---------------------------------------------------------------------------
-# ge_scene: Node/Transform/Scene/lifecycle/JSON serialization (+ components base)
+# ge_audio: miniaudio playback facade (silent mode when headless / no device)
+# ---------------------------------------------------------------------------
+add_library(ge_audio STATIC
+  src/audio/AudioSystem.cpp
+)
+target_link_libraries(ge_audio PUBLIC ge_core ge_resource)
+
+# ---------------------------------------------------------------------------
+# ge_scene: Node/Transform/Scene/lifecycle/JSON, components, physics (Box2D), SceneModule
 # ---------------------------------------------------------------------------
 set(GE_SCENE_SOURCES
   src/components/Component.cpp
+  src/components/ComponentRegistry.cpp
+  src/components/SpriteComponent.cpp
+  src/components/MeshComponent.cpp
+  src/components/MaterialComponent.cpp
+  src/components/CameraComponent.cpp
+  src/components/Collider2D.cpp
+  src/components/RigidBody2DComponent.cpp
+  src/components/AudioSourceComponent.cpp
+  src/physics/Physics2D.cpp
   src/scene/Uid.cpp
   src/scene/Node.cpp
   src/scene/Scene.cpp
   src/scene/SceneSerializer.cpp
+  src/scene/SceneModule.cpp
 )
 add_library(ge_scene STATIC ${GE_SCENE_SOURCES})
-target_link_libraries(ge_scene PUBLIC ge_core ge_resource)
+target_link_libraries(ge_scene PUBLIC ge_core ge_resource ge_audio box2d)
 
 # ---------------------------------------------------------------------------
 # GEEditor executable
@@ -117,7 +135,7 @@ endif()
 add_executable(GEEditor ${GE_EDITOR_SOURCES})
 target_include_directories(GEEditor PRIVATE ${CMAKE_SOURCE_DIR}/tests)
 target_compile_definitions(GEEditor PRIVATE GE_ENABLE_TESTS=$<BOOL:${GE_ENABLE_TESTS}>)
-target_link_libraries(GEEditor PRIVATE ge_core ge_resource ge_scene)
+target_link_libraries(GEEditor PRIVATE ge_core ge_resource ge_audio ge_scene)
 
 if(GE_ENABLE_TESTS)
   add_custom_target(ge_tests COMMENT "GE_TEST suite is built into GEEditor")
