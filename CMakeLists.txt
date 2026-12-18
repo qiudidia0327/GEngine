@@ -217,6 +217,9 @@ set(GE_EDITOR_LIB_SOURCES
   src/editor/shell/EditorContext.cpp
   src/editor/shell/EditorShell.cpp
   src/editor/panels/Panels.cpp
+  src/editor/blueprint_editor/BlueprintEditor.cpp
+  src/editor/blueprint_editor/BlueprintEditorDraw.cpp
+  src/editor/EditorModules.cpp
 )
 add_library(ge_editor STATIC ${GE_EDITOR_LIB_SOURCES})
 target_link_libraries(ge_editor PUBLIC ge_imgui ge_core ge_resource ge_audio ge_scene ge_scripting ge_blueprint)

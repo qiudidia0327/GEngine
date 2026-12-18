@@ -2,6 +2,14 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [v0.7.0] - 2026-12-18
+
+### Added
+- 阶段9 蓝图编辑器 `BlueprintEditor`：`BlueprintEditor`（通过 `UndoStack` 的命令式操作：`AddNodeCommand`/`RemoveNodeCommand`（保留被删连线）/`AddLinkCommand`/`RemoveLinkCommand`/`SetPinValueCommand`/`MoveNodeCommand`/`AddVariableCommand`/`RemoveVariableCommand`）、16px 网格吸附、复制/粘贴级联偏移、运行预览（确定性冲刷 delay）、`.gebp` 存读
+- `BlueprintEditorDraw`：ImGui 画布（网格背景、平移/缩放、贝塞尔连线、节点/引脚命中、拖拽连线、框选多选、右键菜单、删除/复制/粘贴快捷键）、右侧属性面板（标题/引脚字面量编辑/变量增删）、节点库（按注册表分类搜索）、顶栏（运行/停止/保存/载入/新建与预览输出）、错误提示
+- `EditorWorkspaceModule`（`RegisterEditorModules`）：将蓝图编辑器挂入 `Workspace::Blueprint` 并注册保存处理器；`EditorShell::AddSaveHandler`/`RequestSave(saveAs)` 支持多编辑器保存分派
+- 测试：64 个全绿（新增 3 个蓝图编辑器测试：增删改移撤销重做链、复制粘贴与网格吸附、变量/预览/存读往返）
+
 ## [v0.6.0] - 2026-12-18
 
 ### Added

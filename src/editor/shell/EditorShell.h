@@ -29,9 +29,9 @@ public:
     const EditorContext& Context() const { return m_ctx; }
 
     // Allows later modules (scene editor, blueprint editor, ...) to register save handlers.
-    void SetSaveHandler(std::function<void(EditorContext&, bool saveAs)> handler) {
-        m_saveHandler = std::move(handler);
-    }
+    // Handlers return true when they consumed the save (e.g. the active workspace was theirs).
+    using SaveHandler = std::function<bool(EditorContext&, bool saveAs)>;
+    void AddSaveHandler(SaveHandler handler) { m_saveHandlers.push_back(std::move(handler)); }
 
 private:
     void RegisterShortcuts();
@@ -45,7 +45,8 @@ private:
     EditorContext m_ctx;
     bool m_active = false;
     bool m_layoutBuilt = false;
-    std::function<void(EditorContext&, bool)> m_saveHandler;
+    std::vector<SaveHandler> m_saveHandlers;
+    bool RequestSave(bool saveAs);
 };
 
 // Registers the editor shell module on an Application.

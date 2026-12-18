@@ -105,19 +105,8 @@ void EditorShell::OnShutdown() {
 void EditorShell::RegisterShortcuts() {
     ShortcutManager& sm = m_ctx.shortcuts;
     sm.RegisterDefaults();
-    sm.SetAction("save", [this]() {
-        if (m_saveHandler) {
-            m_saveHandler(m_ctx, false);
-        } else if (m_ctx.sceneModule != nullptr) {
-            SceneSerializer::SaveToFile(m_ctx.sceneModule->GetScene(),
-                                        fs::JoinPath(paths::ProjectRoot(),
-                                                     "assets/scenes/smoke.gescene"));
-            m_ctx.statusMessage = tr("menu.file.save");
-        }
-    });
-    sm.SetAction("save_as", [this]() {
-        if (m_saveHandler) m_saveHandler(m_ctx, true);
-    });
+    sm.SetAction("save", [this]() { RequestSave(false); });
+    sm.SetAction("save_as", [this]() { RequestSave(true); });
     sm.SetAction("undo", [this]() {
         if (m_ctx.undo.Undo()) m_ctx.statusMessage = std::string("Undo: ") + m_ctx.undo.RedoName();
     });
@@ -131,6 +120,23 @@ void EditorShell::RegisterShortcuts() {
         const std::string id = "workspace_" + std::to_string(i + 1);
         sm.SetAction(id, [this, i]() { m_ctx.SetWorkspace(static_cast<Workspace>(i)); });
     }
+}
+
+bool EditorShell::RequestSave(bool saveAs) {
+    // Give specialized editors (blueprint / script / scene) the first chance to consume the save.
+    for (auto& handler : m_saveHandlers) {
+        if (handler && handler(m_ctx, saveAs)) return true;
+    }
+    if (m_ctx.sceneModule != nullptr) {
+        const std::string path = m_ctx.sceneModule->LoadedPath().empty()
+                                     ? fs::JoinPath(paths::ProjectRoot(), "assets/scenes/smoke.gescene")
+                                     : m_ctx.sceneModule->LoadedPath();
+        if (SceneSerializer::SaveToFile(m_ctx.sceneModule->GetScene(), path)) {
+            m_ctx.statusMessage = tr("menu.file.save");
+            return true;
+        }
+    }
+    return false;
 }
 
 void EditorShell::BuildDefaultLayout(unsigned int dockId, const ImGuiViewport* viewport) {
