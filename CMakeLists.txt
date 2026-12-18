@@ -118,6 +118,63 @@ add_library(ge_scene STATIC ${GE_SCENE_SOURCES})
 target_link_libraries(ge_scene PUBLIC ge_core ge_resource ge_audio box2d)
 
 # ---------------------------------------------------------------------------
+# ge_lua: Lua 5.4.7 runtime compiled from source (no CMake project upstream)
+# ---------------------------------------------------------------------------
+set(GE_LUA_SOURCES
+  ${lua_SOURCE_DIR}/lapi.c
+  ${lua_SOURCE_DIR}/lauxlib.c
+  ${lua_SOURCE_DIR}/lbaselib.c
+  ${lua_SOURCE_DIR}/lcode.c
+  ${lua_SOURCE_DIR}/lcorolib.c
+  ${lua_SOURCE_DIR}/lctype.c
+  ${lua_SOURCE_DIR}/ldblib.c
+  ${lua_SOURCE_DIR}/ldebug.c
+  ${lua_SOURCE_DIR}/ldo.c
+  ${lua_SOURCE_DIR}/ldump.c
+  ${lua_SOURCE_DIR}/lfunc.c
+  ${lua_SOURCE_DIR}/lgc.c
+  ${lua_SOURCE_DIR}/linit.c
+  ${lua_SOURCE_DIR}/liolib.c
+  ${lua_SOURCE_DIR}/llex.c
+  ${lua_SOURCE_DIR}/lmathlib.c
+  ${lua_SOURCE_DIR}/lmem.c
+  ${lua_SOURCE_DIR}/loadlib.c
+  ${lua_SOURCE_DIR}/lobject.c
+  ${lua_SOURCE_DIR}/lopcodes.c
+  ${lua_SOURCE_DIR}/loslib.c
+  ${lua_SOURCE_DIR}/lparser.c
+  ${lua_SOURCE_DIR}/lstate.c
+  ${lua_SOURCE_DIR}/lstring.c
+  ${lua_SOURCE_DIR}/lstrlib.c
+  ${lua_SOURCE_DIR}/ltable.c
+  ${lua_SOURCE_DIR}/ltablib.c
+  ${lua_SOURCE_DIR}/ltm.c
+  ${lua_SOURCE_DIR}/lundump.c
+  ${lua_SOURCE_DIR}/lutf8lib.c
+  ${lua_SOURCE_DIR}/lvm.c
+  ${lua_SOURCE_DIR}/lzio.c
+)
+add_library(ge_lua STATIC ${GE_LUA_SOURCES})
+target_include_directories(ge_lua PUBLIC ${lua_SOURCE_DIR})
+
+# ---------------------------------------------------------------------------
+# ge_scripting: LuaVM + bindings + LuaApiRegistry + ScriptModule
+# ---------------------------------------------------------------------------
+set(GE_SCRIPTING_SOURCES
+  src/scripting/LuaApiRegistry.cpp
+  src/scripting/LuaVM.cpp
+  src/scripting/LuaBindings.cpp
+  src/scripting/ScriptModule.cpp
+)
+add_library(ge_scripting STATIC ${GE_SCRIPTING_SOURCES})
+target_include_directories(ge_scripting PUBLIC ${GE_SOL2_INCLUDE_DIR})
+target_link_libraries(ge_scripting PUBLIC ge_core ge_scene ge_audio ge_lua)
+if(NOT MSVC)
+  # sol2 3.3.0 headers trigger GCC 16 template-body diagnostics that are errors by default.
+  target_compile_options(ge_scripting PRIVATE -Wno-template-body)
+endif()
+
+# ---------------------------------------------------------------------------
 # GEEditor executable
 # ---------------------------------------------------------------------------
 set(GE_EDITOR_SOURCES
@@ -135,7 +192,7 @@ endif()
 add_executable(GEEditor ${GE_EDITOR_SOURCES})
 target_include_directories(GEEditor PRIVATE ${CMAKE_SOURCE_DIR}/tests)
 target_compile_definitions(GEEditor PRIVATE GE_ENABLE_TESTS=$<BOOL:${GE_ENABLE_TESTS}>)
-target_link_libraries(GEEditor PRIVATE ge_core ge_resource ge_audio ge_scene)
+target_link_libraries(GEEditor PRIVATE ge_core ge_resource ge_audio ge_scene ge_scripting)
 
 if(GE_ENABLE_TESTS)
   add_custom_target(ge_tests COMMENT "GE_TEST suite is built into GEEditor")

@@ -1,0 +1,384 @@
+{
+  "api_version": "1.0",
+  "categories": {
+    "audio": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Loads and plays an audio file (.ogg/.wav); returns a sound handle (0 on failure).",
+        "name": "ge.play_sound",
+        "params": [
+          "path: string",
+          "loop?: boolean",
+          "volume?: number"
+        ],
+        "returns": "integer",
+        "signature": "ge.play_sound(path, loop?, volume?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Stops a playing sound by handle.",
+        "name": "ge.stop_sound",
+        "params": [
+          "handle: integer"
+        ],
+        "returns": "",
+        "signature": "ge.stop_sound(handle)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Stops all playing sounds.",
+        "name": "ge.stop_all_sounds",
+        "params": [],
+        "returns": "",
+        "signature": "ge.stop_all_sounds()"
+      }
+    ],
+    "core": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Log an info message to the engine console/log.",
+        "name": "ge.log",
+        "params": [
+          "msg: string"
+        ],
+        "returns": "",
+        "signature": "ge.log(msg)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Log a warning message.",
+        "name": "ge.warn",
+        "params": [
+          "msg: string"
+        ],
+        "returns": "",
+        "signature": "ge.warn(msg)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Log an error message.",
+        "name": "ge.error",
+        "params": [
+          "msg: string"
+        ],
+        "returns": "",
+        "signature": "ge.error(msg)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the engine version string.",
+        "name": "ge.version",
+        "params": [],
+        "returns": "string",
+        "signature": "ge.version()"
+      }
+    ],
+    "input": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether a key is currently held (e.g. \"W\", \"Space\", \"Shift\").",
+        "name": "ge.is_key_down",
+        "params": [
+          "keyName: string"
+        ],
+        "returns": "boolean",
+        "signature": "ge.is_key_down(keyName)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether a key was pressed this frame.",
+        "name": "ge.is_key_pressed",
+        "params": [
+          "keyName: string"
+        ],
+        "returns": "boolean",
+        "signature": "ge.is_key_pressed(keyName)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether a key was released this frame.",
+        "name": "ge.is_key_released",
+        "params": [
+          "keyName: string"
+        ],
+        "returns": "boolean",
+        "signature": "ge.is_key_released(keyName)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": true,
+        "deprecation": "ge.isKeyDown is deprecated; use ge.is_key_down instead",
+        "description": "Deprecated alias of ge.is_key_down.",
+        "name": "ge.isKeyDown",
+        "params": [
+          "keyName: string"
+        ],
+        "returns": "boolean",
+        "signature": "ge.isKeyDown(keyName)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the mouse position in window pixels (x, y).",
+        "name": "ge.mouse_position",
+        "params": [],
+        "returns": "number, number",
+        "signature": "ge.mouse_position()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether a mouse button is held (\"left\", \"right\", \"middle\"; default left).",
+        "name": "ge.is_mouse_down",
+        "params": [
+          "button?: string"
+        ],
+        "returns": "boolean",
+        "signature": "ge.is_mouse_down(button?)"
+      }
+    ],
+    "node": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the node name.",
+        "name": "Node:name",
+        "params": [],
+        "returns": "string",
+        "signature": "node:name()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Renames the node.",
+        "name": "Node:set_name",
+        "params": [
+          "name: string"
+        ],
+        "returns": "",
+        "signature": "node:set_name(name)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the node UUID string.",
+        "name": "Node:uid",
+        "params": [],
+        "returns": "string",
+        "signature": "node:uid()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the local position components (x, y, z).",
+        "name": "Node:position",
+        "params": [],
+        "returns": "number, number, number",
+        "signature": "node:position()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the local position (z is optional).",
+        "name": "Node:set_position",
+        "params": [
+          "x: number",
+          "y: number",
+          "z?: number"
+        ],
+        "returns": "",
+        "signature": "node:set_position(x, y, z?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the local Euler rotation in degrees (x, y, z).",
+        "name": "Node:rotation",
+        "params": [],
+        "returns": "number, number, number",
+        "signature": "node:rotation()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the local Euler rotation in degrees (rz is optional).",
+        "name": "Node:set_rotation",
+        "params": [
+          "rx: number",
+          "ry: number",
+          "rz?: number"
+        ],
+        "returns": "",
+        "signature": "node:set_rotation(rx, ry, rz?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the local scale components (x, y, z).",
+        "name": "Node:scale",
+        "params": [],
+        "returns": "number, number, number",
+        "signature": "node:scale()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the local scale (sz is optional).",
+        "name": "Node:set_scale",
+        "params": [
+          "sx: number",
+          "sy: number",
+          "sz?: number"
+        ],
+        "returns": "",
+        "signature": "node:set_scale(sx, sy, sz?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns whether the node is active.",
+        "name": "Node:active",
+        "params": [],
+        "returns": "boolean",
+        "signature": "node:active()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Activates or deactivates the node.",
+        "name": "Node:set_active",
+        "params": [
+          "active: boolean"
+        ],
+        "returns": "",
+        "signature": "node:set_active(active)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Finds a descendant child by name (nil if not found).",
+        "name": "Node:find_child",
+        "params": [
+          "name: string"
+        ],
+        "returns": "Node|nil",
+        "signature": "node:find_child(name)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Reparents an existing scene node under this node.",
+        "name": "Node:add_child",
+        "params": [
+          "child: Node"
+        ],
+        "returns": "boolean",
+        "signature": "node:add_child(child)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Detaches and destroys a direct child node.",
+        "name": "Node:remove_child",
+        "params": [
+          "child: Node"
+        ],
+        "returns": "boolean",
+        "signature": "node:remove_child(child)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether the node and all its ancestors are active.",
+        "name": "Node:is_active_in_hierarchy",
+        "params": [],
+        "returns": "boolean",
+        "signature": "node:is_active_in_hierarchy()"
+      }
+    ],
+    "scene": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Creates a new node in the current scene, optionally parented to `parent`.",
+        "name": "ge.create_node",
+        "params": [
+          "name: string",
+          "parent?: Node"
+        ],
+        "returns": "Node",
+        "signature": "ge.create_node(name, parent?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Schedules a node (and its children) for destruction at the end of the frame.",
+        "name": "ge.destroy_node",
+        "params": [
+          "node: Node"
+        ],
+        "returns": "boolean",
+        "signature": "ge.destroy_node(node)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Finds the first descendant node with the given name (nil if not found).",
+        "name": "ge.find_node",
+        "params": [
+          "name: string"
+        ],
+        "returns": "Node|nil",
+        "signature": "ge.find_node(name)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the scene root node.",
+        "name": "ge.get_root",
+        "params": [],
+        "returns": "Node",
+        "signature": "ge.get_root()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the total node count in the scene.",
+        "name": "ge.node_count",
+        "params": [],
+        "returns": "integer",
+        "signature": "ge.node_count()"
+      }
+    ],
+    "time": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Frame delta time in seconds.",
+        "name": "ge.delta_time",
+        "params": [],
+        "returns": "number",
+        "signature": "ge.delta_time()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Seconds elapsed since the scene started.",
+        "name": "ge.elapsed_time",
+        "params": [],
+        "returns": "number",
+        "signature": "ge.elapsed_time()"
+      }
+    ]
+  }
+}

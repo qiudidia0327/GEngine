@@ -2,6 +2,16 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [v0.4.0] - 2026-12-18
+
+### Added
+- 阶段6 Lua 绑定层 `ge_scripting`：`ge_lua`（Lua 5.4.7 源码直编）、sol2 3.3.0 头文件集成、`LuaVM`（保护调用、异常隔离不崩、编译/运行时错误带 chunk:line 日志、每个节点独立 `_ENV` 隔离脚本全局变量、脚本沙箱去除 os.exit/os.execute）
+- `LuaApiRegistry` 单一数据源（35 个 API）：分类/搜索/JSON 导出（`docs/lua_api_registry.json` → `scripts/gen_lua_docs.py` → `docs/lua_api.md`）；废弃 API `ge.isKeyDown` 保留并 Warn
+- `LuaBindings`：`ge.log/warn/error/version`、`ge.create_node/destroy_node/find_node/get_root/node_count`、`Node` 用户类型（name/uid/position/rotation/scale/active/find_child/add_child/remove_child 等）、`ge.is_key_down/pressed/released`、`ge.mouse_position/is_mouse_down`、`ge.play_sound/stop_sound/stop_all_sounds`、`ge.delta_time/elapsed_time`
+- `ScriptModule`：随主循环驱动节点脚本 `OnAwake→OnStart→OnFixedUpdate→OnUpdate→OnRender→OnDestroy`，坏脚本不刷屏不拖垮 VM；`ReloadScript` 热重载支持
+- 示例脚本 `assets/scripts/smoke_rotator.gelua` 已接入 smoke 场景（headless 验证脚本启动/每帧旋转/销毁）
+- 测试：52 个全绿（新增 4 个 Lua 测试：错误隔离与注册表、节点创建与属性修改、输入/音频绑定与废弃 API 告警、节点脚本生命周期/错误韧性/重载）
+
 ## [v0.3.0] - 2026-12-18
 
 ### Added

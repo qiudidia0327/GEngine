@@ -7,6 +7,7 @@
 #include "resource/ResourceManager.h"
 #include "scene/Node.h"
 #include "scene/Scene.h"
+#include "scripting/LuaApiRegistry.h"
 
 #include <functional>
 

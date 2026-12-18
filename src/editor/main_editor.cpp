@@ -11,6 +11,7 @@
 #include "log/Logger.h"
 #include "platform/Paths.h"
 #include "scene/SceneModule.h"
+#include "scripting/ScriptModule.h"
 
 #include <cstdio>
 #include <string>
@@ -96,6 +97,7 @@ int main(int argc, char** argv) {
 
     ge::Application app(opts);
     ge::RegisterDefaultEngineModules(app);
+    ge::RegisterScriptingModule(app);
     if (!app.Initialize(argv0)) {
         return 1;
     }

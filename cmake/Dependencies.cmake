@@ -53,3 +53,32 @@ set(BOX2D_BUILD_SHARED OFF CACHE BOOL "" FORCE)
 set(BOX2D_BUILD_STATIC ON CACHE BOOL "" FORCE)
 ge_declare_dep(box2d "https://github.com/erincatto/box2d/archive/refs/tags/v2.4.1.tar.gz")
 FetchContent_MakeAvailable(box2d)
+
+# ---- Lua 5.4.7 (scripting runtime; compiled directly by ge_lua, repo has no CMakeLists) ----
+if(GE_DEPS_CACHE_DIR AND IS_DIRECTORY "${GE_DEPS_CACHE_DIR}/Lua")
+  set(lua_SOURCE_DIR "${GE_DEPS_CACHE_DIR}/Lua" CACHE PATH "" FORCE)
+  message(STATUS "[ge_deps] Lua: using cached source tree ${lua_SOURCE_DIR}")
+else()
+  ge_declare_dep(Lua "https://github.com/lua/lua/archive/refs/tags/v5.4.7.tar.gz")
+  FetchContent_MakeAvailable(Lua) # no CMakeLists.txt upstream: populates only
+endif()
+
+# ---- sol2 3.3.0 (header-only C++ <-> Lua binding; CMake subdirectory skipped) ----
+if(GE_DEPS_CACHE_DIR AND IS_DIRECTORY "${GE_DEPS_CACHE_DIR}/sol2/include/sol")
+  set(GE_SOL2_INCLUDE_DIR "${GE_DEPS_CACHE_DIR}/sol2/include" CACHE PATH "" FORCE)
+  message(STATUS "[ge_deps] sol2: using cached headers ${GE_SOL2_INCLUDE_DIR}")
+else()
+  if(GE_DEPS_MIRROR)
+    FetchContent_Declare(sol2
+      URL "${GE_DEPS_MIRROR}https://github.com/ThePhD/sol2/archive/refs/tags/v3.3.0.tar.gz"
+      SOURCE_SUBDIR "ge_no_build"
+      DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+  else()
+    FetchContent_Declare(sol2
+      URL "https://github.com/ThePhD/sol2/archive/refs/tags/v3.3.0.tar.gz"
+      SOURCE_SUBDIR "ge_no_build"
+      DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+  endif()
+  FetchContent_MakeAvailable(sol2)
+  set(GE_SOL2_INCLUDE_DIR "${sol2_SOURCE_DIR}/include" CACHE PATH "" FORCE)
+endif()

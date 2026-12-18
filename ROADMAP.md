@@ -9,7 +9,7 @@
 - [x] 3 资源系统：缓存/引用计数/图片/OBJ/OGG/热重载/异步/降级
 - [x] 4 节点场景核心：Node 树/Transform/生命周期/UID/JSON
 - [x] 5 组件系统：Component/Sprite/Mesh/Material/Box2D/Audio
-- [ ] 6 Lua 绑定层：LuaVM、sol2、LuaApiRegistry、异常隔离、示例 `.gelua`
+- [x] 6 Lua 绑定层：LuaVM、sol2、LuaApiRegistry、异常隔离、示例 `.gelua`
 - [ ] 7 蓝图底层：图结构/解释 VM/节点注册表/JSON/变量
 - [ ] 8 Godot 风格编辑器外壳：菜单栏、Dock 布局、工作区切换、Play 控件、GodotTheme、输出面板
 - [ ] 9 蓝图编辑器
