@@ -37,6 +37,9 @@
 | 2003 | `ResourceFormatUnsupported` | 不支持的资源格式 | 扩展名不支持 | 使用 png/jpg/obj/ogg/wav |
 | 2004 | `ResourceDecodeFailed` | 解码失败 | 文件损坏 | 用导入向导校验 |
 | 2005 | `ResourceEmpty` | 资源内容为空 | 0 字节文件 | 重新导出资源 |
+| 2010 | `ShaderParseFailed` | 着色器定义解析失败 | `.geshader` JSON 损坏、缺 vertex/fragment、format_version 过高或迁移失败 | 修复文件或用 `ShaderDefinition::RegisterMigration` 补充迁移 |
+| 2011 | `MaterialParseFailed` | 材质解析失败 | `.gemat` JSON 损坏、缺 shader 字段、format_version 过高或迁移失败 | 修复材质文件或注册迁移 |
+| 2012 | `ShaderCompileFailed` | 着色器编译/链接失败 | GLSL 语法/链接错误、参数 uniform 未声明 | 查看 `GLShaderProgram::Compile` 返回的错误列表并修复 GLSL |
 
 ## 3xxx 场景 / 序列化
 

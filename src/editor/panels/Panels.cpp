@@ -239,6 +239,7 @@ void DrawComponentEditor(EditorContext& ctx, Node* node, Component* component) {
         color4("Color", mesh->color, "Edit Mesh");
         checkbox("Visible", mesh->visible, "Edit Mesh");
     } else if (auto* material = dynamic_cast<MaterialComponent*>(component)) {
+        inputText("Material", material->materialPath, "Edit Material");
         inputText("Shader", material->shaderPath, "Edit Material");
         color4("Albedo Tint", material->albedoTint, "Edit Material");
         dragVec2("Tiling", material->tiling, 0.05f, "Edit Material");

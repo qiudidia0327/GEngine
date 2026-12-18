@@ -5,6 +5,7 @@
 #include "scene/Node.h"
 #include "scene/Scene.h"
 
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -45,6 +46,11 @@ public:
 
     // Replaces a node's fields/components/children from node JSON while keeping its Uid.
     static bool ApplyNodeJsonToExisting(Node& target, const nlohmann::json& nodeJson);
+
+    // ---- format_version migration chain (vN -> vN+1) ----
+    using MigrationFn = std::function<bool(nlohmann::json&)>;
+    static void RegisterMigration(int fromVersion, MigrationFn fn);
+    static void ClearMigrations();
 };
 
 } // namespace ge

@@ -34,6 +34,9 @@ enum class ErrorCode : int {
     ResourceFormatUnsupported = 2003,
     ResourceDecodeFailed = 2004,
     ResourceEmpty = 2005,
+    ShaderParseFailed = 2010,
+    MaterialParseFailed = 2011,
+    ShaderCompileFailed = 2012,
 
     // ---- 3xxx scene / serialization ----
     SceneBase = 3000,

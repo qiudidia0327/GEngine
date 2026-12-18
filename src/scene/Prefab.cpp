@@ -127,6 +127,17 @@ void ApplyOverrideFields(Node& node, const json& fields) {
 
 } // namespace
 
+std::map<int, Prefab::MigrationFn>& PrefabMigrations() {
+    static std::map<int, Prefab::MigrationFn> migrations;
+    return migrations;
+}
+
+void Prefab::RegisterMigration(int fromVersion, MigrationFn fn) {
+    PrefabMigrations()[fromVersion] = std::move(fn);
+}
+
+void Prefab::ClearMigrations() { PrefabMigrations().clear(); }
+
 std::string Prefab::SaveToString(const Node& root, const std::string& prefabName) {
     json doc;
     doc["format_version"] = kLatestFormatVersion;
@@ -172,6 +183,20 @@ bool Prefab::LoadFromString(std::unique_ptr<Node>& outRoot, const std::string& j
                   formatVersion, kLatestFormatVersion);
         if (outError != nullptr) *outError = ErrorCode::PrefabFormatVersionUnsupported;
         return false;
+    }
+    if (formatVersion < kLatestFormatVersion) {
+        auto& migrations = PrefabMigrations();
+        for (int v = formatVersion; v < kLatestFormatVersion; ++v) {
+            auto it = migrations.find(v);
+            if (it == migrations.end() || !it->second(doc)) {
+                GE_ERRORF("prefab", ErrorCode::PrefabParseFailed,
+                          "No working prefab migration from format_version %d to %d", v, v + 1);
+                if (outError != nullptr) *outError = ErrorCode::PrefabParseFailed;
+                return false;
+            }
+            GE_INFOF("prefab", ErrorCode::Ok, "Migrating prefab format_version %d -> %d", v, v + 1);
+            doc["format_version"] = v + 1;
+        }
     }
     if (!doc.contains("root") || !doc["root"].is_object()) {
         GE_ERROR("prefab", ErrorCode::PrefabParseFailed, "Prefab JSON has no root node");

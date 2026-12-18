@@ -158,6 +158,7 @@ void ComponentRegistry::RegisterBuiltins() {
         "MaterialComponent", [] { return std::make_unique<MaterialComponent>(); },
         [](const Component& c, json& j) {
             const auto& m = static_cast<const MaterialComponent&>(c);
+            j["material"] = m.materialPath;
             j["shader"] = m.shaderPath;
             j["albedoTint"] = Vec4Json(m.albedoTint);
             j["tiling"] = Vec2Json(m.tiling);
@@ -167,6 +168,7 @@ void ComponentRegistry::RegisterBuiltins() {
         },
         [](Component& c, const json& j) {
             auto& m = static_cast<MaterialComponent&>(c);
+            m.materialPath = j.value("material", std::string());
             m.shaderPath = j.value("shader", std::string());
             if (j.contains("albedoTint")) m.albedoTint = Vec4From(j["albedoTint"], m.albedoTint);
             if (j.contains("tiling")) m.tiling = Vec2From(j["tiling"], m.tiling);

@@ -1,0 +1,20 @@
+{
+  "format_version": 1,
+  "name": "sprite_tint",
+  "vertex": "#version 330 core\nlayout(location = 0) in vec3 a_position;\nlayout(location = 1) in vec2 a_uv;\nout vec2 v_uv;\nuniform mat4 u_model;\nuniform mat4 u_viewProj;\nvoid main() {\n    v_uv = a_uv;\n    gl_Position = u_viewProj * u_model * vec4(a_position, 1.0);\n}\n",
+  "fragment": "#version 330 core\nin vec2 v_uv;\nout vec4 fragColor;\nuniform vec4 u_tint;\nuniform float u_intensity;\nvoid main() {\n    fragColor = vec4(u_tint.rgb * u_intensity, u_tint.a);\n}\n",
+  "params": [
+    {
+      "name": "u_tint",
+      "type": "vec4",
+      "default": [1.0, 1.0, 1.0, 1.0],
+      "description": "RGBA tint applied to the sprite"
+    },
+    {
+      "name": "u_intensity",
+      "type": "float",
+      "default": 1.0,
+      "description": "RGB brightness multiplier"
+    }
+  ]
+}

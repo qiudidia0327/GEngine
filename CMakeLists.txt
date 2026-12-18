@@ -80,6 +80,8 @@ endif()
 set(GE_RESOURCE_SOURCES
   src/resource/ResourceManager.cpp
   src/resource/ResourceLoaders.cpp
+  src/render/Shader.cpp
+  src/render/Material.cpp
   src/platform/MiniaudioImpl.c
 )
 add_library(ge_resource STATIC ${GE_RESOURCE_SOURCES})

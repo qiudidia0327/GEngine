@@ -2,6 +2,15 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [v0.12.0] - 2026-12-18
+
+### Added
+- 阶段14 着色器与材质 `ge_resource/render`：`ShaderDefinition`（`.geshader` JSON：`format_version`/`name`/`vertex`/`fragment`/类型化 `params`；`ShaderParamType` Float/Vec2/Vec3/Vec4/Int/Bool 与值校验/强制转换；`Validate` 无 GL 上下文结构校验：`#version`、`void main()`、括号平衡、uniform 声明匹配、默认值类型）；`GLShaderProgram` 通过 `SDL_GL_GetProcAddress` 动态加载 GL 函数（有上下文编译链接 VS+FS 输出错误日志；无上下文仅结构校验返回成功且 `Handle()==0`、`CompiledOnGpu()==false`）
+- `Material`（`.gemat` JSON：`shader` 路径 + `params` 值对象；`ResolveUniforms` 材质值优先并强制转换、缺失用 shader 默认、未知参数 Warn 忽略、类型非法 Warn 回退默认）；`MaterialLibrary` 单例共享缓存（同路径返回同一 `shared_ptr`，`Reload`/`Clear` 热重载计数）；`MaterialComponent` 新增 `materialPath`（组件 JSON `"material"` 向后兼容 + 检查器 Material 输入框）
+- 示例资源 `assets/shaders/sprite_tint.geshader`（`u_tint` vec4、`u_intensity` float）与 `assets/materials/gold_tint.gemat`；新增错误码 `ShaderParseFailed=2010`、`MaterialParseFailed=2011`、`ShaderCompileFailed=2012`；文档 `docs/shaders.md`
+- 14.1 版本兼容：`ShaderDefinition`/`Material`/`Prefab` 补齐 `format_version` 迁移链（`RegisterMigration(fromVersion, fn)`/`ClearMigrations`，低版本逐级迁移、缺失或失败返回对应错误码、高版本拒绝不静默丢数据）；`TestVersionCompat` 验证 Prefab v0→v1、Shader v0→v1、Material v0→v1、蓝图 v0→v1 迁移与 Lua/蓝图注册表 `api_version`/`deprecated` 元数据
+- 测试：87 个全绿（新增 4 个：`shader.parse_validate_and_compile`、`material.params_binding_library_reuse_and_migration`、`versioning.prefab_migration_chain`、`versioning.blueprint_migration_and_api_versions`）
+
 ## [v0.11.0] - 2026-12-18
 
 ### Added

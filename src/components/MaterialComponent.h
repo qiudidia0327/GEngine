@@ -13,6 +13,7 @@ class MaterialComponent : public Component {
 public:
     MaterialComponent();
 
+    std::string materialPath;            // optional .gemat reference (MaterialLibrary reuse)
     std::string shaderPath;              // empty = engine default shader
     Vec4 albedoTint{1.0f, 1.0f, 1.0f, 1.0f};
     Vec2 tiling{1.0f, 1.0f};
