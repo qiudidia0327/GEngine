@@ -29,6 +29,12 @@ public:
     bool RunString(const std::string& code, const std::string& chunkName = "=ge_chunk");
     bool RunFile(const std::string& path);
 
+    // Syntax-only check (compiles the chunk without executing it). Used by the built-in code
+    // editor to mark error lines. On failure returns false and fills outLine (1-based, 0 when
+    // the message has no line) and outError (message without the chunk:line prefix).
+    static bool CheckSyntax(const std::string& code, const std::string& chunkName, int& outLine,
+                            std::string& outError);
+
     // ---- per-node script lifecycle ----
     // Loads node->ScriptPath() into an isolated per-node environment.
     bool RunNodeScript(Node* node);

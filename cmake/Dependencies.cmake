@@ -102,3 +102,23 @@ else()
   FetchContent_MakeAvailable(imgui)
   set(GE_IMGUI_DIR "${imgui_SOURCE_DIR}" CACHE PATH "" FORCE)
 endif()
+
+# ---- ImGuiColorTextEdit (Lua code editor control; classic std::regex fork, MIT) ----
+if(GE_DEPS_CACHE_DIR AND EXISTS "${GE_DEPS_CACHE_DIR}/ImGuiColorTextEdit/TextEditor.h")
+  set(GE_TEXT_EDITOR_DIR "${GE_DEPS_CACHE_DIR}/ImGuiColorTextEdit" CACHE PATH "" FORCE)
+  message(STATUS "[ge_deps] ImGuiColorTextEdit: using cached source ${GE_TEXT_EDITOR_DIR}")
+else()
+  if(GE_DEPS_MIRROR)
+    FetchContent_Declare(ImGuiColorTextEdit
+      URL "${GE_DEPS_MIRROR}https://github.com/BalazsJako/ImGuiColorTextEdit/archive/refs/heads/master.tar.gz"
+      SOURCE_SUBDIR "ge_no_build"
+      DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+  else()
+    FetchContent_Declare(ImGuiColorTextEdit
+      URL "https://github.com/BalazsJako/ImGuiColorTextEdit/archive/refs/heads/master.tar.gz"
+      SOURCE_SUBDIR "ge_no_build"
+      DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+  endif()
+  FetchContent_MakeAvailable(ImGuiColorTextEdit)
+  set(GE_TEXT_EDITOR_DIR "${ImGuiColorTextEdit_SOURCE_DIR}" CACHE PATH "" FORCE)
+endif()

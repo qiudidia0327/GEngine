@@ -219,9 +219,26 @@ set(GE_EDITOR_LIB_SOURCES
   src/editor/panels/Panels.cpp
   src/editor/blueprint_editor/BlueprintEditor.cpp
   src/editor/blueprint_editor/BlueprintEditorDraw.cpp
+  src/editor/code_editor/CodeEditorBuffer.cpp
+  src/editor/code_editor/LuaCompletion.cpp
   src/editor/EditorModules.cpp
 )
+if(GE_BUILD_CODE_EDITOR)
+  list(APPEND GE_EDITOR_LIB_SOURCES
+    src/editor/code_editor/CodeEditor.cpp
+    src/editor/code_editor/MultiTabCodeEditor.cpp
+    ${GE_TEXT_EDITOR_DIR}/TextEditor.cpp
+  )
+endif()
 add_library(ge_editor STATIC ${GE_EDITOR_LIB_SOURCES})
+target_compile_definitions(ge_editor PUBLIC GE_BUILD_CODE_EDITOR=$<BOOL:${GE_BUILD_CODE_EDITOR}>)
+if(GE_BUILD_CODE_EDITOR)
+  target_include_directories(ge_editor PUBLIC ${GE_TEXT_EDITOR_DIR})
+  if(NOT MSVC)
+    # Third-party widget: silence its own warnings so our -Wall -Wextra output stays clean.
+    set_source_files_properties(${GE_TEXT_EDITOR_DIR}/TextEditor.cpp PROPERTIES COMPILE_OPTIONS "-w")
+  endif()
+endif()
 target_link_libraries(ge_editor PUBLIC ge_imgui ge_core ge_resource ge_audio ge_scene ge_scripting ge_blueprint)
 
 # ---------------------------------------------------------------------------

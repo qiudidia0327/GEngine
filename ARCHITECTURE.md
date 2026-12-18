@@ -64,3 +64,5 @@ runtime / build（打包）
 - ADR-001（阶段1）：采用 `Application + IModule` 主循环抽象；所有子系统以模块形式注册，`--headless` 下不初始化窗口/GL/音频，渲染走 `NullRenderer`。
 - ADR-002（阶段1）：Windows 崩溃转储封装在 `ge::CrashHandler`（实现位于 `platform/`），核心层无平台 API 泄漏。
 - ADR-003（阶段1）：日志同时写控制台与文件；headless/agent 模式日志文件为 `logs/agent_<pid>.log`，不覆盖用户日志；内置 200 条环形缓冲供崩溃时落盘。
+- ADR-004（阶段9）：蓝图编辑器所有数据修改均封装为 `ICommand` 进入 `UndoStack`；画布交互绘制拆分到 `BlueprintEditorDraw.cpp`，`BlueprintEditor` 本体不依赖 ImGui，可无头单测。
+- ADR-005（阶段10）：Lua 代码编辑器以 `CodeEditor` 封装 ImGuiColorTextEdit（经典 `std::regex` 分支，内置 Lua 语言定义），`MultiTabCodeEditor` 负责多标签/保存/热重载/错误跳转；文本编辑以“保存点合并”的 `ScriptEditCommand` 进入全局 `UndoStack`（撤销/重做前先冲刷待提交编辑，关闭标签时清理该文档历史），补全数据仅来自 `LuaApiRegistry`；保存时用 `LuaVM::CheckSyntax` 仅编译不执行以标红错误行并记录 `path:line`，输出面板双击通过 `EditorContext::jumpToScriptLocation` 跳转。

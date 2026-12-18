@@ -74,6 +74,15 @@ struct EditorContext {
     // Workspace content hooks installed by editors (blueprint / code / scene / AI panels).
     std::function<void(EditorContext&)> workspaceContent[static_cast<int>(Workspace::Count)];
 
+    // Workspace editor hooks (code editor / scene editor / AI panel).
+    // Undo/redo shortcut hook: returns true when the active workspace editor consumed it.
+    std::function<bool(bool redo)> undoHandler;
+    // Opens a script file in the built-in code editor (File System panel double click).
+    std::function<bool(const std::string& path)> openScriptFile;
+    // Jumps to a script error location (Output panel double click).
+    std::function<bool(const std::string& path, int line, const std::string& message)>
+        jumpToScriptLocation;
+
     void AddLog(log::Level level, int code, const std::string& module, const std::string& message,
                 const std::string& raw);
     void ClearLogs();

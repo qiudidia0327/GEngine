@@ -2,6 +2,7 @@
 
 #include "core/Version.h"
 #include "editor/i18n/I18n.h"
+#include "editor/code_editor/CodeEditorBuffer.h"
 #include "editor/theme/GodotTheme.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
@@ -93,8 +94,13 @@ void DrawFileSystemPanel(EditorContext& ctx) {
     }
     for (const auto& rel : files) {
         const bool selected = (ctx.selectedAssetPath == rel);
-        if (ImGui::Selectable(rel.c_str(), selected)) {
+        if (ImGui::Selectable(rel.c_str(), selected, ImGuiSelectableFlags_AllowDoubleClick)) {
             ctx.selectedAssetPath = rel;
+            // Double click on a Lua script opens it in the built-in code editor.
+            if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) &&
+                fs::Extension(rel) == ".gelua" && ctx.openScriptFile) {
+                ctx.openScriptFile(rel);
+            }
         }
     }
     if (files.empty()) ImGui::TextDisabled("(%s)", tr("panel.file_system").c_str());
@@ -161,7 +167,21 @@ void DrawOutputPanel(EditorContext& ctx) {
             color = GodotTheme::TextDimColor();
         }
         ImGui::PushStyleColor(ImGuiCol_Text, color);
-        ImGui::TextUnformatted(rec.raw.c_str());
+        ScriptErrorLocation loc;
+        const bool jumpable = ctx.jumpToScriptLocation && ParseScriptErrorLocation(rec.raw, loc);
+        if (jumpable) {
+            const bool clicked =
+                ImGui::Selectable(rec.raw.c_str(), false, ImGuiSelectableFlags_AllowDoubleClick);
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("%s (%s:%d)", tr("output.jump_hint").c_str(), loc.path.c_str(),
+                                  loc.line);
+            }
+            if (clicked && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+                ctx.jumpToScriptLocation(loc.path, loc.line, loc.message);
+            }
+        } else {
+            ImGui::TextUnformatted(rec.raw.c_str());
+        }
         ImGui::PopStyleColor();
     }
     if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 20.0f) {

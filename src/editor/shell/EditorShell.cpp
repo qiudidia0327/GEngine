@@ -108,9 +108,11 @@ void EditorShell::RegisterShortcuts() {
     sm.SetAction("save", [this]() { RequestSave(false); });
     sm.SetAction("save_as", [this]() { RequestSave(true); });
     sm.SetAction("undo", [this]() {
+        if (m_ctx.undoHandler && m_ctx.undoHandler(false)) return;
         if (m_ctx.undo.Undo()) m_ctx.statusMessage = std::string("Undo: ") + m_ctx.undo.RedoName();
     });
     sm.SetAction("redo", [this]() {
+        if (m_ctx.undoHandler && m_ctx.undoHandler(true)) return;
         if (m_ctx.undo.Redo()) m_ctx.statusMessage = std::string("Redo: ") + m_ctx.undo.UndoName();
     });
     sm.SetAction("play", [this]() { m_ctx.Play(); });
@@ -177,11 +179,15 @@ void EditorShell::DrawMainMenuBar() {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu(tr("menu.edit").c_str())) {
-        if (ImGui::MenuItem(tr("menu.edit.undo").c_str(), "Ctrl+Z", false, m_ctx.undo.CanUndo())) {
-            m_ctx.undo.Undo();
+        const bool scriptOwnsUndo =
+            m_ctx.undoHandler != nullptr && m_ctx.workspace == Workspace::Script;
+        if (ImGui::MenuItem(tr("menu.edit.undo").c_str(), "Ctrl+Z", false,
+                            m_ctx.undo.CanUndo() || scriptOwnsUndo)) {
+            m_ctx.shortcuts.Trigger("undo");
         }
-        if (ImGui::MenuItem(tr("menu.edit.redo").c_str(), "Ctrl+Y", false, m_ctx.undo.CanRedo())) {
-            m_ctx.undo.Redo();
+        if (ImGui::MenuItem(tr("menu.edit.redo").c_str(), "Ctrl+Y", false,
+                            m_ctx.undo.CanRedo() || scriptOwnsUndo)) {
+            m_ctx.shortcuts.Trigger("redo");
         }
         ImGui::EndMenu();
     }
@@ -299,6 +305,10 @@ void EditorShell::DrawWorkspace() {
                                    ImGuiWindowFlags_NoScrollbar);
     ImGui::PopStyleVar();
     if (open) {
+        // Shortcut focus context follows the active workspace.
+        if (m_ctx.workspace == Workspace::Script) m_ctx.shortcuts.SetFocusedPanel("script");
+        else if (m_ctx.workspace == Workspace::Blueprint) m_ctx.shortcuts.SetFocusedPanel("blueprint");
+        else m_ctx.shortcuts.SetFocusedPanel("scene");
         const int idx = static_cast<int>(m_ctx.workspace);
         if (idx >= 0 && idx < static_cast<int>(Workspace::Count) &&
             m_ctx.workspaceContent[idx]) {

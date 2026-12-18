@@ -9,11 +9,35 @@
 #include "scene/Scene.h"
 #include "scripting/LuaApiRegistry.h"
 
+#include <cstdlib>
 #include <functional>
+
+extern "C" {
+#include "lua.h"
+#include "lauxlib.h"
+}
 
 namespace ge {
 
 namespace {
+
+// Lua formats compile errors as "<chunk>:<line>: <message>". Returns the line number (0 when
+// absent) and strips the chunk:line prefix into outMessage.
+int ParseLuaCompileError(const std::string& raw, std::string& outMessage) {
+    outMessage = raw;
+    for (size_t i = 0; i < raw.size(); ++i) {
+        if (raw[i] != ':') continue;
+        size_t j = i + 1;
+        while (j < raw.size() && raw[j] >= '0' && raw[j] <= '9') ++j;
+        if (j == i + 1 || j >= raw.size() || raw[j] != ':') continue;
+        const int line = std::atoi(raw.substr(i + 1, j - i - 1).c_str());
+        size_t msgStart = j + 1;
+        while (msgStart < raw.size() && raw[msgStart] == ' ') ++msgStart;
+        outMessage = raw.substr(msgStart);
+        return line;
+    }
+    return 0;
+}
 
 std::string ResolveScriptPath(const std::string& path) {
     if (fs::Exists(path)) return path;
@@ -118,6 +142,29 @@ bool LuaVM::RunString(const std::string& code, const std::string& chunkName) {
     }
     m_impl->lastError.clear();
     return true;
+}
+
+bool LuaVM::CheckSyntax(const std::string& code, const std::string& chunkName, int& outLine,
+                        std::string& outError) {
+    outLine = 0;
+    outError.clear();
+    lua_State* L = luaL_newstate();
+    if (L == nullptr) {
+        outError = "failed to create Lua state";
+        return false;
+    }
+    const std::string chunk = chunkName.empty() ? std::string("=ge_check") : chunkName;
+    const int status = luaL_loadbufferx(L, code.data(), code.size(), chunk.c_str(), "t");
+    const bool ok = (status == LUA_OK);
+    if (!ok) {
+        const char* msg = lua_tostring(L, -1);
+        const std::string raw = msg != nullptr ? msg : "syntax error";
+        std::string parsed;
+        outLine = ParseLuaCompileError(raw, parsed);
+        outError = parsed.empty() ? raw : parsed;
+    }
+    lua_close(L);
+    return ok;
 }
 
 bool LuaVM::RunFile(const std::string& path) {

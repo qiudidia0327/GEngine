@@ -2,6 +2,16 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [v0.8.0] - 2026-12-18
+
+### Added
+- 阶段10 内置 Lua 脚本编辑器 `ge_editor/code_editor`（ImGuiColorTextEdit 经典 std::regex 分支，内置 Lua 语言定义）：`CodeEditor`（主题配色 palette、行号/当前行/括号匹配/Tab 4 空格、`WidgetText` 规范化同步、查找替换、Ctrl+/ 注释切换、补全弹窗、错误行标记）
+- `CodeEditorBuffer` + `ScriptEditCommand` + `MultiTabCodeEditor`：多标签 `.gelua`、左侧脚本文件列表、未保存 `*` 标记、新建/关闭标签、按保存点合并的 `ScriptEditCommand` 进入全局 `UndoStack`（撤销/重做前自动冲刷待提交编辑，关闭标签清理其历史命令）、`UndoStack::RemoveIf`
+- API 自动补全：`LuaCompletion` 基于 `LuaApiRegistry` 单一数据源（`ge.` 命名空间补全、`node:` 成员补全、关键字与短名补全、Ctrl+Space 显式触发、输入 `.`/`:` 自动弹出、Tab/Enter 应用、Esc 关闭）
+- 错误定位与热重载：`LuaVM::CheckSyntax` 仅编译不执行；保存时语法错误在编辑器 gutter 标红、状态栏显示并在日志输出 `<文件>:<行> <消息>`；`ParseScriptErrorLocation` 解析日志定位，输出面板错误行双击经 `EditorContext` 钩子跳转错误行；保存成功后回调 `LuaVM::ReloadScript` 热重载（Play 模式提示重载并重跑状态）
+- `EditorContext` 新增 `undoHandler` / `openScriptFile` / `jumpToScriptLocation` 钩子；文件系统面板双击 `.gelua` 打开脚本；脚本工作区快捷键 Ctrl+F/Ctrl+G/Ctrl+//Ctrl+Space 接入 `ShortcutManager` 焦点上下文；i18n 新增脚本编辑器文案；`GE_BUILD_CODE_EDITOR` 选项与 `GE_TEXT_EDITOR_DIR` 依赖缓存（缺失时 FetchContent 固定上游）
+- 测试：68 个全绿（新增 4 个 Lua 编辑器测试：Registry 补全计算/替换、语法检查与保存标红/热重载回调、保存点合并撤销与关闭标签清理历史、注释/查找替换/错误日志解析与跳转）
+
 ## [v0.7.0] - 2026-12-18
 
 ### Added

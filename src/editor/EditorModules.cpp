@@ -3,13 +3,22 @@
 #include "core/Application.h"
 #include "editor/blueprint_editor/BlueprintEditor.h"
 #include "editor/shell/EditorShell.h"
+#include "platform/FileSystem.h"
+#include "platform/Paths.h"
+#include "scripting/ScriptModule.h"
+
+#include <string>
+
+#if defined(GE_BUILD_CODE_EDITOR) && GE_BUILD_CODE_EDITOR
+#include "editor/code_editor/MultiTabCodeEditor.h"
+#endif
 
 namespace ge::editor {
 
 namespace {
 
-// Owns the workspace editors (blueprint canvas, later code editor / scene editor / AI panel)
-// and installs them into the EditorShell workspace hooks.
+// Owns the workspace editors (blueprint canvas, Lua code editor; later scene editor / AI
+// panel) and installs them into the EditorShell workspace hooks.
 class EditorWorkspaceModule : public IModule {
 public:
     const char* Name() const override { return "EditorWorkspaceModule"; }
@@ -35,13 +44,98 @@ public:
             return false;
         });
 
+#if defined(GE_BUILD_CODE_EDITOR) && GE_BUILD_CODE_EDITOR
+        // ---- Lua code editor (stage 10) ----
+        m_codeEditor.SetUndoStack(&ctx.undo);
+        m_codeEditor.SetSavedCallback([&ctx](const std::string& path) {
+            int reloaded = 0;
+            if (ctx.scriptModule != nullptr) {
+                reloaded = ctx.scriptModule->GetVM().ReloadScript(path);
+            }
+            if (ctx.playState != PlayState::Stopped) {
+                ctx.statusMessage =
+                    reloaded > 0
+                        ? "Script saved - reloaded and re-running (" + std::to_string(reloaded) + " node(s))"
+                        : "Script saved - press Play to re-run";
+            } else if (reloaded > 0) {
+                ctx.statusMessage =
+                    "Script saved - hot reloaded on " + std::to_string(reloaded) + " node(s)";
+            }
+        });
+        if (fs::Exists(fs::JoinPath(paths::ProjectRoot(), "assets/scripts/smoke_rotator.gelua"))) {
+            m_codeEditor.OpenFile("assets/scripts/smoke_rotator.gelua", true);
+        }
+        MultiTabCodeEditor* code = &m_codeEditor;
+        ctx.workspaceContent[static_cast<int>(Workspace::Script)] = [code](EditorContext& c) {
+            code->Draw(c);
+        };
+        shell->AddSaveHandler([this](EditorContext& c, bool saveAs) -> bool {
+            if (c.workspace == Workspace::Script) {
+                if (m_codeEditor.TabCount() == 0) return false;
+                (void)saveAs; // script tabs save in place
+                m_codeEditor.SaveActive();
+                c.statusMessage = m_codeEditor.StatusMessage();
+                return true;
+            }
+            return false;
+        });
+        ctx.undoHandler = [this, &ctx](bool redo) -> bool {
+            if (ctx.workspace != Workspace::Script) return false;
+            if (m_codeEditor.TabCount() == 0) return false;
+            return m_codeEditor.UndoRedo(redo);
+        };
+        ctx.openScriptFile = [this, &ctx](const std::string& path) -> bool {
+            if (m_codeEditor.OpenFile(path, true) == nullptr) return false;
+            ctx.SetWorkspace(Workspace::Script);
+            return true;
+        };
+        ctx.jumpToScriptLocation = [this, &ctx](const std::string& path, int line,
+                                                const std::string& message) -> bool {
+            if (!m_codeEditor.ShowError(path, line, message)) return false;
+            ctx.SetWorkspace(Workspace::Script);
+            return true;
+        };
+        // Script-context shortcuts (only fire while the Script workspace is focused).
+        ShortcutManager& sm = ctx.shortcuts;
+        sm.SetAction("find", [this, &ctx]() {
+            if (ctx.workspace != Workspace::Script) return;
+            if (CodeEditor* ed = m_codeEditor.ActiveEditor()) ed->SuppressInputThisFrame();
+            m_codeEditor.OpenFindBar();
+        });
+        sm.SetAction("goto_line", [this, &ctx]() {
+            if (ctx.workspace != Workspace::Script) return;
+            if (CodeEditor* ed = m_codeEditor.ActiveEditor()) ed->SuppressInputThisFrame();
+            m_codeEditor.OpenGotoBar();
+        });
+        sm.SetAction("toggle_comment", [this, &ctx]() {
+            if (ctx.workspace != Workspace::Script) return;
+            CodeEditor* ed = m_codeEditor.ActiveEditor();
+            if (ed == nullptr) return;
+            ed->SuppressInputThisFrame();
+            ed->ToggleLineComment();
+        });
+        sm.SetAction("autocomplete", [this, &ctx]() {
+            if (ctx.workspace != Workspace::Script) return;
+            CodeEditor* ed = m_codeEditor.ActiveEditor();
+            if (ed == nullptr) return;
+            ed->SuppressInputThisFrame();
+            ed->OpenCompletion(true);
+        });
+#endif
         return true;
     }
 
     BlueprintEditor& Blueprint() { return m_blueprintEditor; }
 
+#if defined(GE_BUILD_CODE_EDITOR) && GE_BUILD_CODE_EDITOR
+    MultiTabCodeEditor& Code() { return m_codeEditor; }
+#endif
+
 private:
     BlueprintEditor m_blueprintEditor;
+#if defined(GE_BUILD_CODE_EDITOR) && GE_BUILD_CODE_EDITOR
+    MultiTabCodeEditor m_codeEditor;
+#endif
 };
 
 } // namespace
