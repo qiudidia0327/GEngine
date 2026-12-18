@@ -17,6 +17,7 @@
 #include "platform/Paths.h"
 #include "resource/ResourceManager.h"
 #include "scene/Node.h"
+#include "scene/ProjectTemplate.h"
 #include "scene/Scene.h"
 #include "scene/SceneModule.h"
 
@@ -42,6 +43,34 @@ struct SceneTreeUiState {
 SceneTreeUiState& TreeUi() {
     static SceneTreeUiState state;
     return state;
+}
+
+std::vector<std::string> ListProjectPrefabs() {
+    const std::string root = paths::ProjectRoot();
+    std::vector<std::string> prefabs;
+    for (const auto& file : fs::ListDirectory(root, true)) {
+        const std::string rel = fs::Relative(file, root);
+        if (rel.rfind("build", 0) == 0 || rel.rfind(".git", 0) == 0 ||
+            rel.rfind(".toolchain", 0) == 0 || rel.rfind("logs", 0) == 0 ||
+            rel.rfind("templates", 0) == 0) {
+            continue;
+        }
+        if (fs::Extension(rel) == ".geprefab") prefabs.push_back(rel);
+    }
+    std::sort(prefabs.begin(), prefabs.end());
+    return prefabs;
+}
+
+void DrawInstantiatePrefabItems(EditorContext& ctx, Node* parent) {
+    if (ctx.sceneEditor == nullptr) return;
+    const std::vector<std::string> prefabs = ListProjectPrefabs();
+    if (prefabs.empty()) {
+        ImGui::MenuItem("(no .geprefab files)", nullptr, false, false);
+        return;
+    }
+    for (const std::string& rel : prefabs) {
+        if (ImGui::MenuItem(rel.c_str())) ctx.sceneEditor->InstantiatePrefab(rel, parent);
+    }
 }
 
 void DrawNodeTreeRecursive(EditorContext& ctx, Node* node, bool isRoot) {
@@ -89,6 +118,19 @@ void DrawNodeTreeRecursive(EditorContext& ctx, Node* node, bool isRoot) {
     if (ImGui::BeginPopupContextItem("##node_context")) {
         if (editor != nullptr && editor->IsEditable()) {
             if (ImGui::MenuItem(tr("scene.add_child").c_str())) editor->AddNode("", node);
+            if (ImGui::BeginMenu(tr("scene.instantiate_prefab").c_str())) {
+                DrawInstantiatePrefabItems(ctx, node);
+                ImGui::EndMenu();
+            }
+            if (SceneEditor::IsPrefabInstance(node)) {
+                ImGui::Separator();
+                ImGui::TextDisabled("%s: %s", tr("inspector.prefab").c_str(),
+                                    node->PrefabPath().c_str());
+                if (ImGui::MenuItem(tr("scene.sync_prefab").c_str())) editor->SyncPrefabInstance(node);
+                if (ImGui::MenuItem(tr("scene.disconnect_prefab").c_str())) {
+                    editor->DisconnectPrefabInstance(node);
+                }
+            }
             ImGui::Separator();
             if (ImGui::MenuItem(tr("scene.rename").c_str(), "F2")) {
                 TreeUi().renameUid = node->Id();
@@ -276,6 +318,17 @@ void DrawSceneTreePanel(EditorContext& ctx) {
                            editor->GetScene() != nullptr &&
                            editor->SelectedNode() != editor->GetScene()->Root();
     if (ImGui::Button(tr("scene.delete_node").c_str()) && canDelete) editor->DeleteSelected();
+    ImGui::SameLine();
+    if (ImGui::Button(tr("scene.prefab_menu").c_str())) ImGui::OpenPopup("##prefab_menu");
+    if (ImGui::BeginPopup("##prefab_menu")) {
+        Node* parent = editor != nullptr ? editor->SelectedNode() : nullptr;
+        if (parent != nullptr && editor->GetScene() != nullptr &&
+            parent == editor->GetScene()->Root()) {
+            parent = nullptr;
+        }
+        DrawInstantiatePrefabItems(ctx, parent);
+        ImGui::EndPopup();
+    }
     ImGui::Separator();
     if (ctx.sceneModule != nullptr) {
         Scene& scene = ctx.sceneModule->GetScene();
@@ -380,6 +433,18 @@ void DrawInspectorPanel(EditorContext& ctx) {
         ImGui::Text("%s: %s", tr("inspector.name").c_str(), node->Name().c_str());
     }
     ImGui::TextDisabled("UID: %s", node->Id().ToString().c_str());
+    if (SceneEditor::IsPrefabInstance(node)) {
+        ImGui::TextDisabled("%s: %s", tr("inspector.prefab").c_str(), node->PrefabPath().c_str());
+        if (editable) {
+            if (ImGui::SmallButton(tr("scene.sync_prefab").c_str())) {
+                editor->SyncPrefabInstance(node);
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton(tr("scene.disconnect_prefab").c_str())) {
+                editor->DisconnectPrefabInstance(node);
+            }
+        }
+    }
     if (editable) {
         bool active = node->IsActiveSelf();
         if (ImGui::Checkbox(tr("inspector.active").c_str(), &active)) {
@@ -627,6 +692,76 @@ void DrawAboutWindow(EditorContext& ctx) {
     if (ImGui::Begin(tr("about.title").c_str(), &ctx.showAboutWindow)) {
         ImGui::TextUnformatted(tr("about.version").c_str());
         ImGui::TextUnformatted(kEngineTagline);
+    }
+    ImGui::End();
+}
+
+void DrawProjectWizard(EditorContext& ctx) {
+    if (!ctx.showProjectWizard) return;
+    ImGui::SetNextWindowSize(ImVec2(580, 440), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin(tr("wizard.title").c_str(), &ctx.showProjectWizard)) {
+        static std::vector<ProjectTemplateInfo> s_templates;
+        static bool s_loaded = false;
+        static int s_selected = 0;
+        static char s_name[128] = "My Game";
+        static char s_dest[512] = "";
+        static std::string s_result;
+        if (!s_loaded) {
+            s_templates = ProjectTemplate::ListTemplates();
+            s_loaded = true;
+        }
+        if (s_dest[0] == '\0') {
+            const std::string defaultDir =
+                fs::JoinPath(paths::ProjectRoot(),
+                             "projects/" + ProjectTemplate::SanitizeProjectDirName(s_name));
+            std::snprintf(s_dest, sizeof(s_dest), "%s", defaultDir.c_str());
+        }
+        ImGui::TextUnformatted(tr("wizard.template").c_str());
+        if (ImGui::BeginChild("##wizard_templates", ImVec2(0.0f, 150.0f), true)) {
+            if (s_templates.empty()) {
+                ImGui::TextDisabled("%s", tr("wizard.no_templates").c_str());
+            }
+            for (int i = 0; i < static_cast<int>(s_templates.size()); ++i) {
+                ImGui::PushID(i);
+                if (ImGui::Selectable(s_templates[static_cast<size_t>(i)].name.c_str(),
+                                      s_selected == i)) {
+                    s_selected = i;
+                }
+                if (ImGui::IsItemHovered()) {
+                    ImGui::BeginTooltip();
+                    ImGui::TextUnformatted(s_templates[static_cast<size_t>(i)].description.c_str());
+                    ImGui::TextDisabled("%s", s_templates[static_cast<size_t>(i)].path.c_str());
+                    ImGui::EndTooltip();
+                }
+                ImGui::PopID();
+            }
+        }
+        ImGui::EndChild();
+        ImGui::Separator();
+        ImGui::InputText(tr("wizard.project_name").c_str(), s_name, sizeof(s_name));
+        ImGui::InputText(tr("wizard.destination").c_str(), s_dest, sizeof(s_dest));
+        if (s_templates.empty()) ImGui::BeginDisabled(true);
+        if (ImGui::Button(tr("wizard.create").c_str())) {
+            if (s_selected >= 0 && s_selected < static_cast<int>(s_templates.size())) {
+                const TemplateCreateResult res = ProjectTemplate::CreateProject(
+                    s_templates[static_cast<size_t>(s_selected)].id, s_name, s_dest);
+                if (res.ok) {
+                    s_result = res.message + "\n" + res.projectDir + "\n" +
+                               tr("wizard.start_scene") + ": " + res.startScene;
+                    ctx.statusMessage = res.message;
+                } else {
+                    s_result = std::string(tr("wizard.failed")) + ": " + res.message;
+                    ctx.statusMessage = std::string(tr("wizard.failed"));
+                }
+            }
+        }
+        if (s_templates.empty()) ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ImGui::Button(tr("wizard.close").c_str())) ctx.showProjectWizard = false;
+        if (!s_result.empty()) {
+            ImGui::Separator();
+            ImGui::TextWrapped("%s", s_result.c_str());
+        }
     }
     ImGui::End();
 }

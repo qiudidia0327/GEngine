@@ -13,8 +13,9 @@ void DrawDebuggerPanel(EditorContext& ctx);
 void DrawResourcePanel(EditorContext& ctx);
 void DrawSearchPanel(EditorContext& ctx);
 
-// Floating windows opened from the Help menu.
+// Floating windows opened from the Help/File menus.
 void DrawShortcutsWindow(EditorContext& ctx);
 void DrawAboutWindow(EditorContext& ctx);
+void DrawProjectWizard(EditorContext& ctx);
 
 } // namespace ge::editor

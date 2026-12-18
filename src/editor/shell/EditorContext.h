@@ -63,6 +63,7 @@ struct EditorContext {
 
     bool showShortcutsWindow = false;
     bool showAboutWindow = false;
+    bool showProjectWizard = false;
     bool showImGuiMetrics = false;
     bool gizmoSnap = false;
     int gizmoMode = 1; // 0 select, 1 move, 2 rotate, 3 scale

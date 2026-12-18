@@ -22,6 +22,8 @@ bool WriteBinaryFile(const std::string& path, const std::vector<uint8_t>& data);
 // Non-recursive or recursive directory listing (returns full paths, sorted).
 std::vector<std::string> ListDirectory(const std::string& path, bool recursive = false,
                                        const std::string& extensionFilter = "");
+// Subdirectory listing (full paths, sorted).
+std::vector<std::string> ListDirectories(const std::string& path, bool recursive = false);
 
 bool CreateDirectories(const std::string& path);
 bool CreateParentDirectories(const std::string& filePath);

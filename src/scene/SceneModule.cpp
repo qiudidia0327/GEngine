@@ -10,6 +10,8 @@
 #include "resource/ResourceManager.h"
 #include "scene/SceneSerializer.h"
 
+#include "nlohmann/json.hpp"
+
 namespace ge {
 
 SceneModule::SceneModule(std::string scenePath) : m_requestedScenePath(std::move(scenePath)) {}
@@ -28,8 +30,23 @@ bool SceneModule::OnInitialize(Application& app) {
     Physics2D::Get().Initialize(Vec2{0.0f, -9.81f});
     AudioSystem::Get().Initialize(!headless);
 
-    // Determine scene to load: explicit --scene, else default example scene if present.
+    // Determine scene to load: explicit --scene, else the project's start_scene from
+    // project.geproj (templates/new projects), else the default example scene if present.
     std::string scenePath = m_requestedScenePath;
+    if (scenePath.empty()) {
+        const std::string projectFile = fs::JoinPath(paths::ProjectRoot(), "project.geproj");
+        if (fs::Exists(projectFile)) {
+            std::string text;
+            if (fs::ReadTextFile(projectFile, text)) {
+                const nlohmann::json doc = nlohmann::json::parse(text, nullptr, false);
+                if (!doc.is_discarded() && doc.is_object() && doc.contains("start_scene") &&
+                    doc["start_scene"].is_string()) {
+                    const std::string rel = doc["start_scene"].get<std::string>();
+                    if (!rel.empty()) scenePath = fs::JoinPath(paths::ProjectRoot(), rel);
+                }
+            }
+        }
+    }
     if (scenePath.empty()) {
         const std::string example = fs::JoinPath(paths::AssetsDir(), "scenes/smoke.gescene");
         if (fs::Exists(example)) scenePath = example;

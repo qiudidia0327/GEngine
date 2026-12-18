@@ -10,8 +10,10 @@
 #include "editor/shell/EditorContext.h"
 #include "log/Logger.h"
 #include "scene/Node.h"
+#include "scene/Prefab.h"
 #include "scene/Scene.h"
 #include "scene/SceneModule.h"
+#include "scene/SceneSerializer.h"
 
 #include <algorithm>
 #include <cmath>
@@ -411,6 +413,87 @@ private:
     std::string m_name;
 };
 
+class InstantiatePrefabCommand : public ICommand {
+public:
+    InstantiatePrefabCommand(SceneEditor* editor, Scene* scene, const Uid& parentUid, std::string path)
+        : m_editor(editor), m_scene(scene), m_parentUid(parentUid), m_path(std::move(path)) {}
+
+    void Execute() override {
+        Node* parent = ResolveNode(m_scene, m_parentUid);
+        if (parent == nullptr) return;
+        Node* root = Prefab::Instantiate(*m_scene, m_path, parent);
+        if (root == nullptr) return;
+        if (m_uid.IsValid()) root->SetId(m_uid); // keep root Uid across undo/redo
+        else m_uid = root->Id();
+        m_node = root;
+        if (m_editor != nullptr) m_editor->ValidateSelection();
+    }
+
+    void Undo() override {
+        Node* node = ResolveNode(m_scene, m_uid);
+        if (node != nullptr && node->Parent() != nullptr) node->Parent()->RemoveChild(node);
+        m_node = nullptr;
+        if (m_editor != nullptr) m_editor->ValidateSelection();
+    }
+
+    std::string Name() const override { return "Instantiate Prefab"; }
+    Node* CreatedNode() const { return m_node; }
+
+private:
+    SceneEditor* m_editor;
+    Scene* m_scene;
+    Uid m_parentUid;
+    std::string m_path;
+    Uid m_uid;
+    Node* m_node = nullptr;
+};
+
+class PrefabSyncCommand : public ICommand {
+public:
+    PrefabSyncCommand(Scene* scene, const Uid& uid, nlohmann::json before, nlohmann::json after)
+        : m_scene(scene), m_uid(uid), m_before(std::move(before)), m_after(std::move(after)) {}
+
+    void Execute() override {
+        if (Node* node = ResolveNode(m_scene, m_uid)) {
+            Prefab::ApplyNodeJsonToExisting(*node, m_after);
+        }
+    }
+    void Undo() override {
+        if (Node* node = ResolveNode(m_scene, m_uid)) {
+            Prefab::ApplyNodeJsonToExisting(*node, m_before);
+        }
+    }
+    std::string Name() const override { return "Sync Prefab"; }
+
+private:
+    Scene* m_scene;
+    Uid m_uid;
+    nlohmann::json m_before;
+    nlohmann::json m_after;
+};
+
+class SetPrefabPathCommand : public ICommand {
+public:
+    SetPrefabPathCommand(Scene* scene, const Uid& uid, std::string oldPath, std::string newPath,
+                         std::string name)
+        : m_scene(scene), m_uid(uid), m_oldPath(std::move(oldPath)), m_newPath(std::move(newPath)),
+          m_name(std::move(name)) {}
+    void Execute() override {
+        if (Node* node = ResolveNode(m_scene, m_uid)) node->SetPrefabPath(m_newPath);
+    }
+    void Undo() override {
+        if (Node* node = ResolveNode(m_scene, m_uid)) node->SetPrefabPath(m_oldPath);
+    }
+    std::string Name() const override { return m_name; }
+
+private:
+    Scene* m_scene;
+    Uid m_uid;
+    std::string m_oldPath;
+    std::string m_newPath;
+    std::string m_name;
+};
+
 void CollectNodesRecursive(Node* node, const Node* skipRoot, std::vector<Node*>& out) {
     if (node == nullptr) return;
     if (node != skipRoot) out.push_back(node);
@@ -617,6 +700,51 @@ bool SceneEditor::ApplyComponentJson(Node* node, Component* component,
         scene, node->Id(), component->ClassName(), index, before, after, description));
     return true;
 }
+
+Node* SceneEditor::InstantiatePrefab(const std::string& path, Node* parent) {
+    if (!IsEditable()) return nullptr;
+    Scene* scene = GetScene();
+    if (scene == nullptr || scene->Root() == nullptr || path.empty()) return nullptr;
+    Node* target = parent != nullptr ? parent : scene->Root();
+    if (target->GetScene() != scene) return nullptr;
+    auto command = std::make_unique<InstantiatePrefabCommand>(this, scene, target->Id(), path);
+    InstantiatePrefabCommand* raw = command.get();
+    Undo().Push(std::move(command));
+    Node* created = raw->CreatedNode();
+    if (created != nullptr) SelectSingle(created);
+    return created;
+}
+
+bool SceneEditor::SyncPrefabInstance(Node* instanceRoot) {
+    if (!IsEditable()) return false;
+    Scene* scene = GetScene();
+    if (scene == nullptr || instanceRoot == nullptr || instanceRoot->PrefabPath().empty()) return false;
+    if (instanceRoot->GetScene() != scene) return false;
+    const Uid uid = instanceRoot->Id();
+    const nlohmann::json before = SceneSerializer::NodeToJson(*instanceRoot);
+    if (!Prefab::SyncInstance(instanceRoot)) return false;
+    const nlohmann::json after = SceneSerializer::NodeToJson(*instanceRoot);
+    if (before != after) {
+        Undo().PushExecuted(std::make_unique<PrefabSyncCommand>(scene, uid, before, after));
+    }
+    ValidateSelection();
+    return true;
+}
+
+bool SceneEditor::DisconnectPrefabInstance(Node* instanceRoot) {
+    if (!IsEditable()) return false;
+    Scene* scene = GetScene();
+    if (scene == nullptr || instanceRoot == nullptr || instanceRoot->PrefabPath().empty() ||
+        instanceRoot->GetScene() != scene) {
+        return false;
+    }
+    Undo().Push(std::make_unique<SetPrefabPathCommand>(scene, instanceRoot->Id(),
+                                                      instanceRoot->PrefabPath(), std::string(),
+                                                      "Disconnect Prefab"));
+    return true;
+}
+
+bool SceneEditor::IsPrefabInstance(const Node* node) { return Prefab::IsInstance(node); }
 
 // ---------------------------------------------------------------------------
 // Selection

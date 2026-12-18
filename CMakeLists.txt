@@ -112,6 +112,8 @@ set(GE_SCENE_SOURCES
   src/scene/Node.cpp
   src/scene/Scene.cpp
   src/scene/SceneSerializer.cpp
+  src/scene/Prefab.cpp
+  src/scene/ProjectTemplate.cpp
   src/scene/SceneModule.cpp
   src/benchmark/Benchmark.cpp
 )

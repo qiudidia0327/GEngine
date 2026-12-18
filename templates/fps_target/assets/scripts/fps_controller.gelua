@@ -1,0 +1,15 @@
+-- FPS target template: placeholder first-person look controller.
+-- Arrow keys rotate the view (yaw/pitch); the Camera3D child provides the FOV projection.
+local yaw = 0.0
+local pitch = 0.0
+
+function OnUpdate(self, dt)
+  local turn = 120.0 * dt
+  if ge.is_key_down("Left") then yaw = yaw - turn end
+  if ge.is_key_down("Right") then yaw = yaw + turn end
+  if ge.is_key_down("Up") then pitch = pitch - turn end
+  if ge.is_key_down("Down") then pitch = pitch + turn end
+  if pitch > 60.0 then pitch = 60.0 end
+  if pitch < -60.0 then pitch = -60.0 end
+  self:set_rotation(pitch, yaw, 0.0)
+end

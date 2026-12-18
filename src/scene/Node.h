@@ -95,6 +95,14 @@ public:
     const std::string& ScriptPath() const { return m_scriptPath; }
     void SetScriptPath(const std::string& path) { m_scriptPath = path; }
 
+    // Prefab source link (non-empty on the root of a prefab instance; empty otherwise).
+    const std::string& PrefabPath() const { return m_prefabPath; }
+    void SetPrefabPath(const std::string& path) { m_prefabPath = path; }
+    // Baseline template snapshot (per-node comparable JSON map) captured at instantiate/sync
+    // time; used to distinguish per-instance overrides from template updates.
+    const std::string& PrefabBaseJson() const { return m_prefabBaseJson; }
+    void SetPrefabBaseJson(const std::string& json) { m_prefabBaseJson = json; }
+
     // ---- components (stage 5) ----
     Component* AddComponent(std::unique_ptr<Component> component);
     template <typename T>
@@ -146,6 +154,8 @@ private:
     bool m_pendingDestroy = false;
     NodeState m_state = NodeState::Created;
     std::string m_scriptPath;
+    std::string m_prefabPath;
+    std::string m_prefabBaseJson;
     std::vector<std::unique_ptr<Component>> m_components;
 };
 

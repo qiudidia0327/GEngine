@@ -1,0 +1,50 @@
+-- 2D platformer player controller (template example).
+-- Controls: A/D or Left/Right to move, Space/W to jump. Collect coins by touching them.
+local speed = 4.0
+local jumpSpeed = 7.0
+local gravity = -18.0
+local velY = 0.0
+local grounded = true
+local score = 0
+local coinsTotal = 3
+
+function OnAwake(self)
+  score = 0
+  velY = 0.0
+  grounded = true
+end
+
+function OnUpdate(self, dt)
+  local x, y, z = self:position()
+  if ge.is_key_down("A") or ge.is_key_down("Left") then x = x - speed * dt end
+  if ge.is_key_down("D") or ge.is_key_down("Right") then x = x + speed * dt end
+  if (ge.is_key_pressed("Space") or ge.is_key_pressed("W")) and grounded then
+    velY = jumpSpeed
+    grounded = false
+  end
+  if not grounded then
+    velY = velY + gravity * dt
+    y = y + velY * dt
+    if y <= 0.0 then
+      y = 0.0
+      velY = 0.0
+      grounded = true
+    end
+  end
+  self:set_position(x, y, z)
+
+  -- Lightweight coin pickup check (uses Sprite/Trigger collider data for future physics wiring).
+  for _, name in ipairs({"Coin1", "Coin2", "Coin3"}) do
+    local coin = ge.find_node(name)
+    if coin ~= nil and coin:active() then
+      local cx, cy = coin:position()
+      local dx = x - cx
+      local dy = y - cy
+      if dx * dx + dy * dy < 0.64 then
+        coin:set_active(false)
+        score = score + 10
+        ge.log("coin collected: " .. name .. " score=" .. tostring(score) .. "/" .. tostring(coinsTotal * 10))
+      end
+    end
+  end
+end

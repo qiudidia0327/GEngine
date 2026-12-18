@@ -1,0 +1,179 @@
+{
+  "format_version": 1,
+  "name": "Main",
+  "root": {
+    "name": "Main",
+    "kind": "Node",
+    "uid": "b1000000-0000-4000-8000-000000000001",
+    "active": true,
+    "transform": {
+      "position": [0.0, 0.0, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "scale": [1.0, 1.0, 1.0]
+    },
+    "components": [],
+    "children": [
+      {
+        "name": "Player",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000002",
+        "active": true,
+        "transform": {
+          "position": [0.0, 0.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "script": "assets/scripts/fps_controller.gelua",
+        "components": [],
+        "children": [
+          {
+            "name": "Camera3D",
+            "kind": "Node",
+            "uid": "b1000000-0000-4000-8000-000000000003",
+            "active": true,
+            "transform": {
+              "position": [0.0, 1.6, 0.0],
+              "rotation": [0.0, 0.0, 0.0],
+              "scale": [1.0, 1.0, 1.0]
+            },
+            "components": [
+              {
+                "type": "CameraComponent",
+                "orthographic": false,
+                "orthoSize": 6.0,
+                "fovY": 75.0,
+                "near": 0.1,
+                "far": 200.0,
+                "clearColor": [0.04, 0.05, 0.08, 1.0],
+                "primary": true
+              }
+            ],
+            "children": []
+          }
+        ]
+      },
+      {
+        "name": "Arena",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000004",
+        "active": true,
+        "transform": {
+          "position": [0.0, -1.0, -8.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [16.0, 0.5, 1.0]
+        },
+        "components": [
+          {
+            "type": "BoxCollider2D",
+            "size": [16.0, 0.5],
+            "offset": [0.0, 0.0],
+            "trigger": false,
+            "density": 1.0,
+            "friction": 0.6,
+            "restitution": 0.0
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Target1",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000005",
+        "active": true,
+        "prefab": "assets/prefabs/target.geprefab",
+        "transform": {
+          "position": [0.0, 2.0, -8.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "components": [
+          {
+            "type": "SpriteComponent",
+            "texture": "",
+            "color": [0.9, 0.25, 0.25, 1.0],
+            "size": [1.0, 1.0],
+            "flipX": false,
+            "flipY": false,
+            "visible": true
+          },
+          {
+            "type": "CircleCollider2D",
+            "radius": 0.5,
+            "offset": [0.0, 0.0],
+            "trigger": true,
+            "density": 1.0,
+            "friction": 0.3,
+            "restitution": 0.0
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Target2",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000006",
+        "active": true,
+        "prefab": "assets/prefabs/target.geprefab",
+        "transform": {
+          "position": [3.0, 2.2, -10.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "components": [
+          {
+            "type": "SpriteComponent",
+            "texture": "",
+            "color": [0.9, 0.25, 0.25, 1.0],
+            "size": [1.0, 1.0],
+            "flipX": false,
+            "flipY": false,
+            "visible": true
+          },
+          {
+            "type": "CircleCollider2D",
+            "radius": 0.5,
+            "offset": [0.0, 0.0],
+            "trigger": true,
+            "density": 1.0,
+            "friction": 0.3,
+            "restitution": 0.0
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Target3",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000007",
+        "active": true,
+        "prefab": "assets/prefabs/target.geprefab",
+        "transform": {
+          "position": [-3.0, 1.6, -12.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "components": [
+          {
+            "type": "SpriteComponent",
+            "texture": "",
+            "color": [0.9, 0.25, 0.25, 1.0],
+            "size": [1.0, 1.0],
+            "flipX": false,
+            "flipY": false,
+            "visible": true
+          },
+          {
+            "type": "CircleCollider2D",
+            "radius": 0.5,
+            "offset": [0.0, 0.0],
+            "trigger": true,
+            "density": 1.0,
+            "friction": 0.3,
+            "restitution": 0.0
+          }
+        ],
+        "children": []
+      }
+    ]
+  }
+}

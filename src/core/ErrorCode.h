@@ -44,6 +44,8 @@ enum class ErrorCode : int {
     SceneSerializeFailed = 3005,
     NodeNotFound = 3006,
     PrefabNotFound = 3007,
+    PrefabParseFailed = 3008,
+    PrefabFormatVersionUnsupported = 3009,
 
     // ---- 4xxx scripting ----
     ScriptBase = 4000,

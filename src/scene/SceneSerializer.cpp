@@ -70,6 +70,8 @@ json SceneSerializer::NodeToJson(const Node& node) {
         {"scale", Vec3ToJson(t.scale)},
     };
     if (!node.ScriptPath().empty()) j["script"] = node.ScriptPath();
+    if (!node.PrefabPath().empty()) j["prefab"] = node.PrefabPath();
+    if (!node.PrefabBaseJson().empty()) j["prefab_base"] = node.PrefabBaseJson();
     json components = json::array();
     for (const auto& comp : node.Components()) {
         if (comp) components.push_back(ComponentRegistry::Get().ToJson(*comp));
@@ -102,6 +104,8 @@ std::unique_ptr<Node> SceneSerializer::NodeFromJson(const json& j) {
         node->SetLocalTransform(t);
     }
     node->SetScriptPath(j.value("script", std::string()));
+    node->SetPrefabPath(j.value("prefab", std::string()));
+    node->SetPrefabBaseJson(j.value("prefab_base", std::string()));
     if (j.contains("components") && j["components"].is_array()) {
         for (const auto& cj : j["components"]) {
             if (auto comp = ComponentRegistry::Get().FromJson(cj)) {

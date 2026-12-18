@@ -115,6 +115,7 @@ void EditorShell::RegisterShortcuts() {
         if (m_ctx.undoHandler && m_ctx.undoHandler(true)) return;
         if (m_ctx.undo.Redo()) m_ctx.statusMessage = std::string("Redo: ") + m_ctx.undo.UndoName();
     });
+    sm.SetAction("new", [this]() { m_ctx.showProjectWizard = true; });
     sm.SetAction("play", [this]() { m_ctx.Play(); });
     sm.SetAction("pause", [this]() { m_ctx.PauseResume(); });
     sm.SetAction("stop", [this]() { m_ctx.Stop(); });
@@ -165,7 +166,7 @@ void EditorShell::BuildDefaultLayout(unsigned int dockId, const ImGuiViewport* v
 void EditorShell::DrawMainMenuBar() {
     if (!ImGui::BeginMainMenuBar()) return;
     if (ImGui::BeginMenu(tr("menu.file").c_str())) {
-        if (ImGui::MenuItem(tr("menu.file.new").c_str(), "Ctrl+N")) m_ctx.statusMessage = tr("menu.file.new");
+        if (ImGui::MenuItem(tr("menu.file.new").c_str(), "Ctrl+N")) m_ctx.showProjectWizard = true;
         if (ImGui::MenuItem(tr("menu.file.open").c_str(), "Ctrl+O")) m_ctx.statusMessage = tr("menu.file.open");
         ImGui::Separator();
         if (ImGui::MenuItem(tr("menu.file.save").c_str(), "Ctrl+S")) m_ctx.shortcuts.Trigger("save");
@@ -404,6 +405,7 @@ void EditorShell::OnUpdate(float dt) {
     DrawWorkspace();
     DrawShortcutsWindow(m_ctx);
     DrawAboutWindow(m_ctx);
+    DrawProjectWizard(m_ctx);
     if (m_ctx.showImGuiMetrics) ImGui::ShowMetricsWindow(&m_ctx.showImGuiMetrics);
     DrawStatusBar(viewport, kStatusBarHeight);
 

@@ -67,6 +67,11 @@
   "scene.add_child": "添加子节点",
   "scene.locked": "Play 模式：编辑已锁定",
   "scene.rename_title": "重命名节点",
+  "scene.prefab_menu": "预制体",
+  "scene.instantiate_prefab": "实例化预制体",
+  "scene.sync_prefab": "同步预制体",
+  "scene.disconnect_prefab": "断开预制体",
+  "inspector.prefab": "预制体",
   "scene.ok": "确定",
   "scene.cancel": "取消",
   "output.clear": "清空",
@@ -92,5 +97,14 @@
   "shortcuts.conflict": "冲突",
   "shortcuts.close": "关闭",
   "about.title": "关于 GEngine",
-  "about.version": "版本 0.1.0 — 游戏引擎，难点消失"
+  "about.version": "版本 0.1.0 — 游戏引擎，难点消失",
+  "wizard.title": "新建工程向导",
+  "wizard.template": "选择模板",
+  "wizard.no_templates": "未找到模板（templates/）",
+  "wizard.project_name": "工程名称",
+  "wizard.destination": "目标目录",
+  "wizard.create": "创建工程",
+  "wizard.close": "关闭",
+  "wizard.failed": "创建失败",
+  "wizard.start_scene": "起始场景"
 }

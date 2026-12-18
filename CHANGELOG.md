@@ -2,6 +2,14 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [v0.11.0] - 2026-12-18
+
+### Added
+- 阶段13 预制体系统 `scene/Prefab`：`.geprefab`（`format_version=1`）模板存读与校验（新增错误码 `PrefabParseFailed=3008`、`PrefabFormatVersionUnsupported=3009`）；`Instantiate` 实例化子树并生成全新 UID、根节点记录 `prefab` 路径与 `prefab_base` 基线快照；`SyncInstance` 以基线对比识别用户覆盖（transform/active/name/script/components），模板更新（含新增子节点）生效且覆盖保留（实例根指针与 UID 不变）；`DisconnectInstance` 断开预制体链接；`SceneSerializer` 序列化 `prefab`/`prefab_base`，场景存读保留实例关系；`Node` 新增 `PrefabPath`/`PrefabBaseJson`
+- 场景编辑器预制体入口：`SceneEditor::InstantiatePrefab`/`SyncPrefabInstance`/`DisconnectPrefabInstance`（命令式撤销：实例化重建保留根 UID、同步前后 JSON 快照、断开路径恢复）；场景树顶部预制体菜单与右键「实例化预制体」子菜单、实例节点右键/检查器「同步预制体」「断开预制体」按钮；i18n 新增预制体文案
+- 13.1 项目模板与向导：`templates/2d_platformer`（玩家 Lua 移动/跳跃/金币收集、地面/平台/金币碰撞体数据、`coin.geprefab`）与 `templates/fps_target`（第一人称占位视角脚本+透视相机、`target.geprefab`、`on_target_hit.gebp` 计分蓝图事件）；`ProjectTemplate`（`ListTemplates`/`CreateProject`/`SanitizeProjectDirName`）复制模板、重写 `project.geproj` 工程名、重新生成 `.gescene`/`.geprefab` 全部 UID；`SceneModule` 优先读取 `project.geproj` 的 `start_scene`（支持 `--smoke --project <dir>` 无头运行新工程）；`DrawProjectWizard` 新建工程向导窗口（File→新建 / Ctrl+N）；`FileSystem::ListDirectories` 平台层辅助
+- 测试：83 个全绿（新增 4 个预制体测试 + 3 个模板测试：预制体存读与错误、实例化全新 UID/场景存读、覆盖保留同步与断开、编辑器预制体命令撤销链；模板列表/创建/名称与 UID 替换、模板无头运行 Lua/蓝图/预制体夹具、Application `--smoke` 加载新工程起始场景）
+
 ## [v0.10.0] - 2026-12-18
 
 ### Added

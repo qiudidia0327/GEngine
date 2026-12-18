@@ -67,6 +67,11 @@
   "scene.add_child": "Add Child Node",
   "scene.locked": "Play mode: editing locked",
   "scene.rename_title": "Rename Node",
+  "scene.prefab_menu": "Prefabs",
+  "scene.instantiate_prefab": "Instantiate Prefab",
+  "scene.sync_prefab": "Sync Prefab",
+  "scene.disconnect_prefab": "Disconnect Prefab",
+  "inspector.prefab": "Prefab",
   "scene.ok": "OK",
   "scene.cancel": "Cancel",
   "output.clear": "Clear",
@@ -92,5 +97,14 @@
   "shortcuts.conflict": "Conflict",
   "shortcuts.close": "Close",
   "about.title": "About GEngine",
-  "about.version": "Version 0.1.0 - Game engine, difficulties gone"
+  "about.version": "Version 0.1.0 - Game engine, difficulties gone",
+  "wizard.title": "New Project Wizard",
+  "wizard.template": "Choose a template",
+  "wizard.no_templates": "No templates found (templates/)",
+  "wizard.project_name": "Project name",
+  "wizard.destination": "Destination folder",
+  "wizard.create": "Create Project",
+  "wizard.close": "Close",
+  "wizard.failed": "Creation failed",
+  "wizard.start_scene": "Start scene"
 }

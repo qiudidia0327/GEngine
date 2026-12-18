@@ -1,0 +1,229 @@
+{
+  "format_version": 1,
+  "name": "Main",
+  "root": {
+    "name": "Main",
+    "kind": "Node",
+    "uid": "a1000000-0000-4000-8000-000000000001",
+    "active": true,
+    "transform": {
+      "position": [0.0, 0.0, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "scale": [1.0, 1.0, 1.0]
+    },
+    "components": [],
+    "children": [
+      {
+        "name": "Camera",
+        "kind": "Node",
+        "uid": "a1000000-0000-4000-8000-000000000002",
+        "active": true,
+        "transform": {
+          "position": [0.0, 3.0, 10.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "components": [
+          {
+            "type": "CameraComponent",
+            "orthographic": true,
+            "orthoSize": 6.0,
+            "fovY": 60.0,
+            "near": 0.1,
+            "far": 1000.0,
+            "clearColor": [0.05, 0.07, 0.1, 1.0],
+            "primary": true
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Ground",
+        "kind": "Node",
+        "uid": "a1000000-0000-4000-8000-000000000003",
+        "active": true,
+        "transform": {
+          "position": [0.0, -2.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "components": [
+          {
+            "type": "BoxCollider2D",
+            "size": [14.0, 1.0],
+            "offset": [0.0, 0.0],
+            "trigger": false,
+            "density": 1.0,
+            "friction": 0.6,
+            "restitution": 0.0
+          },
+          {
+            "type": "SpriteComponent",
+            "texture": "",
+            "color": [0.22, 0.3, 0.24, 1.0],
+            "size": [14.0, 1.0],
+            "flipX": false,
+            "flipY": false,
+            "visible": true
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Platform",
+        "kind": "Node",
+        "uid": "a1000000-0000-4000-8000-000000000004",
+        "active": true,
+        "transform": {
+          "position": [3.0, 0.5, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "components": [
+          {
+            "type": "BoxCollider2D",
+            "size": [3.0, 0.4],
+            "offset": [0.0, 0.0],
+            "trigger": false,
+            "density": 1.0,
+            "friction": 0.6,
+            "restitution": 0.0
+          },
+          {
+            "type": "SpriteComponent",
+            "texture": "",
+            "color": [0.35, 0.42, 0.5, 1.0],
+            "size": [3.0, 0.4],
+            "flipX": false,
+            "flipY": false,
+            "visible": true
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Player",
+        "kind": "Node",
+        "uid": "a1000000-0000-4000-8000-000000000005",
+        "active": true,
+        "transform": {
+          "position": [0.0, 0.0, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "script": "assets/scripts/player.gelua",
+        "components": [
+          {
+            "type": "SpriteComponent",
+            "texture": "",
+            "color": [0.3, 0.62, 0.95, 1.0],
+            "size": [0.8, 0.8],
+            "flipX": false,
+            "flipY": false,
+            "visible": true
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Coin1",
+        "kind": "Node",
+        "uid": "a1000000-0000-4000-8000-000000000006",
+        "active": true,
+        "prefab": "assets/prefabs/coin.geprefab",
+        "transform": {
+          "position": [1.5, 1.2, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "components": [
+          {
+            "type": "SpriteComponent",
+            "texture": "",
+            "color": [1.0, 0.85, 0.2, 1.0],
+            "size": [0.6, 0.6],
+            "flipX": false,
+            "flipY": false,
+            "visible": true
+          },
+          {
+            "type": "CircleCollider2D",
+            "radius": 0.3,
+            "offset": [0.0, 0.0],
+            "trigger": true,
+            "density": 1.0,
+            "friction": 0.3,
+            "restitution": 0.0
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Coin2",
+        "kind": "Node",
+        "uid": "a1000000-0000-4000-8000-000000000007",
+        "active": true,
+        "prefab": "assets/prefabs/coin.geprefab",
+        "transform": {
+          "position": [3.0, 1.6, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "components": [
+          {
+            "type": "SpriteComponent",
+            "texture": "",
+            "color": [1.0, 0.85, 0.2, 1.0],
+            "size": [0.6, 0.6],
+            "flipX": false,
+            "flipY": false,
+            "visible": true
+          },
+          {
+            "type": "CircleCollider2D",
+            "radius": 0.3,
+            "offset": [0.0, 0.0],
+            "trigger": true,
+            "density": 1.0,
+            "friction": 0.3,
+            "restitution": 0.0
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Coin3",
+        "kind": "Node",
+        "uid": "a1000000-0000-4000-8000-000000000008",
+        "active": true,
+        "prefab": "assets/prefabs/coin.geprefab",
+        "transform": {
+          "position": [4.5, 1.2, 0.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "components": [
+          {
+            "type": "SpriteComponent",
+            "texture": "",
+            "color": [1.0, 0.85, 0.2, 1.0],
+            "size": [0.6, 0.6],
+            "flipX": false,
+            "flipY": false,
+            "visible": true
+          },
+          {
+            "type": "CircleCollider2D",
+            "radius": 0.3,
+            "offset": [0.0, 0.0],
+            "trigger": true,
+            "density": 1.0,
+            "friction": 0.3,
+            "restitution": 0.0
+          }
+        ],
+        "children": []
+      }
+    ]
+  }
+}

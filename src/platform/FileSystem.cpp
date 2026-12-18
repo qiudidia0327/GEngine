@@ -173,6 +173,28 @@ std::vector<std::string> ListDirectory(const std::string& path, bool recursive,
     return result;
 }
 
+std::vector<std::string> ListDirectories(const std::string& path, bool recursive) {
+    std::vector<std::string> result;
+    std::error_code ec;
+    const fs_std::path root = ToPath(path);
+    if (!fs_std::exists(root, ec)) return result;
+    if (recursive) {
+        for (auto it = fs_std::recursive_directory_iterator(root, ec);
+             !ec && it != fs_std::recursive_directory_iterator(); it.increment(ec)) {
+            std::error_code entryEc;
+            if (it->is_directory(entryEc)) result.push_back(FromPath(it->path()));
+        }
+    } else {
+        for (auto it = fs_std::directory_iterator(root, ec);
+             !ec && it != fs_std::directory_iterator(); it.increment(ec)) {
+            std::error_code entryEc;
+            if (it->is_directory(entryEc)) result.push_back(FromPath(it->path()));
+        }
+    }
+    std::sort(result.begin(), result.end());
+    return result;
+}
+
 bool CreateDirectories(const std::string& path) {
     std::error_code ec;
     if (path.empty()) return true;

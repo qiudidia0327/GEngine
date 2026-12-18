@@ -56,6 +56,14 @@ public:
     bool ApplyComponentJson(Node* node, Component* component, const nlohmann::json& before,
                             const nlohmann::json& after, const std::string& description);
 
+    // ---- prefabs (stage 13) ----
+    // Instantiates a .geprefab under `parent` (default: root) as one undoable command.
+    Node* InstantiatePrefab(const std::string& path, Node* parent = nullptr);
+    // Reloads the prefab source, applies template changes, keeps overrides; undoable.
+    bool SyncPrefabInstance(Node* instanceRoot);
+    bool DisconnectPrefabInstance(Node* instanceRoot);
+    static bool IsPrefabInstance(const Node* node);
+
     // ---- selection (stored as Uids) ----
     void SelectSingle(Node* node);
     void SelectMultiple(const std::vector<Node*>& nodes);

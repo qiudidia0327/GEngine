@@ -48,7 +48,9 @@
 | 3004 | `SceneMigrateFailed` | 版本迁移失败 | 迁移函数链缺失或数据异常 | 检查 `migrations` 表 |
 | 3005 | `SceneSerializeFailed` | 序列化失败 | 文件不可写 | 检查目录权限 |
 | 3006 | `NodeNotFound` | 节点不存在 | UID 失效 | 刷新场景树 |
-| 3007 | `PrefabNotFound` | 预制体不存在 | `.geprefab` 缺失 | 检查路径 |
+| 3007 | `PrefabNotFound` | 预制体不存在 | `.geprefab` 缺失或对非实例节点同步 | 检查路径与实例链接 |
+| 3008 | `PrefabParseFailed` | 预制体 JSON 解析失败 | 文件损坏或无 root 节点 | 修复 `.geprefab` 内容 |
+| 3009 | `PrefabFormatVersionUnsupported` | 预制体格式版本过高 | 旧引擎打开新版本预制体 | 升级引擎 |
 
 ## 4xxx 脚本（Lua）
 

@@ -16,7 +16,7 @@
 - [x] 10 内置 Lua 脚本编辑器：ImGuiColorTextEdit 封装 CodeEditor、多标签/文件列表、Lua 高亮、行号/当前行/括号匹配/Tab 4 空格、查找替换、Ctrl+Z/Y、LuaApiRegistry 补全弹窗、保存时语法检查标红错误行、输出面板双击跳转、保存后热重载
 - [x] 11 互通模块：`lua.call` 节点（蓝图→Lua，环境缓存/多返回值/错误隔离）、`ge.run_blueprint`（Lua→蓝图，变量覆盖/延迟流 Tick）、`BlueprintValue` ↔ Lua 值/表双向类型转换
 - [x] 12 场景编辑器：`SceneEditor`（命令式撤销：增删/重命名/拖拽改父/变换/激活/组件增删与 JSON 属性）、层级树（右键菜单/双击重命名/拖拽改父/新建删除）、检查器（名称/变换/脚本路径/组件字段实时编辑+撤销）、2D 视口（网格/坐标轴/节点图形/选中/悬停/框选/Gizmo 移动旋转缩放/网格吸附/中键平移/滚轮缩放/F 聚焦/Home 全览/Delete）、Play 模式锁定编辑
-- [ ] 13 预制体系统
+- [x] 13 预制体系统：`.geprefab` 模板存读、实例化（全新 UID/根节点携带 prefab 链接）、基线快照差异识别覆盖、同步（模板变更生效+实例覆盖保留+新子节点重建）、断开连接、场景 JSON 保留 prefab 链接；场景编辑器命令化实例化/同步/断开（可撤销）与层级/检查器入口
 - [ ] 14 着色器与材质
 - [ ] 15 AI Agent 系统
 - [ ] 16 打包导出
@@ -28,7 +28,7 @@
 - [x] 2.2 测试金字塔骨架：`GE_TEST`、smoke、集成测试目录、统一隔离入口
 - [x] 8.1 快捷键管理器与 `docs/shortcuts.md`、帮助面板
 - [x] 12.1 性能基准场景（1000 节点/100 精灵/200 刚体/2MB 贴图/峰值内存/冷启动）与 `--benchmark` JSON 输出、超阈值 Warn、`docs/performance_baseline.md` 基线文档
-- [ ] 13.1 两个项目模板 + 新建工程向导
+- [x] 13.1 两个项目模板 `templates/2d_platformer`（玩家移动/跳跃/金币/示例 Lua/金币预制体）与 `templates/fps_target`（第一人称占位/靶子预制体/计分蓝图事件）、`ProjectTemplate` 复制模板并替换工程名与重新生成 UID、`project.geproj` 起始场景支持、新建工程向导 UI、无头模板夹具测试
 - [ ] 14.1 `format_version` 迁移链、Lua/蓝图 `api_version` 与废弃 Warn
 - [ ] 15.1 AI Token 预算、敏感文件禁发、`ai_audit.log`、失败降级 mock
 - [ ] 16.1 i18n 框架、资源导入向导、更新检查（只读）、新手引导、Linux 平台抽象预留

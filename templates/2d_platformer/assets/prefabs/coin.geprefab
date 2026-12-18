@@ -1,0 +1,36 @@
+{
+  "format_version": 1,
+  "name": "Coin",
+  "root": {
+    "name": "Coin",
+    "kind": "Node",
+    "uid": "a2000000-0000-4000-8000-000000000001",
+    "active": true,
+    "transform": {
+      "position": [0.0, 0.0, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "scale": [1.0, 1.0, 1.0]
+    },
+    "components": [
+      {
+        "type": "SpriteComponent",
+        "texture": "",
+        "color": [1.0, 0.85, 0.2, 1.0],
+        "size": [0.6, 0.6],
+        "flipX": false,
+        "flipY": false,
+        "visible": true
+      },
+      {
+        "type": "CircleCollider2D",
+        "radius": 0.3,
+        "offset": [0.0, 0.0],
+        "trigger": true,
+        "density": 1.0,
+        "friction": 0.3,
+        "restitution": 0.0
+      }
+    ],
+    "children": []
+  }
+}

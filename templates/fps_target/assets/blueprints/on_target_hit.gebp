@@ -1,0 +1,63 @@
+{
+  "format_version": 1,
+  "name": "on_target_hit",
+  "variables": [
+    {
+      "name": "hits",
+      "type": "Int",
+      "default": {"type": "Int", "value": 0}
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "type": "flow.start",
+      "x": 0.0,
+      "y": 0.0,
+      "inputs": {}
+    },
+    {
+      "id": "get_hits",
+      "type": "var.get",
+      "x": 0.0,
+      "y": 120.0,
+      "inputs": {"name": {"type": "String", "value": "hits"}}
+    },
+    {
+      "id": "one",
+      "type": "const.int",
+      "x": 0.0,
+      "y": 220.0,
+      "inputs": {"value": {"type": "Int", "value": 1}}
+    },
+    {
+      "id": "add_hit",
+      "type": "math.add",
+      "x": 0.0,
+      "y": 320.0,
+      "inputs": {}
+    },
+    {
+      "id": "set_hits",
+      "type": "var.set",
+      "x": 0.0,
+      "y": 140.0,
+      "inputs": {"name": {"type": "String", "value": "hits"}}
+    },
+    {
+      "id": "print_hits",
+      "type": "debug.print",
+      "x": 0.0,
+      "y": 60.0,
+      "inputs": {}
+    }
+  ],
+  "links": [
+    {"from_node": "start", "from_pin": "then", "to_node": "set_hits", "to_pin": "exec"},
+    {"from_node": "get_hits", "from_pin": "value", "to_node": "add_hit", "to_pin": "a"},
+    {"from_node": "one", "from_pin": "value", "to_node": "add_hit", "to_pin": "b"},
+    {"from_node": "add_hit", "from_pin": "result", "to_node": "set_hits", "to_pin": "value"},
+    {"from_node": "set_hits", "from_pin": "then", "to_node": "print_hits", "to_pin": "exec"},
+    {"from_node": "get_hits", "from_pin": "value", "to_node": "print_hits", "to_pin": "message"}
+  ]
+}
