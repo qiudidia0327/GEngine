@@ -17,7 +17,24 @@ GEngine-CLI <命令> [选项] [--json]
 - 所有命令均支持 `--json`：输出机器可读 JSON（错误信息同样进入 JSON 或 stderr）。
 - `--help` / `-h`：总帮助；`GEngine-CLI help <command>` 查看子命令帮助。
 - `--version`：打印 CLI 与引擎版本。
-- 无参数运行等价于 `help`。
+- `--repl` / `-i`：强制进入交互模式（见下节）。
+- 无参数运行：在脚本/已有终端中等价于 `help`；若进程独占一个新控制台（在资源管理器双击、开始菜单「GEngine 命令行 (CLI)」快捷方式），打印帮助后进入 `GEngine>` 交互模式，不会一闪而过。
+- **定位说明**：`GEngine-CLI` 是 GEngine 的通用命令行工具（工程/构建/测试/Lua/导入/导出/性能诊断），**没有图形界面，也不是 AI 客户端**；`mcp ...` 只是其中可选的子命令组，用于管理 AI 侧 MCP 服务（状态/安装/启动/停止/列出客户端），其余命令与 AI 无关。
+
+### 交互模式（双击打开或 `--repl`）
+
+```
+GEngine> help
+GEngine> version
+GEngine> template list
+GEngine> test cli
+GEngine> import "D:\assets\hero.png" --project D:\engine-poject\projects\MyGame
+GEngine> exit
+```
+
+- 提示符 `GEngine>`，逐行输入命令（等价于在终端里带参数运行 `GEngine-CLI <命令>`），支持用英文双引号包裹含空格的参数。
+- 内置 `cls`/`clear` 清屏、`cd <目录>` 切换当前目录、`exit`/`quit`/`q` 退出；空行忽略；`Ctrl+Z` 回车（EOF）也能退出。
+- 实现：`src/cli/main.cpp` 通过 `GetConsoleProcessList` 判断是否独占控制台（双击场景），脚本与非交互管道不受影响。
 - 错误信息为中文并输出到 stderr；**退出码非 0**：
   - `0` 成功；
   - `1` 通用失败（参数错误、子进程失败、doctor 存在 FAIL、测试失败等）；

@@ -843,12 +843,14 @@ int CmdVersion(const ParsedArgs& args, CliContext& ctx) {
 
 std::string HelpText(const std::string& command) {
     const std::string general =
-        "GEngine-CLI " GE_CLI_VERSION " - GEngine 4.0 命令行工具\n"
-        "用法: GEngine-CLI <命令> [选项] [--json]\n\n"
-        "命令:\n"
+        "GEngine-CLI " GE_CLI_VERSION " - GEngine 通用命令行工具（工程/构建/测试/导入/导出/性能诊断）\n"
+        "用法: GEngine-CLI <命令> [选项] [--json]\n"
+        "说明: 这是命令行工具，没有图形界面，也不是 AI 客户端；请在本终端输入命令，\n"
+        "      或直接双击 GEngine-CLI.exe 进入 GEngine> 交互模式（exit 退出）。\n\n"
+        "工程与构建:\n"
         "  version                 显示引擎/CLI 版本信息\n"
         "  help [command]          显示帮助（可指定子命令）\n"
-        "  doctor                  检查构建/环境/MCP 健康状态\n"
+        "  doctor                  检查构建/环境健康状态\n"
         "  init <dir> [--template <name>] [--force]\n"
         "                          从模板创建新工程\n"
         "  template list           列出可用模板\n"
@@ -863,13 +865,16 @@ std::string HelpText(const std::string& command) {
         "  lua <script.lua> [--project <dir>] [--frames N] [--with-scene] [--headless]\n"
         "                          无头执行 Lua 脚本\n"
         "  import <file> [--project <dir>] [--dest <subdir>] [--slice WxH] [--json]\n"
-        "                          导入资源（AssetImport）\n"
-        "  mcp status [--json]     查看 MCP 服务状态\n"
-        "  mcp install [--client <name>] [--dry-run]\n"
-        "  mcp start [--port N] [--restart] | mcp stop | mcp list-clients\n"
+        "                          导入资源（AssetImport）\n\n"
+        "性能诊断:\n"
         "  trace [--file <path>] [--top N] [--threads] [--json]\n"
         "                          聚合 profiler trace（logs/profiler_trace.json）\n\n"
-        "全局选项: --json 机器可读输出；--help/-h 帮助；--version 版本；无参数显示本帮助。\n"
+        "AI / MCP（可选子命令组，仅供 MCP 客户端联动，与上方的引擎命令无关）:\n"
+        "  mcp status [--json]     查看 MCP 服务状态\n"
+        "  mcp install [--client <name>] [--dry-run]\n"
+        "  mcp start [--port N] [--restart] | mcp stop | mcp list-clients\n\n"
+        "全局选项: --json 机器可读输出；--help/-h 帮助；--version 版本；--repl/-i 交互模式；\n"
+        "          无参数在脚本中显示本帮助，双击时进入交互模式。\n"
         "仓库根定位: GE_ENGINE_ROOT 环境变量 > exe 逐级向上 > 当前目录。\n";
 
     if (command.empty() || command == "help") return general;

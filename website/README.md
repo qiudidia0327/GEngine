@@ -1,6 +1,6 @@
 # VeeStudio 官网 · GEngine 4.0
 
-GEngine 4.0.0 的官方门户，单文件 + 本地静态资源，**不依赖 GitHub Pages**，发布在豆包 HTML 托管服务（`*.doubao.link`，按应用 ID 永久固定）。
+GEngine 4.0.0 的官方门户，单文件 + 本地静态资源，通过 **GitHub Pages** 发布在 `https://qiudidia0327.github.io/GEngine/`（`gh-pages` 分支托管，纯静态无构建依赖）。
 
 ## 页面
 
@@ -35,19 +35,22 @@ python -m http.server 8080 --directory website
 
 ## 发布
 
-使用 `lark-cli apps +deploy` 发布单文件；页面通过 `<img src>`、CSS `url()` 与 `<video><source src>` 引用的本地资源会被自动爬取并打包：
+官网与文档中心整体托管在 GitHub Pages：
+
+- 线上地址：`https://qiudidia0327.github.io/GEngine/`
+- 文档中心：`https://qiudidia0327.github.io/GEngine/docs.html`
+- 发布分支：`gh-pages`（内容为 `website/` 目录，含 `.nojekyll`）
+
+更新站点时，在 `main` 分支修改 `website/` 并提交，然后用 `git subtree split --prefix=website -b gh-pages` 重建发布分支并推送：
 
 ```powershell
-Set-Location -LiteralPath "<repo>\website"
-lark-cli apps +deploy --file-path ./index.html
-lark-cli apps +deploy --file-path ./docs.html --app-id <docs_app_id>
-# 轮询发布状态直到 finished
-lark-cli apps +release-get --app-id <app_id> --release-id <release_id>
-# 用户要求公开可访问时，将应用设为 anyone_readable
-lark-cli drive permission.public patch --token <meta_token> --type apps --data '{"link_share_entity":"anyone_readable"}' --as user --yes
+cd D:\engine-poject
+git -c http.sslVerify=false push origin main
+git subtree split --prefix=website -b gh-pages
+git -c http.sslVerify=false push origin gh-pages --force
 ```
 
-> 单文件 HTML 上限 20 MiB，打包后 zip 上限 50 MiB；官网所有静态资源约 15 MB（含 11 MB 在线宣传片），可正常发布。
+> GitHub Pages 单文件限制 100 MB、仓库建议 < 1 GB；官网静态资源约 15 MB（含 11 MB 720p 在线宣传片），无需构建步骤。
 
 ## 免费、无服务器的注册与反馈
 

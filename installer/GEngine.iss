@@ -108,6 +108,7 @@ Source: "{#StageDir}\python\*"; DestDir: "{app}\python"; Components: python; Fla
 
 [Icons]
 Name: "{group}\GEngine 编辑器"; Filename: "{app}\bin\GEEditor.exe"; Parameters: "--no-agent"; WorkingDir: "{app}"; Components: core; Tasks: startmenuicon
+Name: "{group}\GEngine 命令行 (CLI)"; Filename: "{app}\bin\GEngine-CLI.exe"; WorkingDir: "{app}"; Comment: "GEngine 通用命令行工具（交互模式，非 AI 客户端）"; Components: core; Tasks: startmenuicon
 Name: "{group}\用户手册（README）"; Filename: "{app}\README.md"; Components: core; Tasks: startmenuicon
 Name: "{group}\MCP 一键安装（生成 .mcp.json）"; Filename: "{app}\安装MCP.bat"; WorkingDir: "{app}"; Components: mcp; Tasks: startmenuicon
 Name: "{group}\启动 MCP HTTP 服务"; Filename: "{app}\启动MCP服务.bat"; WorkingDir: "{app}"; Components: mcp; Tasks: startmenuicon

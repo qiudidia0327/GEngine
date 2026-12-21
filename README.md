@@ -13,7 +13,7 @@
 - **3D 物理引擎**：刚体、碰撞体、重力、冲量、射线检测，Lua API 可编程。
 - **全能导入中心**：PNG / JPG / WebP、WAV / OGG / MP3、OBJ、glTF / GLB、Tiled TMX / TSX、TTF / OTF、GLSL、GEPAK —— 导入即转码、自动生成 `.geimport`、场景中直接可用。
 - **AI 原生**：行内代码助手 `Ctrl+K`（单输入框改写代码并支持撤销）、AI 面板实时对话与 MCP 状态查看；MCP 同时支持 **STDIO 与 HTTP**，面向任意客户端（Claude / Cursor / Cline / Trae / Qoder / 豆包等）。
-- **GEngine-CLI**：`doctor / create / run / test / export / import / mcp / trace / register / version` 等 13 个子命令，自动化与 AI 的统一入口。
+- **GEngine-CLI**：独立的通用命令行工具 `bin\GEngine-CLI.exe`（**不是 AI 客户端，也没有图形界面**），含 `version / help / doctor / init / template / run / test / export / lua / import / trace` 以及可选的 `mcp` 子命令组，共 13 个子命令；面向自动化脚本与 CI，双击可直接进入 `GEngine>` 交互模式。
 - **线程级性能追踪 Profiler**：帧 / 线程时间线、热点调用栈、**源码文件:行号** 归因，可导出 Chrome Trace JSON。
 - **更人性化的编辑器**：十个工作区标签、工作区切换快捷键、Workspace 菜单、重置布局确认、图标化工具栏、中文界面完善。
 - **完整示例游戏**：2D 像素肉鸽《晶石地牢》PixelRogue 与 3D 第一人称射击《晶核突围》AetherBreach，全程手动操作、无自动演示。
@@ -26,7 +26,7 @@
 - 脚本：Lua 5.4（sol2）+ 蓝图可视化（解释执行），二者双向互通
 - 物理：2D Box2D 2.4.1 + 自研 3D 物理
 - 音频：miniaudio；AI：可插拔 Provider（OpenAI 兼容 / Anthropic / 本地 mock）+ MCP STDIO/HTTP 服务器
-- 官网与文档：`website/`（豆包 HTML 托管，不依赖 GitHub Pages）；官方宣传片工程：`promo/`
+- 官网与文档：https://qiudidia0327.github.io/GEngine/ （源码在 `website/`，GitHub Pages `gh-pages` 分支托管）；官方宣传片工程：`promo/`
 
 详细设计见 `docs/` 与 `ARCHITECTURE.md`；版本变更见 `CHANGELOG.md`。
 
@@ -82,10 +82,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
 - **导入增强**：glTF/GLB、图集切片、Font(.ttf/.otf)、BMP/TGA、FLAC/MP3 资源接入与 `AssetImport::Import` 统一入口。
 - **AI + MCP + 行内 AI**：MCP 状态监控面板与 22 个工具（含 `ai_ask`）、代码编辑器 Ctrl+K 行内 AI、`安装/启动/停止/查看MCP状态.bat` 一键脚本。
 - **性能与 Profiler**：`ge_core` 内置作用域 profiler，Profiler 面板 + Chrome Trace/摘要导出（`logs/profiler_trace.json`、`logs/profiler_summary.json`）。
-- **GEngine-CLI**：`build_agent\bin\GEngine-CLI.exe`（build/run/test/import/export/version 等 13 个子命令），见 `docs/cli.md`。
+- **GEngine-CLI**：`build_agent\bin\GEngine-CLI.exe`（通用命令行工具，非 AI 客户端；`version/doctor/init/template/run/test/export/lua/import/trace` + 可选 `mcp` 子命令组），见 `docs/cli.md`。
 - **UI 人性化**：工作区标签图标、欢迎页与 1280 宽度响应式布局。
 
 ### GEngine-CLI 快速使用
+
+`GEngine-CLI.exe` 是**命令行工具**（无图形界面，也不是 AI 客户端）；`mcp`/`trace` 只是其中可选的子命令组，与 AI 面板无关。两种打开方式：
+
+1. **双击 `GEngine-CLI.exe`**（或开始菜单「GEngine 命令行 (CLI)」）：打印帮助并停在 `GEngine>` 提示符，直接输入命令（`version`、`doctor`、`template list`、`test cli` …），`exit` 或 `Ctrl+Z` 回车退出；`GEngine-CLI --repl` 也可强制进入该交互模式。
+2. **在 PowerShell / cmd 中带参数运行**（脚本/CI 用法）：
 
 ```powershell
 build_agent\bin\GEngine-CLI.exe version

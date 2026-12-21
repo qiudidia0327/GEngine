@@ -350,6 +350,8 @@ GE_TEST(cli, locate_repo_root) {
 
 GE_TEST(cli, help_text) {
     GE_CHECK(ge::cli::HelpText("").find("doctor") != std::string::npos);
+    GE_CHECK(ge::cli::HelpText("").find("交互模式") != std::string::npos);
+    GE_CHECK(ge::cli::HelpText("").find("不是 AI 客户端") != std::string::npos);
     GE_CHECK(ge::cli::HelpText("trace").find("--top") != std::string::npos);
     GE_CHECK(ge::cli::HelpText("mcp").find("list-clients") != std::string::npos);
     GE_CHECK(ge::cli::HelpText("not_a_command").find("未知命令") != std::string::npos);
