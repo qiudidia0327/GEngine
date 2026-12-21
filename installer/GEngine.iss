@@ -2,12 +2,12 @@
 ; Build with scripts\build_installer.ps1 (stages release files and calls ISCC.exe).
 ;
 ; Preprocessor defines supplied by build_installer.ps1:
-;   MyVersion  - e.g. 4.1.0
+;   MyVersion  - e.g. 4.2.0
 ;   StageDir   - absolute path to the staged release tree
 ;   OutputDir  - absolute path to the dist directory
 
 #ifndef MyVersion
-  #define MyVersion "4.1.0"
+  #define MyVersion "4.2.0"
 #endif
 #ifndef StageDir
   #define StageDir "..\build_agent\installer\stage"
@@ -107,6 +107,7 @@ Source: "{#StageDir}\scripts\notify_env_change.ps1"; DestDir: "{app}\scripts"; C
 Source: "{#StageDir}\安装MCP.bat"; DestDir: "{app}"; Components: mcp; Flags: ignoreversion
 Source: "{#StageDir}\启动MCP服务.bat"; DestDir: "{app}"; Components: mcp; Flags: ignoreversion
 Source: "{#StageDir}\停止MCP服务.bat"; DestDir: "{app}"; Components: mcp; Flags: ignoreversion
+Source: "{#StageDir}\查看MCP状态.bat"; DestDir: "{app}"; Components: mcp; Flags: ignoreversion
 
 ; --- Optional bundled Python Embedded ---
 Source: "{#StageDir}\python\*"; DestDir: "{app}\python"; Components: python; Flags: ignoreversion recursesubdirs createallsubdirs

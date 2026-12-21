@@ -1,4 +1,4 @@
-# GEngine 4.1.0 Profiler module fragment: performance sampling + thread tracing.
+# GEngine 4.2.0 Profiler module fragment: performance sampling + thread tracing.
 # This file is included from CMakeLists.txt AFTER the ge_core and ge_editor targets are
 # defined, so target_sources() appends to the explicit source lists.
 #

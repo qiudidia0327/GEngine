@@ -70,6 +70,27 @@ GE_TEST(editor, godot_theme_palette_and_style) {
     GE_CHECK_NEAR(style.Colors[ImGuiCol_WindowBg].x, GodotTheme::PanelColor().x, 1e-5f);
     GE_CHECK_NEAR(style.Colors[ImGuiCol_ButtonHovered].x, GodotTheme::AccentHover().x, 1e-5f);
     GE_CHECK_NEAR(style.Colors[ImGuiCol_DockingPreview].w, 0.6f, 1e-4f);
+
+    // Repeated Apply() calls (settings theme/accent toggles at 150% DPI) must be idempotent:
+    // WindowMinSize stays minimal so fixed-height toolbar/status windows are never clamped and
+    // other metrics do not compound-scale into a growing dark overlay.
+    GodotTheme::SetLightTheme(true);
+    GodotTheme::Apply(1.5f);
+    const float padX = style.WindowPadding.x;
+    const float hoverPad = style.WindowBorderHoverPadding;
+    GE_CHECK(style.WindowMinSize.x >= 1.0f && style.WindowMinSize.x < 24.0f);
+    GE_CHECK(style.WindowMinSize.y >= 1.0f && style.WindowMinSize.y < 24.0f);
+    for (int i = 0; i < 6; ++i) {
+        GodotTheme::SetLightTheme(i % 2 == 0);
+        GodotTheme::Apply(1.5f);
+    }
+    GE_CHECK(style.WindowMinSize.x >= 1.0f && style.WindowMinSize.x < 24.0f);
+    GE_CHECK(style.WindowMinSize.y >= 1.0f && style.WindowMinSize.y < 24.0f);
+    GE_CHECK_NEAR(style.WindowPadding.x, padX, 1e-4f);
+    GE_CHECK_NEAR(style.WindowBorderHoverPadding, hoverPad, 1e-4f);
+    GodotTheme::SetLightTheme(false);
+    GodotTheme::Apply();
+
     ImGui::DestroyContext();
     (void)prev;
 }

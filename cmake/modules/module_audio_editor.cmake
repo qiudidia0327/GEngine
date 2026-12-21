@@ -1,4 +1,4 @@
-# GEngine 4.1.0 Sound Lab (音效创作编辑器)
+# GEngine 4.2.0 Sound Lab (音效创作编辑器)
 #
 # SoundSynth: pure procedural synthesis (waveforms / ADSR / sequencer / WAV /
 # .gesfx project JSON / AudioSystem preview) compiled into ge_audio.

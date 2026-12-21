@@ -225,6 +225,15 @@ bool GodotTheme::SetAccentColorHex(const std::string& hex) {
 
 void GodotTheme::Apply(float uiScale) {
     ImGuiStyle& style = ImGui::GetStyle();
+    // Apply() is called again on every theme/accent/ui-scale change. Reset to the ImGui
+    // defaults first so scaling below is always derived from base metrics once and never
+    // compounds across calls (notably WindowMinSize, which would otherwise grow with every
+    // toggle and clamp the fixed-height toolbar/status bar into a huge dark overlay).
+    style = ImGuiStyle();
+    // Fixed-height chrome (44px toolbar, 24px status bar) is intentionally below ImGui's
+    // 32px default minimum; use the smallest positive value ImGui accepts (it asserts >= 1)
+    // so those windows are never clamped to a large dark overlay.
+    style.WindowMinSize = ImVec2(1.0f, 1.0f);
     style.WindowRounding = kWindowRounding;
     style.ChildRounding = kChildRounding;
     style.PopupRounding = 8.0f;

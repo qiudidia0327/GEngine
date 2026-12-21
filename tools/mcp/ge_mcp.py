@@ -51,7 +51,7 @@ PROTOCOL_VERSION = "2024-11-05"
 MAX_OUTPUT_CHARS = 30000
 MAX_LOG_TAIL = 20000
 
-# ---- runtime status / activity protocol (GEngine 4.1.0 AI module) ----------
+# ---- runtime status / activity protocol (GEngine 4.2.0 AI module) ----------
 # <repoRoot>/logs/mcp_status/<pid>.json   one live server per process
 # <repoRoot>/logs/mcp_activity.jsonl      append-only event stream (rotated at 5MB)
 STATUS_DIR_NAME = "mcp_status"
@@ -358,6 +358,24 @@ def _pid_alive(pid: int) -> bool:
         return False
 
 
+def _prune_dead_status_files() -> None:
+    """Remove status snapshots whose process is already gone (e.g. force-killed servers)."""
+    directory = status_dir()
+    if not directory.is_dir():
+        return
+    for path in directory.glob("*.json"):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            pid = int(data.get("pid") or 0)
+            if pid and pid != os.getpid() and not _pid_alive(pid):
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
+        except Exception:
+            continue
+
+
 def _http_health(port: int, timeout: float = 1.5) -> bool:
     try:
         import urllib.request
@@ -369,6 +387,7 @@ def _http_health(port: int, timeout: float = 1.5) -> bool:
 
 def cmd_status(as_json: bool) -> int:
     """Human-readable or JSON snapshot of live MCP servers + HTTP health."""
+    _prune_dead_status_files()
     servers = []
     directory = status_dir()
     if directory.is_dir():
@@ -380,6 +399,8 @@ def cmd_status(as_json: bool) -> int:
             heartbeat = float(data.get("last_heartbeat") or 0.0)
             data["stale"] = (time.time() - heartbeat) > STATUS_STALE_SECONDS if heartbeat else True
             data["alive"] = _pid_alive(int(data.get("pid") or 0))
+            if not data["alive"]:
+                data["stale"] = True
             servers.append(data)
 
     http_port = None
@@ -408,7 +429,7 @@ def cmd_status(as_json: bool) -> int:
         print("  no MCP server status files under %s" % directory)
     for server in servers:
         age = time.time() - float(server.get("last_heartbeat") or 0.0)
-        state = "ALIVE" if not server.get("stale") else "STALE"
+        state = "ALIVE" if (not server.get("stale") and server.get("alive", True)) else "STALE"
         last = server.get("last_call") or {}
         last_text = "-"
         if last:
@@ -2074,6 +2095,7 @@ def run_stdio(client: str = "mcp-client") -> int:
     log("starting %s %s (stdio); engine_root=%s root=%s (%s) editor=%s runtime=%s" % (
         SERVER_NAME, SERVER_VERSION, STATE.engine_root, STATE.root,
         STATE.root_source, STATE.editor, STATE.runtime))
+    _prune_dead_status_files()
     _tls.client = client
     _reporter.start("stdio", client=client)
     try:
@@ -2257,6 +2279,7 @@ def serve_http(host: str = "127.0.0.1", port: int = 8765) -> int:
     _append_log(log_path, "starting %s %s (http); url=%s engine_root=%s root=%s editor=%s" % (
         SERVER_NAME, SERVER_VERSION, url, STATE.engine_root, STATE.root, STATE.editor))
     print("GEngine MCP HTTP server: %s" % url, flush=True)
+    _prune_dead_status_files()
     _reporter.start("http", host=host, port=port, client="mcp-client")
     try:
         srv.serve_forever()

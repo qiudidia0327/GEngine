@@ -457,46 +457,6 @@ bool RowCard(const char* id, const char* title, const char* subtitle, bool selec
     return pressed;
 }
 
-// Compact quick-entry card for the GEngine 4.1 workspaces on the welcome hub.
-bool QuickWorkspaceCard(const char* id, ui::Icon icon, const char* title, const char* desc,
-                        const ImVec2& size, float s) {
-    ImGui::PushID(id);
-    const ImVec2 p = ImGui::GetCursorScreenPos();
-    const bool pressed = ImGui::InvisibleButton("##quick_card", size);
-    const bool hovered = ImGui::IsItemHovered();
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    const ImVec4 ac = AccentColor();
-    const float lift = hovered ? 2.0f * s : 0.0f;
-    const ImVec2 a(p.x, p.y - lift);
-    const ImVec2 b(p.x + size.x, p.y + size.y - lift);
-    const float rounding = 12.0f * s;
-    dl->AddRectFilled(a, b,
-                     ToU32(hovered ? Lerp(PanelColor(), PanelHeaderColor(), 0.65f) : PanelColor()),
-                     rounding);
-    dl->AddRect(a, b, ToU32(hovered ? ac : BorderColor(), hovered ? 1.0f : 0.8f), rounding, 0,
-                (hovered ? 2.0f : 1.0f) * s);
-
-    const float iconR = 18.0f * s;
-    const ImVec2 ic(a.x + 15.0f * s + iconR, a.y + size.y * 0.5f);
-    dl->AddCircleFilled(ic, iconR, ToU32(ac, 0.18f), 32);
-    ui::DrawIcon(dl, icon, ic, iconR * 1.15f, ToU32(ac, 0.95f));
-
-    ImFont* font = ImGui::GetFont();
-    const float fs = font != nullptr ? font->FontSize : 15.0f * s;
-    const float textX = a.x + 15.0f * s + iconR * 2.0f + 10.0f * s;
-    const float textRoom = std::max(20.0f * s, size.x - (textX - a.x) - 30.0f * s);
-    const std::string titleFit = ui::EllipsizeText(title != nullptr ? title : "", textRoom);
-    const std::string descFit = ui::EllipsizeText(desc != nullptr ? desc : "", textRoom);
-    const float titleY = a.y + (size.y - fs * 2.1f) * 0.5f;
-    dl->AddText(font, fs * 1.02f, ImVec2(textX, titleY), ToU32(TextColor()), titleFit.c_str());
-    dl->AddText(font, fs * 0.86f, ImVec2(textX, titleY + fs * 1.05f + 4.0f * s),
-                ToU32(TextDimColor()), descFit.c_str());
-    DrawChevron(dl, ImVec2(b.x - 15.0f * s, a.y + size.y * 0.5f), 5.0f * s,
-                ToU32(ac, hovered ? 0.95f : 0.40f), 2.0f * s);
-    ImGui::PopID();
-    return pressed;
-}
-
 // Thin decorative "blueprint" grid for the backdrop.
 void DrawBackdropGrid(ImDrawList* dl, const ImVec2& winMin, const ImVec2& winMax, float step,
                       ImU32 color) {
@@ -884,18 +844,6 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
         return true;
     };
 
-    // GEngine 4.1 quick workspace entries: the hub starts without a loaded project, so prefer
-    // the bundled sample project to give the workspace editors content; otherwise enter with an
-    // empty scene and let the workspace hooks install themselves.
-    auto enterWorkspace = [&](Workspace ws) {
-        const std::string sampleDir = fs::JoinPath(paths::EngineRoot(), "projects/MyGame");
-        if (ctx.openProject && fs::IsRegularFile(fs::JoinPath(sampleDir, "project.geproj"))) {
-            if (ctx.openProject(sampleDir)) RememberRecentProject(sampleDir);
-        }
-        ctx.SetWorkspace(ws);
-        enterEditor = true;
-    };
-
     const float footerY = vp->Size.y - 56.0f * s;
     const float messageY = vp->Size.y - 104.0f * s;
     // Extra vertical breathing room on tall windows so content does not bunch at the top.
@@ -922,46 +870,7 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
             enterEditor = true;
             s_message.clear();
         }
-        y += cardH + 22.0f * s + tallSpread * 0.25f;
-
-        // ---- quick workspace entries (event sheet / animation / audio / tilemap) ----
-        {
-            const float qTitleH = ImGui::GetTextLineHeight() + 6.0f * s;
-            ImGui::SetCursorPos(ImVec2(x0, y));
-            ui::SectionHeader("welcome_quick_title", ui::Icon::Grid,
-                               tr("ui.welcome.quick_title").c_str());
-            y += qTitleH + 6.0f * s;
-            const float qGap = 12.0f * s;
-            const float qCardW = (contentW - qGap * 3.0f) / 4.0f;
-            const float qCardH = 66.0f * s;
-            struct QDef {
-                const char* id;
-                ui::Icon icon;
-                const char* titleKey;
-                const char* descKey;
-                Workspace ws;
-            };
-            const QDef qdefs[4] = {
-                {"welcome_quick_sheet", ui::Icon::Check, "ws.sheet",
-                 "ui.welcome.quick_sheet_desc", Workspace::Sheet},
-                {"welcome_quick_anim", ui::Icon::Film, "ws.animation",
-                 "ui.welcome.quick_anim_desc", Workspace::Animation},
-                {"welcome_quick_audio", ui::Icon::Wave, "ws.audio",
-                 "ui.welcome.quick_audio_desc", Workspace::AudioLab},
-                {"welcome_quick_tilemap", ui::Icon::Map, "ws.tilemap",
-                 "ui.welcome.quick_tilemap_desc", Workspace::TileMap},
-            };
-            for (int i = 0; i < 4; ++i) {
-                ImGui::SetCursorPos(ImVec2(x0 + static_cast<float>(i) * (qCardW + qGap), y));
-                if (QuickWorkspaceCard(qdefs[i].id, qdefs[i].icon,
-                                       tr(qdefs[i].titleKey).c_str(),
-                                       tr(qdefs[i].descKey).c_str(),
-                                       ImVec2(qCardW, qCardH), s)) {
-                    enterWorkspace(qdefs[i].ws);
-                }
-            }
-            y += qCardH + 16.0f * s;
-        }
+        y += cardH + 26.0f * s + tallSpread * 0.35f;
 
         // ---- open-from-folder row ----
         SectionTitle(dl, ImVec2(winMin.x + x0, winMin.y + y), tr("welcome.open_folder").c_str(), TextColor());

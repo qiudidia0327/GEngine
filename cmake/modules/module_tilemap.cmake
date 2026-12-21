@@ -1,4 +1,4 @@
-# GEngine 4.1.0 TileMap module fragment.
+# GEngine 4.2.0 TileMap module fragment.
 # Data model + Tiled import (ge_scene), runtime atlas renderer + component V2 (ge_scene),
 # Lua bindings (ge_scripting) and the editor workspace (ge_editor).
 target_sources(ge_scene PRIVATE

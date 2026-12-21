@@ -242,7 +242,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start_mcp_http.ps1 -
 
 编辑器 AI 面板（Workspace 5 / AI 停靠面板）新增「MCP 状态 / 活动流」折叠区：每个 server 显示传输方式、PID、端口、客户端、工程、版本、心跳秒数、最近调用（工具/耗时/ok）与调用计数；活动流实时滚动，`ai_request`/`ai_response` 显示为气泡；空状态提示一键启动/安装；按钮提供 **刷新 / 启动 HTTP MCP / 停止 HTTP / 安装到客户端**（隐藏调用对应 ps1）。
 
-### 4.1 豆包工作（Doubao Work）桌面端：自定义 HTTP 连接器
+### 4.2 豆包工作（Doubao Work）桌面端：自定义 HTTP 连接器
 
 豆包工作的「新建自定义连接器」弹窗只接受 **本地 HTTP URL**（没有 stdio 的命令/参数格），所以要给 `ge_mcp.py` 开 HTTP 模式——引擎已内置，**一键启动**：
 
@@ -289,7 +289,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<引擎根>\scripts\start_m
 
 > 用 GEngine 连接器的 `engine_info` 看看引擎状态
 
-返回里有 `"engine_version": "4.1.0"` 和 `"engine_root"` 即成功。
+返回里有 `"engine_version": "4.2.0"` 和 `"engine_root"` 即成功。
 
 **注意事项**
 
@@ -320,7 +320,7 @@ $in += "`n" + '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"e
 $in | & "<python.exe>" "<引擎根>\tools\mcp\ge_mcp.py"
 ```
 
-返回里能看到 `ge-engine`、22 个工具名，以及 `engine_info` 里的 `engine_root`、`engine_version`（当前为 `4.1.0`）即 OK。
+返回里能看到 `ge-engine`、22 个工具名，以及 `engine_info` 里的 `engine_root`、`engine_version`（当前为 `4.2.0`）即 OK。
 
 在 AI 客户端里也可以直接说一句验证：
 

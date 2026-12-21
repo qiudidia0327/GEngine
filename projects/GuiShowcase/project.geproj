@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "name": "GUI Showcase",
-  "engine_version": "4.1.0",
+  "engine_version": "4.2.0",
   "template": "blank",
   "description": "GEngine GUI framework demo: custom ECS-driven retained-mode UI built entirely from Lua via ge.gui.*.",
   "start_scene": "assets/scenes/main.gescene"

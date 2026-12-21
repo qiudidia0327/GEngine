@@ -1,4 +1,4 @@
-# GEngine 4.1.0 3D physics module (self-contained CPU physics, no third-party dependency).
+# GEngine 4.2.0 3D physics module (self-contained CPU physics, no third-party dependency).
 # Included by the top-level CMakeLists.txt via file(GLOB cmake/modules/*.cmake).
 
 target_sources(ge_scene PRIVATE

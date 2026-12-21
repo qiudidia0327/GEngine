@@ -23,7 +23,7 @@ target_sources(ge_build PRIVATE ${GE_CLI_CORE_SOURCES})
 # CliCore.cpp lives in ge_build (shared with GEEditor tests), so the CLI version
 # macros must be visible there too.
 target_compile_definitions(ge_build PRIVATE
-  GE_CLI_VERSION="4.1.0"
+  GE_CLI_VERSION="4.2.0"
   GE_CLI_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
 )
 
@@ -43,7 +43,7 @@ target_link_libraries(GEngine-CLI PRIVATE ge_build)
 target_compile_features(GEngine-CLI PRIVATE cxx_std_17)
 
 target_compile_definitions(GEngine-CLI PRIVATE
-  GE_CLI_VERSION="4.1.0"
+  GE_CLI_VERSION="4.2.0"
   GE_CLI_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
   GE_CLI_EXE_PATH="${CMAKE_BINARY_DIR}/bin/GEngine-CLI.exe"
 )

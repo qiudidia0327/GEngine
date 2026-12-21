@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(GEngine VERSION 4.1.0 LANGUAGES C CXX)
+project(GEngine VERSION 4.2.0 LANGUAGES C CXX)
 
 # ---------------------------------------------------------------------------
 # Global settings
@@ -432,7 +432,7 @@ elseif(UNIX AND NOT APPLE)
 endif()
 
 # ---------------------------------------------------------------------------
-# GEngine 4.1 module fragments
+# GEngine 4.2 module fragments
 # Each feature module owns cmake/modules/<module>.cmake and appends its sources to the
 # engine library targets (ge_scene / ge_scripting / ge_editor / ...) or defines helper
 # targets (e.g. GEngine-CLI). Fragments are optional: removing one disables the module.

@@ -2,6 +2,25 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
+## [4.2.0] - 2026-12-22（主题切换黑块修复 / 欢迎页精简 / MCP HTTP 常驻修复）
+
+### Fixed
+- **编辑器设置切换主题出现黑色遮挡且越点越大**：`GodotTheme::Apply()` 之前每次调用都在上一次的 `ImGuiStyle` 上再次 `ScaleAllSizes(uiScale)`；在高 DPI（如 150%）下反复切换主题会把 `WindowMinSize` 等未重置字段指数级放大，ImGui 随即把 44px 工具栏/24px 状态栏强行撑高成巨大深色遮挡层。现在每次 `Apply()` 先重置为 `ImGuiStyle()` 默认样式并将 `WindowMinSize` 固定为最小正值 `(1,1)`，再设置主题度量并缩放一次，重复切换完全幂等；新增 `TestEditor` 回归断言。
+- **欢迎页「创作工作台 · 快速进入」入口移除**：删除四列快捷入口、`QuickWorkspaceCard` 辅助函数与相关中英文 i18n 文案，欢迎页恢复「新建工程 / 打开示例工程 / 打开目录 / 最近工程」简洁布局。
+- **AI 面板启动 HTTP MCP 后后台服务立即消失**：`McpMonitor::StartHttp()` 通过 `RunProcessHidden` 启动 PowerShell 辅助脚本时，子进程 `pythonw` 继承 kill-on-close Job Object，脚本返回后整个 Job 关闭把 MCP 服务一起杀掉（表现为日志刚写 `starting` 与一次 `/health` 就再无心跳）。新增 `RunProcessHidden(..., containInJob=false)` 选项供启动常驻后台服务的脚本使用，MCP HTTP 启动后可持续运行并保持 5 秒心跳。
+- **MCP 过期状态快照残留**：`ge_mcp.py` 在 stdio/HTTP 启动与 `--status` 时清理 PID 已不存在的 `logs/mcp_status/*.json`，`--status` 同时结合 PID 存活判断状态，AI 面板不再长期显示已退出服务的红色「过期」记录。
+- **安装包补齐 `查看MCP状态.bat`**：`installer/GEngine.iss` 的 mcp 组件补入该脚本（此前已暂存但未安装）。
+
+### Changed
+- 版本号统一升至 **4.2.0**：`src/core/Version.h`、`CMakeLists.txt`、`cmake/modules/module_cli.cmake`、`src/cli/CliCore.cpp`、`src/profiler/Profiler.*`、`installer/GEngine.iss`、`installer/LICENSE.txt`、`scripts/build_installer.ps1`、全部模板/示例工程 `project.geproj`、README、CHANGELOG 之外的文档与官网版本标注同步更新；历史 CHANGELOG 条目保留。
+
+### Tests
+- 全量引擎单元测试 **292/292 PASS**（新增/强化 `editor.godot_theme_palette_and_style`：150% DPI 下重复 `Apply()` 7 次后 `WindowMinSize`/`WindowPadding`/`WindowBorderHoverPadding` 保持恒定），`scripts\run_tests_isolated.ps1 -SkipBuild -Mode smoke` 通过。
+- 构建 `BUILD_EXIT=0`：`GEEditor.exe` / `GERuntime.exe` / `GEngine-CLI.exe` 均输出 `4.2.0`。
+- 安装包 `dist\GEngine-Setup-4.2.0.exe`：18,100,084 字节，SHA-256 `433DF84B217DF3813AFEB14DDEFB4B75D6EBD07E7532C37FA5CF6E942A09E01E`；静默安装含 `core,cli,examples,mcp,python` 退出码 0，安装目录 MCP 冒烟通过（`engine_version=4.2.0`），根目录包含 `查看MCP状态.bat`。
+- MCP HTTP 常驻实测：使用 `RunProcessHidden(..., containInJob=false)` 调用 `start_mcp_http.ps1`，脚本返回 7 秒后 `/health` 仍返回 200 且心跳持续更新；`-Stop` 可正常停止并清理状态文件。
+- 截图验证（`build_agent\_shots\welcome_420`、`settings_420_dpi15`、`settings_420_light`）：欢迎页无「快速进入」入口；150% 缩放深浅主题设置窗口布局正常、无黑色遮挡。
+
 ## [4.1.0] - 2026-12-21（引擎本体与编辑器大版本：动画/音效/光照/瓦片/3D 物理/导入/AI+MCP/Profiler/CLI）
 
 ### Added

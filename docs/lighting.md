@@ -1,6 +1,6 @@
-# GEngine 4.1 实时光照系统升级（lighting 模块）
+# GEngine 4.2 实时光照系统升级（lighting 模块）
 
-本模块为 GEngine 4.1 升级「实时光照系统」子任务交付，覆盖：LightComponent V2 字段、全局
+本模块为 GEngine 4.2 升级「实时光照系统」子任务交付，覆盖：LightComponent V2 字段、全局
 `LightingSettings` 数据层与 `lighting.json` 热重载、OpenGL 多动态灯/阴影质量/环境光曝光、
 Vulkan 安全同步、3D 视口光照面板与 LightComponent 检查器覆盖、单元测试。
 

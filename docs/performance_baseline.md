@@ -81,7 +81,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\zombie_stress.ps1 -F
 >   （其中 `string.pack` 打包 2.0 ms、`ge.draw_sheet_batch` 跨语言入队 0.5 ms、其余 HUD/粒子/宝石绘制 ≈ 1.4 ms）、C++ render ≈ 2.0 ms。
 > - 进一步可挖的方向：把僵尸绘制数据的打包整体下沉到 C++（Lua 只传僵尸表/直接传紧凑数组）、空间哈希用 C++ 侧 SoA 存储替代 Lua 表。
 
-## GEngine 4.1.0 Profiler + 性能优化基线（2026-12-21，Debug 无头）
+## GEngine 4.2.0 Profiler + 性能优化基线（2026-12-21，Debug 无头）
 
 环境：Windows 11 / AMD Radeon Graphics（Ryzen 5 6600H 核显）/ MinGW GCC 16.2 Debug；
 命令 `GEEditor.exe --headless --benchmark --no-agent`（报告写 `logs/benchmark_report.json`）。

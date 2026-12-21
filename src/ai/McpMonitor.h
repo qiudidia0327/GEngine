@@ -84,7 +84,8 @@ private:
     void ScanStatus(double nowSec);
     void ScanActivity();
     std::string ResolveScriptPath() const;
-    bool RunScript(const std::vector<std::string>& args, int timeoutMs, std::string* outError);
+    bool RunScript(const std::vector<std::string>& args, int timeoutMs, std::string* outError,
+                   bool containInJob = true);
 
     std::string m_logDir;
     std::vector<McpServerInfo> m_servers;

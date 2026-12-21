@@ -233,10 +233,10 @@ std::string McpMonitor::ResolveScriptPath() const {
 }
 
 bool McpMonitor::RunScript(const std::vector<std::string>& args, int timeoutMs,
-                           std::string* outError) {
+                           std::string* outError, bool containInJob) {
     const std::string root = paths::EngineRoot();
     platform::ProcessResult result =
-        platform::RunProcessHidden("powershell.exe", args, root, timeoutMs, true);
+        platform::RunProcessHidden("powershell.exe", args, root, timeoutMs, true, containInJob);
     if (!result.launched) {
         if (outError) *outError = "failed to launch powershell.exe";
         return false;
@@ -259,8 +259,10 @@ bool McpMonitor::StartHttp(std::string* outError) {
         if (outError) *outError = "start_mcp_http.ps1 not found";
         return false;
     }
+    // start_mcp_http.ps1 launches pythonw as a detached background server; do not put the
+    // helper in a kill-on-close Job Object or the server dies when the script returns.
     return RunScript({"-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script}, 30000,
-                     outError);
+                     outError, false);
 }
 
 bool McpMonitor::StopHttp(std::string* outError) {

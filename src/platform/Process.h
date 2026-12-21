@@ -28,11 +28,13 @@ struct ProcessResult {
 
 // Runs a child process hidden and at idle priority, inside a Job Object (kill-on-close,
 // 1GB memory limit, 120s CPU limit) with a timeout that terminates the whole job tree.
+// Set containInJob=false for launchers that intentionally start a detached background
+// service (e.g. the MCP HTTP server) which must outlive the helper process.
 // Windows: CreateProcessW (CREATE_NO_WINDOW + IDLE_PRIORITY_CLASS). Other platforms:
 // reserved stub (not implemented).
 ProcessResult RunProcessHidden(const std::string& executable, const std::vector<std::string>& args,
                                const std::string& workingDir, int timeoutMs,
-                               bool captureOutput = true);
+                               bool captureOutput = true, bool containInJob = true);
 
 // ---- Visible child process (separate game window, Godot-style "Play in new window") ----
 // Launches a normally-prioritised child with its own OS window on the desktop (no hidden

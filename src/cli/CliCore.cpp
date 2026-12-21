@@ -21,7 +21,7 @@ namespace fs = std::filesystem;
 namespace ge::cli {
 
 #ifndef GE_CLI_VERSION
-#define GE_CLI_VERSION "4.1.0"
+#define GE_CLI_VERSION "4.2.0"
 #endif
 #ifndef GE_CLI_BUILD_TYPE
 #define GE_CLI_BUILD_TYPE "Unknown"

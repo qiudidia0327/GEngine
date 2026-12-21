@@ -1,6 +1,6 @@
 # GEngine-CLI 命令行工具
 
-`GEngine-CLI.exe` 是 GEngine 4.1 的统一命令行入口，面向 CI、IDE 插件与自动化脚本：
+`GEngine-CLI.exe` 是 GEngine 4.2 的统一命令行入口，面向 CI、IDE 插件与自动化脚本：
 工程模板初始化、无头测试、打包导出、Lua 脚本执行、资源导入、MCP 服务管理与 profiler trace 聚合。
 
 - 可执行文件：`build_agent/bin/GEngine-CLI.exe`（与 `GEEditor.exe` / `GERuntime.exe` 同目录）
@@ -74,9 +74,9 @@ GEngine-CLI version --json
 人类可读输出示例：
 
 ```
-GEngine-CLI 4.1.0
+GEngine-CLI 4.2.0
 引擎名称: GEngine
-引擎版本: 4.1.0
+引擎版本: 4.2.0
 构建类型: Debug
 编译器: GCC 13.2.0
 平台: Windows

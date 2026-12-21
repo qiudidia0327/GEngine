@@ -34,4 +34,4 @@
 - 同绑定且上下文重叠（相同面板，或任一方为 global）即判定为冲突：`ShortcutManager::FindConflicts()` 返回冲突 id 列表，帮助面板与设置中标红。
 - 改键 GUI：菜单 **编辑器 → 编辑器设置**（或设置窗口内快捷键表）可点击每行的「改键」直接重新录入快捷键（Esc 取消），并在此处切换浅色主题 / UI 缩放滑块 / 个性化（强调色、欢迎页打字机）；无需手改 `user_settings.json`。
 - 改键 API：`ShortcutManager::Rebind(id, ShortcutBinding::Parse("Ctrl+Alt+K"))`；`ResetToDefaults()` 恢复默认；`SaveToFile/LoadFromFile("user_settings.json")` 只写入被修改的快捷键。
-- GEngine 4.1 新增工作区 `Animation=7` / `AudioLab=8` / `TileMap=9`：`workspace_7..10` 默认绑定 `Ctrl+7/8/9/0`，由 `EditorShell::RegisterWorkspaceSwitchShortcuts()` 注册（`workspace_1..6` 仍由 `ShortcutManager::RegisterDefaults()` 注册）；「帮助 → 快捷键」窗口自动列出全部条目并支持改键。
+- GEngine 4.2 新增工作区 `Animation=7` / `AudioLab=8` / `TileMap=9`：`workspace_7..10` 默认绑定 `Ctrl+7/8/9/0`，由 `EditorShell::RegisterWorkspaceSwitchShortcuts()` 注册（`workspace_1..6` 仍由 `ShortcutManager::RegisterDefaults()` 注册）；「帮助 → 快捷键」窗口自动列出全部条目并支持改键。

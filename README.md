@@ -1,10 +1,16 @@
-# GEngine 4.1
+# GEngine 4.2
 
 > **创作，自由发生。** —— VeeStudio 出品的轻量、开源、2D / 3D 一体化游戏引擎
 
-**GEngine 4.1.0** 是一个用 C++17 编写的 Windows 游戏引擎与完整创作工作台：从像素肉鸽到第一人称 3D，所有工具都在同一个窗口里。MIT 许可证，永久免费（含商用）。
+**GEngine 4.2.0** 是一个用 C++17 编写的 Windows 游戏引擎与完整创作工作台：从像素肉鸽到第一人称 3D，所有工具都在同一个窗口里。MIT 许可证，永久免费（含商用）。
 
-## 4.1.0 全新能力
+## 4.2.0 更新重点
+
+- **修复设置切换主题出现黑块且越点越大**：主题应用改为每次从基础样式重算，不再重复累加缩放；`WindowMinSize` 保持最小正值（1,1），高 DPI 下工具栏/状态栏不会被撑成黑色遮挡。
+- **主界面精简**：移除欢迎页「创作工作台 · 快速进入」四列快捷入口。
+- **MCP 修复**：AI 面板启动 HTTP MCP 后后台服务保持存活（不再随辅助进程结束被 Job Object 杀掉）；自动清理已退出服务的过期状态文件；安装包补齐 `查看MCP状态.bat`。
+
+### 核心能力（4.1 起）
 
 - **动画编辑器**：时间轴、多轨道关键帧、缓动曲线、实时预览，精灵动画数据直通运行时。
 - **音效创作编辑器**：波形合成、ADSR 包络、音序器、试听与一键导出 WAV。
@@ -70,10 +76,16 @@ cmake --build build --config Release --parallel 2
 ```powershell
 # 需要先构建 build_agent（或 -BuildDir 指定其它构建目录）
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
-# 产物：dist\GEngine-Setup-4.1.0.exe（中文安装向导，含开始菜单/卸载/MCP 一键配置/可选 CLI 组件 gengine）
+# 产物：dist\GEngine-Setup-4.2.0.exe（中文安装向导，含开始菜单/卸载/MCP 一键配置/可选 CLI 组件 gengine）
 ```
 
-### GEngine 4.1.0 新特性（2026-12-21）
+### GEngine 4.2.0 更新（2026-12-22）
+
+- **主题切换黑块修复**：`GodotTheme::Apply()` 重置 `ImGuiStyle` 后再应用主题与缩放，重复切换主题/强调色/UI 缩放不再累加放大样式；`WindowMinSize=(1,1)` 避免高 DPI 下固定高度工具栏、状态栏被 ImGui 强行撑高形成黑色遮挡。
+- **欢迎页精简**：移除主界面「创作工作台 · 快速进入」快捷入口及对应 i18n 文案，首屏更干净。
+- **MCP HTTP 常驻修复**：`McpMonitor::StartHttp` 调用脚本时不再放进 kill-on-close 的 Job Object，后台 `pythonw` MCP 服务在 AI 面板启动后可长期存活并持续心跳；`ge_mcp.py` 启动/状态查询时自动清理已退出进程的过期状态快照；安装包补装 `查看MCP状态.bat`。
+
+### 4.1.0 起已有能力
 
 - **动画编辑器**：时间轴（`.geanim` 片段）、轨道与关键帧插值、预览播放；Lua `ge.anim.*` 与 `AnimatorComponent`。
 - **音效编辑器**：程序化音效合成（`SoundSynth`，振荡器/包络/噪声/滤波/延迟混响），试听与 Lua 导出。

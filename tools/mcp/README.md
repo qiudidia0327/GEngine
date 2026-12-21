@@ -240,6 +240,6 @@ Qoder / Trae / WorkBuddy 的配置方式略有差异，但都使用同一套 std
    - 传输类型：`HTTP`
    - 服务器 URL：`http://127.0.0.1:8765/mcp`
    - 自定义 Headers：留空
-3. 保存后应看到 22 个工具；对话里让 AI 调 `engine_info`，返回 `engine_version: "4.1.0"` 即成功。
+3. 保存后应看到 22 个工具；对话里让 AI 调 `engine_info`，返回 `engine_version: "4.2.0"` 即成功。
 
-细节与排错见 `docs\MCP使用手册.md` 第 4.1 节；HTTP 访问日志在 `build_agent\mcp_http.log`。
+细节与排错见 `docs\MCP使用手册.md` 第 4.2 节；HTTP 访问日志在 `build_agent\mcp_http.log`。

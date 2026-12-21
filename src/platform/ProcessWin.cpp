@@ -122,7 +122,8 @@ double PeakMemoryMb() {
 }
 
 ProcessResult RunProcessHidden(const std::string& executable, const std::vector<std::string>& args,
-                               const std::string& workingDir, int timeoutMs, bool captureOutput) {
+                               const std::string& workingDir, int timeoutMs, bool captureOutput,
+                               bool containInJob) {
     ProcessResult result;
     if (executable.empty()) {
         result.error = "empty executable path";
@@ -177,8 +178,10 @@ ProcessResult RunProcessHidden(const std::string& executable, const std::vector<
     }
     result.launched = true;
 
-    // Job Object: kill-on-close, 1GB memory, 120s CPU per job.
-    HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    // Job Object: kill-on-close, 1GB memory, 120s CPU per job. Skipped for launchers that
+    // deliberately spawn detached background services (children inherit the job and would
+    // otherwise be killed the moment the short-lived helper exits and the handle closes).
+    HANDLE job = containInJob ? CreateJobObjectW(nullptr, nullptr) : nullptr;
     if (job != nullptr) {
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE |

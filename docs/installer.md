@@ -1,10 +1,10 @@
 # Windows 安装包（GEngine Setup）
 
-面向最终用户的 GEngine 4.1.0 Windows 安装向导，由 Inno Setup 6.7.4 生成，单文件 exe，中文界面。
+面向最终用户的 GEngine 4.2.0 Windows 安装向导，由 Inno Setup 6.7.4 生成，单文件 exe，中文界面。
 
 ## 产物与构建
 
-- 产物：`dist\GEngine-Setup-4.1.0.exe`
+- 产物：`dist\GEngine-Setup-4.2.0.exe`
 - 构建脚本：`scripts\build_installer.ps1`
 - Inno 脚本：`installer\GEngine.iss`
 - 中文语言文件：`installer\ChineseSimplified.isl`（Inno Setup 官方仓库 Unofficial，6.5.0+）
@@ -18,7 +18,7 @@
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
 
 # 可选参数
-#   -Version 4.1.0          覆盖版本号（默认 4.1.0）
+#   -Version 4.2.0          覆盖版本号（默认 4.2.0）
 #   -BuildDir build_agent   二进制所在构建目录（读 <BuildDir>\bin）
 #   -DistDir dist           安装包输出目录
 #   -NoStrip                不剥离调试符号（安装包会明显变大）
@@ -56,9 +56,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
 
 ## 安装向导
 
-双击 `GEngine-Setup-4.1.0.exe` 进入中文向导：
+双击 `GEngine-Setup-4.2.0.exe` 进入中文向导：
 
-1. **欢迎页**：GEngine 4.1.0 简介。
+1. **欢迎页**：GEngine 4.2.0 简介。
 2. **许可/说明页**：MIT 许可、第三方组件、安装说明；必须选择「我同意此协议」才能继续。
 3. **选择安装目录页**：默认 `%LOCALAPPDATA%\Programs\GEngine`（当前用户安装，不需要管理员权限，不会弹 UAC）。
 4. **选择组件页**：
@@ -113,7 +113,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
    powershell -NoProfile -ExecutionPolicy Bypass -File "{app}\scripts\install_mcp.ps1" `
        -PythonExe "<python.exe>" -SmokeTest -Force
    ```
-   生成 `{app}\.mcp.json`（只含 `command` + `args`，无写死环境变量），并真实执行 MCP `initialize + tools/list + engine_info` 冒烟，校验 `engine_root` 与 `engine_version=4.1.0`。
+   生成 `{app}\.mcp.json`（只含 `command` + `args`，无写死环境变量），并真实执行 MCP `initialize + tools/list + engine_info` 冒烟，校验 `engine_root` 与 `engine_version=4.2.0`。
 3. 若系统没有 Python 且用户取消了捆绑 Python 组件：安装程序弹出中文提示，说明可安装 Python、重装并勾选捆绑 Python，或安装后双击 `安装MCP.bat`；编辑器与模板仍可正常使用。
 4. 若 `install_mcp.ps1` 返回非零退出码或 PowerShell 无法启动：弹出中文错误码提示，安装完成后可双击 `安装MCP.bat` 重试。
 
@@ -153,7 +153,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
 
 ## 卸载
 
-- 入口：Windows「设置 → 应用 → GEngine 4.1.0」、控制面板「程序和功能」，或开始菜单 `GEngine\卸载 GEngine`。
+- 入口：Windows「设置 → 应用 → GEngine 4.2.0」、控制面板「程序和功能」，或开始菜单 `GEngine\卸载 GEngine`。
 - 注册表（当前用户安装）：
   - `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6C2E9B7A-4F3D-4E8B-9A51-8E2F0B7C2800}_is1`
   - `HKCU\Software\GEngine`（`InstallPath` / `Version` / `EditorExe`，卸载时删除）
@@ -163,35 +163,27 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
   "<安装目录>\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
   ```
 
-## 实测验证（2026-12-21，v4.1.0）
+## 实测验证（2026-12-22，v4.2.0）
 
-1. 构建：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1 -Version 4.1.0`
-   - 输出 `dist\GEngine-Setup-4.1.0.exe`，约 17 MB；Inno Setup 6.7.4，LZMA2/max；精确大小、暂存文件数、暂存字节数与 SHA-256 见 `build_agent\installer\build-summary.json`。
-2. 静默安装到临时目录（当前用户）：
+1. 构建：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1 -Version 4.2.0`
+   - 输出 `dist\GEngine-Setup-4.2.0.exe`，大小 **18,100,084 字节（17.26 MB）**；Inno Setup 6.7.4，LZMA2/max。
+   - SHA-256：`433DF84B217DF3813AFEB14DDEFB4B75D6EBD07E7532C37FA5CF6E942A09E01E`。
+2. 静默安装（当前用户）：
    ```powershell
-   GEngine-Setup-4.1.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=<tmp>\Install `
-       /COMPONENTS=core,examples,mcp,python /TASKS=startmenuicon,desktopmcpicon,mcp_stdio
+   GEngine-Setup-4.2.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART `
+       /COMPONENTS=core,cli,examples,mcp,python /TASKS=mcp_stdio
    ```
-   - 退出码 0；安装后文件数 = 暂存 123 + `unins000.exe` + `unins000.dat` + `.mcp.json` = 126。
-   - 开始菜单组含 6 个快捷方式（编辑器、README、MCP 一键安装、启动/停止 MCP HTTP、卸载 GEngine）；桌面 `GEngine MCP 一键启动.lnk` 存在，TargetPath=`<安装目录>\启动MCP服务.bat`、WorkingDirectory=`<安装目录>`、IconLocation=`<安装目录>\bin\GEEditor.exe,0`。
-   - `HKCU\Software\GEngine` 与卸载项（DisplayName `GEngine 4.1.0`、DisplayVersion `4.1.0`、Publisher `GEngine`）正确写入。
-3. **可选 CLI 组件实测（2026-12-21）**：
-   - 勾选 CLI：`GEngine-Setup-4.1.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=<tmp>\Install /COMPONENTS=core,cli,examples /TASKS=` 退出码 0；`bin\GEngine-CLI.exe`、`bin\gengine.cmd` 存在，HKCU `Environment\Path` 已追加 `<tmp>\Install\bin`；在新终端运行 `gengine --version` 输出 `GEngine-CLI 4.1.0` 与 `引擎版本: 4.1.0`。
-   - 卸载该安装：退出码 0，`<tmp>\Install` 完整删除，HKCU PATH 精确恢复为安装前内容。
-   - 取消 CLI：`/COMPONENTS=core,examples` 安装后 `bin\GEngine-CLI.exe` 与 `bin\gengine.cmd` 均不存在，PATH 未被修改；`GEEditor.exe --version` 仍为 `4.1.0`。
-4. 功能验证（均从安装目录运行）：
-   - `bin\GEEditor.exe --version` 与 `bin\GERuntime.exe --version` 均输出 `GEngine v4.1.0 - 游戏引擎，难点消失`。
-   - `bin\GEEditor.exe --headless --run-tests templates`：**4/4 PASS**（包括 `ProjectTemplate::ListTemplates/CreateProject`、模板无头运行），证明安装目录引擎根识别与模板创建正常。
-   - 新增能力在安装目录实测：`bin\GEEditor.exe --project templates\fps_target --headless --run-lua probe.lua --with-scene` 成功加载真实场景（`root=true nodes=91`），带 UTF-8 BOM 的脚本正常执行，`math.atan2(1,1)=0.785`、全局 `unpack` 可用（`INSTALL_PROBE`，退出码 0）；安装目录 `docs\MCP使用手册.md` 已包含 `lua_eval` 的 `load_scene`/`frames` 说明。
-   - `.mcp.json` 指向本机 Python 3.12.10 与安装目录 `tools\mcp\ge_mcp.py`；从其他工作目录运行 `scripts\install_mcp.ps1 -SmokeTest -Force` 与 `安装MCP.bat` 均成功，`engine_info` 返回 `engine_root=<安装目录>`、`editor=<安装目录>\bin\GEEditor.exe`、`version=4.1.0`。
-   - 捆绑 Python：`python\python.exe` 为 3.12.10；`-PythonExe <安装目录>\python\python.exe -SmokeTest -Force` 成功（stdio），`GE_PYTHON=<安装目录>\python\python.exe` 时 HTTP 服务由 `python\pythonw.exe` 启动并通过 `/health`。
-   - `启动MCP服务.bat` / `停止MCP服务.bat`（`< nul` 跳过 pause）：`http://127.0.0.1:8765/health` 返回 200 且 `engine_root` 为安装目录，`/info` 正常，停止后端口关闭。
-   - **桌面“GEngine MCP 一键启动”快捷方式实测**：勾选 MCP 组件并安装后，桌面出现 `GEngine MCP 一键启动.lnk`；通过 Shell 执行该 `.lnk`，等待后 `GET http://127.0.0.1:8765/health` 返回 200 且 `engine_root=<安装目录>`、`editor=<安装目录>\bin\GEEditor.exe`；运行 `start_mcp_http.ps1 -Stop` 后端口关闭，服务于下次双击时重新拉起。
-   - **未勾选 MCP 组件实测**：`/COMPONENTS=core,examples,python`（即使命令行仍传入 `desktopmcpicon,mcp_stdio`）安装后，桌面没有 `GEngine MCP 一键启动.lnk`，也没有 `启动MCP服务.bat`、`tools\mcp`、`.mcp.json` 与开始菜单 MCP 项；桌面 `GEngine.lnk`（勾选 `desktopicon` 时）正常创建。
-5. 静默卸载：`unins000.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART` 退出码 0；安装目录（含运行期生成的 `.mcp.json`、`build_agent\`、`logs\`、`user_settings.json`、`editor_layout.ini`）被完整删除，开始菜单组、桌面 `GEngine.lnk` / `GEngine MCP 一键启动.lnk`、`HKCU\Software\GEngine` 与卸载注册项均不存在。
-6. 向导 GUI 实测（界面布局沿用 2026-12-20 对同版式安装向导的逐页截图核对；本次 4.1.0 新增组件页 CLI 选项，并重新实测静默安装/卸载/快捷方式与功能）：
-   - 完整装（默认勾选 MCP）：截图确认欢迎、许可协议、选择安装目录、选择组件、附加任务、准备安装、安装进度、完成页全部中文显示正常，无乱码；附加任务页“MCP 组件”分组下同时显示并默认勾选“安装时自动配置 stdio MCP”与“在桌面创建‘GEngine MCP 一键启动’快捷方式”（`build_agent\installer\gui\10_tasks_mcp_selected.png`）；完成页默认勾选“立即启动 GEngine 编辑器”，点击完成后安装目录 `bin\GEEditor.exe` 正常启动并显示欢迎页，桌面出现 `GEngine MCP 一键启动.lnk`（TargetPath=`<安装目录>\启动MCP服务.bat`）；卸载后该快捷方式被清理。
-   - 自定义装（取消勾选 MCP 组件）：组件页切换为“自定义安装”并取消勾选 `MCP AI 开发支持` 后，附加任务页只剩“附加任务”分组（开始菜单/桌面快捷方式），不显示 MCP 分组及“GEngine MCP 一键启动”勾选项（`build_agent\installer\gui\14_tasks_mcp_hidden.png`）。
+   - 退出码 0；`HKCU` 卸载项显示 `GEngine 4.2.0` / `4.2.0`。
+   - 根目录安装 4 个 MCP 脚本：`安装MCP.bat`、`启动MCP服务.bat`、`停止MCP服务.bat`、`查看MCP状态.bat`（4.2.0 新增补装）。
+3. **可选 CLI 组件实测**：
+   - 勾选 CLI 安装后 `bin\GEngine-CLI.exe`、`bin\gengine.cmd` 存在；`GEngine-CLI.exe --version` 输出 `GEngine-CLI 4.2.0` 与 `引擎版本: 4.2.0`。
+   - `GEEditor.exe --version` / `GERuntime.exe --version` 均输出 `GEngine v4.2.0 - 游戏引擎，难点消失`。
+4. **MCP 实测**：
+   - 安装目录 `.mcp.json` 指向本机 Python 3.12 与安装目录 `tools\mcp\ge_mcp.py`；运行安装目录 `scripts\install_mcp.ps1 -Client doubao -DryRun -SmokeTest` 通过，`engine_info` 返回 `engine_root=<安装目录>`、`editor=<安装目录>\bin\GEEditor.exe`、`version=4.2.0`。
+   - AI 面板同款启动方式（`RunProcessHidden(..., containInJob=false)` 调用 `start_mcp_http.ps1`）实测：脚本返回后 `pythonw` 服务继续存活，等待 7 秒后 `GET /health` 仍返回 200 且心跳持续刷新；`start_mcp_http.ps1 -Stop` 可正常停止并清理状态文件。
+5. 主题切换回归：150% UI 缩放下连续重复应用主题 7 次后，`WindowMinSize`、`WindowPadding`、`WindowBorderHoverPadding` 保持不变；离屏截图确认深色/浅色主题下工具栏与状态栏高度正常、无黑色遮挡层；欢迎页已无「快速进入」入口。
+
+> 历史 4.1.0 的完整安装/卸载/GUI 验证记录保留在 CHANGELOG 4.1.0 条目与 git 历史中。
 
 ## 已知限制
 

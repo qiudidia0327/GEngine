@@ -180,7 +180,7 @@
 - `beginner.sheet_start_actions_and_serialization` / `sheet_key_events` / `sheet_timer_near_and_destroy` / `sheet_bad_parameters_warn_without_crashing`
 - `beginner.accent_color_override`
 
-## 9. 4.1.0 操作与 UI 人性化打磨（`src/editor/shell`、`src/editor/ui`、`src/editor/welcome`）
+## 9. 4.2.0 操作与 UI 人性化打磨（`src/editor/shell`、`src/editor/ui`、`src/editor/welcome`）
 
 ### 9.1 十个工作区标签栏与响应式
 - 顶栏工作区标签按 `Workspace` 枚举索引直接取图标（`ui::WorkspaceIcon(i)`，10 项表 + 越界保护），修复旧实现 `i % 6` 导致的图标错位。

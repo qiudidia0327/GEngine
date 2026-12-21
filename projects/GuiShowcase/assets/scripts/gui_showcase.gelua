@@ -37,7 +37,7 @@ local function build()
   ge.gui.set_align(header, "start", "center")
 
   label(header, "GEngine GUI", 24, CYAN, "Brand")
-  label(header, "ECS 驱动的自定义 Retained UI 框架 · v4.1", 13, MUTED, "BrandSub")
+  label(header, "ECS 驱动的自定义 Retained UI 框架 · v4.2", 13, MUTED, "BrandSub")
 
   local spacer = ge.gui.panel(header, "Spacer")
   ge.gui.set_layout(spacer, "none", 0, 0)
@@ -141,7 +141,7 @@ local function build()
     if i % 4 == 0 then ge.gui.set_variant(item, "primary") end
   end
 
-  label(main, "GUI 4.1 · 全部界面由 ge.gui.* 在运行时创建，不依赖编辑器 ImGui", 11, MUTED, "Footer")
+  label(main, "GUI 4.2 · 全部界面由 ge.gui.* 在运行时创建，不依赖编辑器 ImGui", 11, MUTED, "Footer")
 end
 
 function OnStart(self)

@@ -1,4 +1,4 @@
-# GEngine 4.1.0 animation module fragment.
+# GEngine 4.2.0 animation module fragment.
 # Owned by the animation editor + runtime animation system subagent.
 # Appends sources to the existing engine targets (targets are created before
 # cmake/modules/*.cmake are included in the root CMakeLists.txt).

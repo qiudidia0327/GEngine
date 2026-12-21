@@ -209,7 +209,7 @@ def main():
     project = {
         "format_version": 1,
         "name": "Neon Breaker",
-        "engine_version": "4.1.0",
+        "engine_version": "4.2.0",
         "template": "neon_breaker",
         "description": "NEON BREAKER：3D 霓虹打砖块（固定斜视角 + 发射光球 + 连击/关卡/自动演示 + HUD）",
         "start_scene": "assets/scenes/main.gescene",

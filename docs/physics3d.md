@@ -1,4 +1,4 @@
-# GEngine 4.1 3D 物理模块（Physics3D）
+# GEngine 4.2 3D 物理模块（Physics3D）
 
 自研轻量纯 CPU 3D 物理，无第三方依赖。与 2D 物理（Box2D，`Physics2D`）并存，由
 `SceneModule::OnFixedUpdate` 在 `Physics2D::Step` 之后调用

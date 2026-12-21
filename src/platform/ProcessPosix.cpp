@@ -26,7 +26,7 @@ double PeakMemoryMb() {
 }
 
 ProcessResult RunProcessHidden(const std::string&, const std::vector<std::string>&,
-                               const std::string&, int, bool) {
+                               const std::string&, int, bool, bool) {
     ProcessResult result;
     result.error = "RunProcessHidden is not implemented on this platform (reserved)";
     return result;
