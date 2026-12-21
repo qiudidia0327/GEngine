@@ -1,6 +1,6 @@
 # VeeStudio 官网 · GEngine 4.0
 
-GEngine 4.0.0 的官方门户，单文件 + 本地静态资源，通过 **GitHub Pages** 发布在 `https://qiudidia0327.github.io/GEngine/`（`gh-pages` 分支托管，纯静态无构建依赖）。
+GEngine 4.0.0 的官方门户，单文件 + 本地静态资源，通过 **GitHub Pages** 发布在 `https://qiudidia0327.github.io/`（`gh-pages` 分支托管，纯静态无构建依赖）。
 
 ## 页面
 
@@ -37,8 +37,8 @@ python -m http.server 8080 --directory website
 
 官网与文档中心整体托管在 GitHub Pages：
 
-- 线上地址：`https://qiudidia0327.github.io/GEngine/`
-- 文档中心：`https://qiudidia0327.github.io/GEngine/docs.html`
+- 线上地址：`https://qiudidia0327.github.io/`
+- 文档中心：`https://qiudidia0327.github.io/docs.html`
 - 发布分支：`gh-pages`（内容为 `website/` 目录，含 `.nojekyll`）
 
 更新站点时，在 `main` 分支修改 `website/` 并提交，然后用 `git subtree split --prefix=website -b gh-pages` 重建发布分支并推送：
