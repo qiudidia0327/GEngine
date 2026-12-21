@@ -219,7 +219,7 @@ def main():
             seen_slugs.add(slug)
     groups = [list(g) for g in GROUPS]
     if extra_items:
-        groups.insert(2, ("GEngine 4.1 新功能", extra_items))
+        groups.insert(2, ("GEngine 4.2 新功能", extra_items))
     # discover any remaining docs not listed
     listed = {f for _, items in groups for f, *_ in items}
     remaining = []
@@ -258,7 +258,7 @@ def main():
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>官方文档 · VeeStudio GEngine 4.1</title>
+<title>官方文档 · VeeStudio GEngine 4.2</title>
 <meta name="description" content="VeeStudio GEngine 官方文档：快速开始、动画/音效/瓦片地图/物理/光照、Lua API、蓝图、AI、MCP、CLI、性能与打包发布。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235eead4'/%3E%3Cstop offset='.5' stop-color='%2360a5fa'/%3E%3Cstop offset='1' stop-color='%23f472b6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b0e1a'/%3E%3Cpath d='M14 18l14 30 8-16 8 16 6-30' fill='none' stroke='url(%23g)' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Sora:wght@400;600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -324,7 +324,7 @@ a{{color:#8fd8ff;text-decoration:none}} a:hover{{text-decoration:underline}}
 <body>
 <header class="top"><div class="top-in">
   <button class="menu-btn" id="menuBtn">☰</button>
-  <a class="brand" href="index.html"><svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5eead4"/><stop offset=".5" stop-color="#60a5fa"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs><rect width="64" height="64" rx="17" fill="#0d1226" stroke="rgba(255,255,255,.14)"/><path d="M13 17l14 31 9-18 8 18 7-31" stroke="url(#lg)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49" cy="15" r="3" fill="#5eead4"/></svg>VeeStudio <small>GEngine 4.1 文档</small></a>
+  <a class="brand" href="index.html"><svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5eead4"/><stop offset=".5" stop-color="#60a5fa"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs><rect width="64" height="64" rx="17" fill="#0d1226" stroke="rgba(255,255,255,.14)"/><path d="M13 17l14 31 9-18 8 18 7-31" stroke="url(#lg)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49" cy="15" r="3" fill="#5eead4"/></svg>VeeStudio <small>GEngine 4.2 文档</small></a>
   <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="searchInput" type="search" placeholder="搜索文档，例如：动画 / MCP / Lua / 导出…" autocomplete="off"><div class="search-results" id="searchResults"></div></div>
   <a class="back" href="index.html">← 返回官网</a>
 </div></header>
@@ -333,9 +333,9 @@ a{{color:#8fd8ff;text-decoration:none}} a:hover{{text-decoration:underline}}
     {sidebar_html}
   </aside>
   <main class="main">
-    <div class="doc-head"><div class="crumb" id="crumb">GEngine 4.1 · 官方文档</div><h1 id="docTitle">快速开始</h1><p id="docDesc"></p><div class="doc-meta" id="docMeta"></div></div>
+    <div class="doc-head"><div class="crumb" id="crumb">GEngine 4.2 · 官方文档</div><h1 id="docTitle">快速开始</h1><p id="docDesc"></p><div class="doc-meta" id="docMeta"></div></div>
     <article class="article" id="article"></article>
-    <div class="footer-note">VeeStudio · GEngine 4.1.0 官方文档 · 文档内容来自仓库 <code>docs/</code>，随版本持续更新。遇到问题请前往 <a href="index.html#feedback">反馈中心</a> 或 GitHub Issues。</div>
+    <div class="footer-note">VeeStudio · GEngine 4.2.0 官方文档 · 文档内容来自仓库 <code>docs/</code>，随版本持续更新。遇到问题请前往 <a href="index.html#feedback">反馈中心</a> 或 GitHub Issues。</div>
   </main>
 </div>
 <script>
@@ -353,7 +353,7 @@ function openDoc(slug, push) {{
   article.innerHTML = d.html;
   document.querySelectorAll('.nav-doc').forEach(a => a.classList.toggle('active', a.dataset.slug === d.slug));
   document.getElementById('sidebar').classList.remove('open');
-  document.title = d.title + ' · VeeStudio GEngine 4.1 文档';
+  document.title = d.title + ' · VeeStudio GEngine 4.2 文档';
   if (push !== false && location.hash !== '#' + d.slug) history.replaceState(null, '', '#' + d.slug);
   window.scrollTo({{top:0, behavior:'instant'}});
   bindCopyButtons();
