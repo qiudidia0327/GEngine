@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 3D physics module editor hooks.
+// GEngine 4.1 3D physics module editor hooks.
 // Called by EditorModules.cpp at the end of editor initialization.
 
 namespace ge {

@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 tile map component registration hook.
+// GEngine 4.1 tile map component registration hook.
 //
 // TileMapComponent itself is registered by ComponentRegistry::RegisterBuiltins() when
 // GE_TILEMAP_COMPONENT_V2 is defined (the registry routes JSON through

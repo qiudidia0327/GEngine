@@ -139,40 +139,40 @@ ImVec4 g_accentRgb(0.306f, 0.533f, 0.780f, 1.0f);
 bool GodotTheme::IsLightTheme() { return g_lightTheme; }
 void GodotTheme::SetLightTheme(bool light) { g_lightTheme = light; }
 
-ImVec4 GodotTheme::BaseColor() { return g_lightTheme ? Hex(0xe9edf3) : Hex(0x1b2027); }
-ImVec4 GodotTheme::PanelColor() { return g_lightTheme ? Hex(0xf7f9fc) : Hex(0x232a33); }
-ImVec4 GodotTheme::PanelHeaderColor() { return g_lightTheme ? Hex(0xe1e7f0) : Hex(0x2b3542); }
+ImVec4 GodotTheme::BaseColor() { return g_lightTheme ? Hex(0xe9edf3) : Hex(0x080c14); }
+ImVec4 GodotTheme::PanelColor() { return g_lightTheme ? Hex(0xf7f9fc) : Hex(0x0d1420); }
+ImVec4 GodotTheme::PanelHeaderColor() { return g_lightTheme ? Hex(0xe1e7f0) : Hex(0x152033); }
 ImVec4 GodotTheme::AccentColor() {
     if (g_accentOverride) return g_accentRgb;
-    return g_lightTheme ? Hex(0x3b78bf) : Hex(0x4e88c7);
+    return g_lightTheme ? Hex(0x1d7fa6) : Hex(0x39d3ff);
 }
 ImVec4 GodotTheme::AccentHover() {
     if (g_accentOverride) return MixRgb(g_accentRgb, ImVec4(1, 1, 1, 1), 0.18f);
-    return g_lightTheme ? Hex(0x4a88d2) : Hex(0x5f99da);
+    return g_lightTheme ? Hex(0x2c95bd) : Hex(0x63ddff);
 }
 ImVec4 GodotTheme::AccentActive() {
     if (g_accentOverride) return MixRgb(g_accentRgb, ImVec4(0, 0, 0, 1), 0.22f);
-    return g_lightTheme ? Hex(0x2f66a8) : Hex(0x3f76b3);
+    return g_lightTheme ? Hex(0x166a8c) : Hex(0x1fb4e0);
 }
-ImVec4 GodotTheme::TextColor() { return g_lightTheme ? Hex(0x1d2633) : Hex(0xdde5f0); }
-ImVec4 GodotTheme::TextDimColor() { return g_lightTheme ? Hex(0x5c6b7e) : Hex(0x93a0b3); }
-ImVec4 GodotTheme::BorderColor() { return g_lightTheme ? Hex(0xb9c4d2) : Hex(0x0e1218); }
-ImVec4 GodotTheme::SuccessColor() { return g_lightTheme ? Hex(0x2f9e55) : Hex(0x6fbf73); }
-ImVec4 GodotTheme::WarnColor() { return g_lightTheme ? Hex(0xb97a16) : Hex(0xe6b654); }
-ImVec4 GodotTheme::ErrorColor() { return g_lightTheme ? Hex(0xc7384a) : Hex(0xe8737c); }
+ImVec4 GodotTheme::TextColor() { return g_lightTheme ? Hex(0x1d2633) : Hex(0xd7e2f0); }
+ImVec4 GodotTheme::TextDimColor() { return g_lightTheme ? Hex(0x5c6b7e) : Hex(0x6b7a90); }
+ImVec4 GodotTheme::BorderColor() { return g_lightTheme ? Hex(0xb9c4d2) : Hex(0x1e2a3d); }
+ImVec4 GodotTheme::SuccessColor() { return g_lightTheme ? Hex(0x2f9e55) : Hex(0x3ddc97); }
+ImVec4 GodotTheme::WarnColor() { return g_lightTheme ? Hex(0xb97a16) : Hex(0xffb454); }
+ImVec4 GodotTheme::ErrorColor() { return g_lightTheme ? Hex(0xc7384a) : Hex(0xff5d6c); }
 ImVec4 GodotTheme::SelectionColor() {
     if (g_accentOverride) return WithAlpha(g_accentRgb, g_lightTheme ? 0.24f : 0.32f);
     return g_lightTheme ? Hex(0x3b78bf, 0.22f) : Hex(0x4e88c7, 0.32f);
 }
-ImVec4 GodotTheme::SeparatorColor() { return g_lightTheme ? Hex(0xcfd8e4) : Hex(0x2c3644); }
-ImVec4 GodotTheme::PanelAltColor() { return g_lightTheme ? Hex(0xeef2f8) : Hex(0x19202a); }
-ImVec4 GodotTheme::HoverColor() { return g_lightTheme ? Hex(0xe4eaf3) : Hex(0x303c4b); }
+ImVec4 GodotTheme::SeparatorColor() { return g_lightTheme ? Hex(0xcfd8e4) : Hex(0x1e2a3d); }
+ImVec4 GodotTheme::PanelAltColor() { return g_lightTheme ? Hex(0xeef2f8) : Hex(0x0b111b); }
+ImVec4 GodotTheme::HoverColor() { return g_lightTheme ? Hex(0xe4eaf3) : Hex(0x17243a); }
 ImVec4 GodotTheme::AccentTextColor() {
     if (g_accentOverride) {
         return g_lightTheme ? MixRgb(g_accentRgb, ImVec4(0, 0, 0, 1), 0.25f)
                             : MixRgb(g_accentRgb, ImVec4(1, 1, 1, 1), 0.32f);
     }
-    return g_lightTheme ? Hex(0x255f9f) : Hex(0x7db1ee);
+    return g_lightTheme ? Hex(0x166a8c) : Hex(0x7fe9ff);
 }
 
 void GodotTheme::SetAccentColor(const ImVec4& rgb) {
@@ -262,18 +262,18 @@ void GodotTheme::Apply(float uiScale) {
     colors[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);
     colors[ImGuiCol_PopupBg] =
         light ? ImVec4(PanelColor().x, PanelColor().y, PanelColor().z, 0.99f)
-              : ImVec4(0.145f, 0.184f, 0.235f, 0.985f);
+              : ImVec4(0.051f, 0.078f, 0.125f, 0.985f);
     colors[ImGuiCol_Border] = BorderColor();
     colors[ImGuiCol_FrameBg] = PanelAltColor();
-    colors[ImGuiCol_FrameBgHovered] = light ? Hex(0xe3eaf4) : Hex(0x283341);
-    colors[ImGuiCol_FrameBgActive] = light ? Hex(0xd3deec) : Hex(0x2f3c4d);
+    colors[ImGuiCol_FrameBgHovered] = light ? Hex(0xe3eaf4) : Hex(0x12203a);
+    colors[ImGuiCol_FrameBgActive] = light ? Hex(0xd3deec) : Hex(0x162842);
     colors[ImGuiCol_TitleBg] = BaseColor();
     colors[ImGuiCol_TitleBgActive] = PanelHeaderColor();
     colors[ImGuiCol_TitleBgCollapsed] = BaseColor();
     colors[ImGuiCol_MenuBarBg] = BaseColor();
     colors[ImGuiCol_ScrollbarBg] = ImVec4(0, 0, 0, 0);
-    colors[ImGuiCol_ScrollbarGrab] = light ? Hex(0xb3bed0) : Hex(0x3a4656);
-    colors[ImGuiCol_ScrollbarGrabHovered] = light ? Hex(0x9aa9bf) : Hex(0x4c5c70);
+    colors[ImGuiCol_ScrollbarGrab] = light ? Hex(0xb3bed0) : Hex(0x223149);
+    colors[ImGuiCol_ScrollbarGrabHovered] = light ? Hex(0x9aa9bf) : Hex(0x314866);
     colors[ImGuiCol_ScrollbarGrabActive] = AccentColor();
     colors[ImGuiCol_CheckMark] = AccentHover();
     colors[ImGuiCol_SliderGrab] = AccentColor();

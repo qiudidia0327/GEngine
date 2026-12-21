@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 tile map project data model.
+// GEngine 4.1 tile map project data model.
 //
 // .getilemap is a JSON document ("format": "GEngine.TileMap", format_version 1) describing a
 // tile grid, one or more atlas tilesets, ordered layers (row-major int gid arrays, 0 = empty),

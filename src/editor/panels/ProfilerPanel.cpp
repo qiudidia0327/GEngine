@@ -1,4 +1,4 @@
-// GEngine 4.0 Profiler editor panel (ge_editor).
+// GEngine 4.1 Profiler editor panel (ge_editor).
 // DrawProfilerPanel(EditorContext&) is called from EditorShell::OnRender inside
 // namespace ge::editor. The matching declaration lives in ProfilerPanel.h; this translation
 // unit is intentionally self-contained (it does not include its own header) so the build never

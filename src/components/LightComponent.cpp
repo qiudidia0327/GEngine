@@ -51,7 +51,7 @@ void WriteLightComponentFields(const LightComponent& light, nlohmann::json& j) {
     // Legacy v2.8.1 field: kept independent so radius-only edits round-trip exactly.
     j["radius"] = light.radius;
 
-    // GEngine 4.0 V2 keys.
+    // GEngine 4.1 V2 keys.
     j["enabled"] = light.enabled;
     j["range"] = light.range;
     j["innerConeDeg"] = light.innerConeDeg;

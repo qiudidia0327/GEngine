@@ -40,7 +40,7 @@
 #include "editor/code_editor/MultiTabCodeEditor.h"
 #endif
 
-// GEngine 4.0 workspace modules. Each module exposes RegisterXxxWorkspace(EditorShell&),
+// GEngine 4.1 workspace modules. Each module exposes RegisterXxxWorkspace(EditorShell&),
 // installs its own workspaceContent slot / save handler / shortcuts, and is linked in via
 // its cmake/modules/<module>.cmake fragment. Missing headers simply disable the workspace.
 #if __has_include("editor/anim_editor/AnimationEditor.h")
@@ -441,7 +441,7 @@ public:
             };
         }
 #endif
-        // ---- GEngine 4.0 workspace modules (animation / audio lab / tile map) ----
+        // ---- GEngine 4.1 workspace modules (animation / audio lab / tile map) ----
 #if defined(GE_HAS_ANIM_EDITOR) && GE_HAS_ANIM_EDITOR
         RegisterAnimationWorkspace(*m_shell);
 #endif

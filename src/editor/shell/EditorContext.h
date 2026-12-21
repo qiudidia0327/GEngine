@@ -32,9 +32,9 @@ enum class Workspace : int {
     Script = 4,
     AI = 5,
     Sheet = 6, // GESheet 事件表：当…就… 表单式逻辑编辑（新手无需蓝图）
-    Animation = 7, // GEngine 4.0: 动画编辑器（时间轴 / 关键帧 / 缓动 / 精灵帧与节点属性轨道）
-    AudioLab = 8,  // GEngine 4.0: 音效创作编辑器（波形 / 包络 / 频率 / 噪声 / 音序器 / 导出 WAV）
-    TileMap = 9,   // GEngine 4.0: 瓦片地图创作器（图块 / 笔刷 / 图层 / 碰撞 / 地图工程浏览）
+    Animation = 7, // GEngine 4.1: 动画编辑器（时间轴 / 关键帧 / 缓动 / 精灵帧与节点属性轨道）
+    AudioLab = 8,  // GEngine 4.1: 音效创作编辑器（波形 / 包络 / 频率 / 噪声 / 音序器 / 导出 WAV）
+    TileMap = 9,   // GEngine 4.1: 瓦片地图创作器（图块 / 笔刷 / 图层 / 碰撞 / 地图工程浏览）
     Count = 10,
 };
 

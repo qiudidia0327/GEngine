@@ -51,7 +51,7 @@ PROTOCOL_VERSION = "2024-11-05"
 MAX_OUTPUT_CHARS = 30000
 MAX_LOG_TAIL = 20000
 
-# ---- runtime status / activity protocol (GEngine 4.0 AI module) ----------
+# ---- runtime status / activity protocol (GEngine 4.1.0 AI module) ----------
 # <repoRoot>/logs/mcp_status/<pid>.json   one live server per process
 # <repoRoot>/logs/mcp_activity.jsonl      append-only event stream (rotated at 5MB)
 STATUS_DIR_NAME = "mcp_status"

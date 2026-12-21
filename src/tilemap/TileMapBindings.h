@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 tile map Lua bindings.
+// GEngine 4.1 tile map Lua bindings.
 // Called from LuaBindings.cpp when tilemap/TileMapBindings.h is present:
 //   ge::RegisterTileMapBindings(ge, vm);
 // `ge` is the global Lua table (sol::table), `vm` is the owning LuaVM.

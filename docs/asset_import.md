@@ -1,4 +1,4 @@
-# GEngine 4.0 资源导入增强（Asset Import v4）
+# GEngine 4.1 资源导入增强（Asset Import v4）
 
 模块负责人：资源导入增强子模块。对应测试套件 `import4`（`tests/unit/TestImportV4.cpp`）。
 

@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 lightweight self-contained 3D physics (pure CPU, no third-party dependency).
+// GEngine 4.1 lightweight self-contained 3D physics (pure CPU, no third-party dependency).
 //
 // The singleton is driven by SceneModule::OnFixedUpdate via Physics3D::Get().Step(scene, dt).
 // Bodies are lazily created/synced from Node components each step, so the module works without

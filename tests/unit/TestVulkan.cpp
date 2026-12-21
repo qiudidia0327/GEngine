@@ -134,5 +134,5 @@ GE_TEST(vulkan, context_stubs_are_inert_in_headless) {
     GE_CHECK(spriteRenderer.LastDrawCalls() >= 0);
 
     // Version bumped for the Vulkan backend milestone.
-    GE_CHECK_EQ(std::string(kEngineVersion), std::string("4.0.0"));
+    GE_CHECK_EQ(std::string(kEngineVersion), std::string("4.1.0"));
 }

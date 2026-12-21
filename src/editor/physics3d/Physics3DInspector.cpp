@@ -1,4 +1,4 @@
-// GEngine 4.0 3D physics component inspectors.
+// GEngine 4.1 3D physics component inspectors.
 // Registered through RegisterComponentInspector; edits are undoable via
 // ctx.sceneEditor->ApplyComponentJson(node, &component, before, after, desc).
 

@@ -285,15 +285,39 @@ void DrawIcon(ImDrawList* dl, Icon icon, const ImVec2& c, float size, ImU32 col)
             break;
         }
         case Icon::Grid:
-            // 3x3 tile grid.
+            // 3x3 tile grid. NOTE: the inner loop variable must not be named `col`, or it
+            // shadows the ImU32 color parameter and renders every rect as a near-black pixel.
             for (int row = 0; row < 3; ++row) {
-                for (int col = 0; col < 3; ++col) {
-                    const float x0 = -0.82f + col * 0.58f;
+                for (int cell = 0; cell < 3; ++cell) {
+                    const float x0 = -0.82f + cell * 0.58f;
                     const float y0 = -0.82f + row * 0.58f;
-                    dl->AddRect(P(x0, y0), P(x0 + 0.42f, y0 + 0.42f), col, r * 0.08f, 0, t);
+                    dl->AddRectFilled(P(x0 + 0.06f, y0 + 0.06f), P(x0 + 0.36f, y0 + 0.36f), col,
+                                      r * 0.08f);
                 }
             }
             break;
+        case Icon::Map: {
+            // Folded three-panel map with a location pin — readable at toolbar/card sizes.
+            const ImVec2 p0(-0.90f, -0.52f);
+            const ImVec2 p1(-0.32f, -0.72f);
+            const ImVec2 p2(0.30f, -0.52f);
+            const ImVec2 p3(0.90f, -0.72f);
+            const ImVec2 p4(0.90f, 0.52f);
+            const ImVec2 p5(0.30f, 0.72f);
+            const ImVec2 p6(-0.32f, 0.52f);
+            const ImVec2 p7(-0.90f, 0.72f);
+            dl->AddQuadFilled(P(p0.x, p0.y), P(p1.x, p1.y), P(p6.x, p6.y), P(p7.x, p7.y), col);
+            dl->AddQuadFilled(P(p1.x, p1.y), P(p2.x, p2.y), P(p5.x, p5.y), P(p6.x, p6.y),
+                              col);
+            dl->AddQuadFilled(P(p2.x, p2.y), P(p3.x, p3.y), P(p4.x, p4.y), P(p5.x, p5.y),
+                              col);
+            dl->AddLine(P(p1.x, p1.y), P(p1.x, p6.y), IM_COL32(11, 15, 24, 95), t * 0.8f);
+            dl->AddLine(P(p2.x, p2.y), P(p2.x, p5.y), IM_COL32(11, 15, 24, 95), t * 0.8f);
+            // pin cutout
+            dl->AddCircleFilled(P(0.18f, -0.02f), r * 0.30f, IM_COL32(11, 15, 24, 235), 20);
+            dl->AddCircleFilled(P(0.18f, -0.02f), r * 0.13f, col, 16);
+            break;
+        }
         default:
             dl->AddCircleFilled(c, r * 0.45f, col);
             break;
@@ -454,7 +478,7 @@ std::string EllipsizeText(const std::string& text, float maxWidth) {
 Icon WorkspaceIcon(int workspaceIndex) {
     static const Icon kIcons[kWorkspaceIconCount] = {
         Icon::Scene, Icon::Image, Icon::Cube, Icon::Blueprint, Icon::Script,
-        Icon::Sparkle, Icon::Check, Icon::Play, Icon::Audio, Icon::Grid};
+        Icon::Sparkle, Icon::Check, Icon::Play, Icon::Audio, Icon::Map};
     static_assert(static_cast<int>(Workspace::Count) == kWorkspaceIconCount,
                   "Workspace enum count must match the workspace icon table");
     if (workspaceIndex < 0 || workspaceIndex >= kWorkspaceIconCount) return Icon::Dot;

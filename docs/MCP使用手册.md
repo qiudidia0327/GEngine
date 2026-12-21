@@ -289,7 +289,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<引擎根>\scripts\start_m
 
 > 用 GEngine 连接器的 `engine_info` 看看引擎状态
 
-返回里有 `"engine_version": "4.0.0"` 和 `"engine_root"` 即成功。
+返回里有 `"engine_version": "4.1.0"` 和 `"engine_root"` 即成功。
 
 **注意事项**
 
@@ -320,7 +320,7 @@ $in += "`n" + '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"e
 $in | & "<python.exe>" "<引擎根>\tools\mcp\ge_mcp.py"
 ```
 
-返回里能看到 `ge-engine`、22 个工具名，以及 `engine_info` 里的 `engine_root`、`engine_version`（当前为 `4.0.0`）即 OK。
+返回里能看到 `ge-engine`、22 个工具名，以及 `engine_info` 里的 `engine_root`、`engine_version`（当前为 `4.1.0`）即 OK。
 
 在 AI 客户端里也可以直接说一句验证：
 

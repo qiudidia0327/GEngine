@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 3D physics Lua bindings (ge.physics3d.*).
+// GEngine 4.1 3D physics Lua bindings (ge.physics3d.*).
 // Called by LuaBindings.cpp at the end of RegisterLuaBindings.
 
 #include <sol/sol.hpp>

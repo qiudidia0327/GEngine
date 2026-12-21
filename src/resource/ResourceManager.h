@@ -142,6 +142,9 @@ private:
 
     mutable std::mutex m_mutex;
     std::unordered_map<std::string, std::unique_ptr<Resource>> m_cache;
+    // Resources detached from the cache while external ResourceHandles still reference them
+    // (e.g. a Shutdown/Clear during project switch). Freed when the last handle releases.
+    std::unordered_map<Resource*, std::unique_ptr<Resource>> m_orphans;
     std::unordered_map<std::string, int64_t> m_modTimes;
     std::vector<ReloadListener> m_reloadListeners;
     std::string m_baseDir;

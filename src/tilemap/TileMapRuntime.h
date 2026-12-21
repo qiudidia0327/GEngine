@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 tile map runtime renderer.
+// GEngine 4.1 tile map runtime renderer.
 //
 // DrawScene renders every active TileMapComponent in the scene:
 //   - legacy columns/rows/tiles string grids (whole-texture sprites),

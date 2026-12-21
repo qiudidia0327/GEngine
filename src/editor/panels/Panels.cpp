@@ -210,7 +210,7 @@ bool DragVec3Row(const char* label, Vec3& value, float speed) {
 // Inspector editor for one component: fields are edited live and the change is recorded as one
 // undoable ApplyComponentJson command when the widget interaction ends.
 void DrawComponentEditor(EditorContext& ctx, Node* node, Component* component) {
-    // GEngine 4.0 modules may provide their own inspector for their component classes
+    // GEngine 4.1 modules may provide their own inspector for their component classes
     // (registered from RegisterXxxWorkspace via RegisterComponentInspector).
     if (component != nullptr && DrawRegisteredComponentInspector(ctx, node, *component)) return;
     SceneEditor* editor = ctx.sceneEditor;

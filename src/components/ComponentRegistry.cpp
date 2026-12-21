@@ -15,7 +15,7 @@
 #include "core/ErrorCode.h"
 #include "log/Logger.h"
 
-// GEngine 4.0 optional modules: each module owns a RegisterXxxComponents(ComponentRegistry&)
+// GEngine 4.1 optional modules: each module owns a RegisterXxxComponents(ComponentRegistry&)
 // entry point and self-registers its components (factory + JSON round-trip).
 #if __has_include("animation/AnimationComponents.h")
 #include "animation/AnimationComponents.h"
@@ -177,7 +177,7 @@ void ComponentRegistry::RegisterBuiltins() {
 
     // ---- TileMapComponent ----
 #ifdef GE_TILEMAP_COMPONENT_V2
-    // GEngine 4.0 tile map module: TileMapComponent.cpp owns the full JSON (map project
+    // GEngine 4.1 tile map module: TileMapComponent.cpp owns the full JSON (map project
     // reference, layers, collision flags, legacy rows/cols/tiles round-trip).
     Register(
         "TileMapComponent", [] { return std::make_unique<TileMapComponent>(); },
@@ -287,7 +287,7 @@ void ComponentRegistry::RegisterBuiltins() {
 
     // ---- LightComponent ----
 #ifdef GE_LIGHT_COMPONENT_V2
-    // GEngine 4.0 lighting module: LightComponent.cpp owns the extended JSON (spot lights,
+    // GEngine 4.1 lighting module: LightComponent.cpp owns the extended JSON (spot lights,
     // shadows, range/attenuation, ambient/exposure presets).
     Register(
         "LightComponent", [] { return std::make_unique<LightComponent>(); },
@@ -519,7 +519,7 @@ void ComponentRegistry::RegisterBuiltins() {
             }
         });
 
-    // ---- GEngine 4.0 module components ----
+    // ---- GEngine 4.1 module components ----
 #if defined(GE_HAS_ANIMATION_COMPONENTS) && GE_HAS_ANIMATION_COMPONENTS
     RegisterAnimationComponents(*this);
 #endif

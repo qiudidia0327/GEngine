@@ -443,7 +443,7 @@ bool Profiler::ExportSummaryJson(const std::string& path) const {
     os << "{\n";
     os << "  \"format\": \"gengine-profiler-summary/1\",\n";
     os << "  \"engine\": \"GEngine\",\n";
-    os << "  \"version\": \"4.0.0\",\n";
+    os << "  \"version\": \"4.1.0\",\n";
     os << "  \"generated_at_epoch\": " << static_cast<long long>(std::time(nullptr)) << ",\n";
     os << "  \"total_events\": " << events.size() << ",\n";
     os << "  \"frames\": {\"count\": " << frames.size()

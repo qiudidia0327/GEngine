@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 运行时动画组件：持有一个或多个 AnimationClip（.geanim），
+// GEngine 4.1 运行时动画组件：持有一个或多个 AnimationClip（.geanim），
 // 按 speed/loop 推进时间并把采样结果写到 owner 节点（Position/Rotation/Scale）
 // 与 SpriteComponent（Color / texturePath）。编辑器预览与单元测试可直接调用 EvaluateAt。
 

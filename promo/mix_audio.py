@@ -9,14 +9,14 @@ FF = r'C:\Users\zhu\AppData\Local\DoubaoWork\User Data\sandbox_runtime\bases\443
 
 # (file, start seconds)
 VO = [
-    ('v1.wav', 9.6,  '每个世界，都始于一个念头。现在，把想象交给 GEngine 4.0。'),
+    ('v1.wav', 9.6,  '每个世界，都始于一个念头。现在，把想象交给 GEngine 4.1。'),
     ('v2.wav', 26.2, 'VeeStudio 出品。轻量、开源，2D 与 3D 一体化的游戏引擎。'),
     ('v3.wav', 56.2, '动画编辑器、音效创作、瓦片地图、实时光照与 3D 物理，五项全新创作力，一次到位。'),
     ('v4.wav', 99.6, '从《晶石地牢》的像素肉鸽，到《晶核突围》的 3D 射击，完整流程，全部由你亲手掌控。'),
     ('v5.wav', 125.5, '把 AI 放到离代码最近的地方。Ctrl 加 K 行内改写，MCP 实时对话与状态，支持任意 STDIO 或 HTTP 客户端。'),
     ('v6.wav', 138.8, 'GEngine CLI 与线程级追踪，把每一毫秒，都看得清清楚楚。'),
     ('v7.wav', 154.0, '一个引擎，两个世界。从像素到三维，从第一行代码，到第一个世界。'),
-    ('v8.wav', 169.6, 'GEngine 4.0，创作，自由发生。现已开放下载。'),
+    ('v8.wav', 169.6, 'GEngine 4.1，创作，自由发生。现已开放下载。'),
 ]
 
 def build_audio_filter():

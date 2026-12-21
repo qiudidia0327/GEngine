@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 动画模块 Lua 绑定入口。
+// GEngine 4.1 动画模块 Lua 绑定入口。
 // LuaBindings.cpp 在 #if __has_include("animation/AnimationBindings.h") 时于
 // RegisterLuaBindings 末尾调用 ge::RegisterAnimationBindings(ge, vm)。
 

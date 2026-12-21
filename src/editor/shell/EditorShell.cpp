@@ -18,7 +18,7 @@
 #include "scene/SceneSerializer.h"
 #include "scripting/ScriptModule.h"
 
-// GEngine 4.0 optional module: thread-trace / sampling profiler panel (enabled when the
+// GEngine 4.1 optional module: thread-trace / sampling profiler panel (enabled when the
 // module is present in the source tree).
 #if __has_include("editor/panels/ProfilerPanel.h")
 #include "editor/panels/ProfilerPanel.h"
@@ -194,7 +194,14 @@ bool EditorShell::OnInitialize(Application& app) {
         const bool light = doc.value("theme", std::string("dark")) == "light";
         theme::GodotTheme::SetLightTheme(light);
         if (doc.contains("accent_color") && doc["accent_color"].is_string()) {
-            theme::GodotTheme::SetAccentColorHex(doc["accent_color"].get<std::string>());
+            std::string accent = doc["accent_color"].get<std::string>();
+            // 4.0 installs persisted the old rose accent (e05a6a) without a style marker.
+            // Migrate that legacy default to the new Fusion-inspired cyan palette used by 4.1.
+            if (!doc.contains("ui_style_version") && (accent == "e05a6a" || accent == "#e05a6a")) {
+                theme::GodotTheme::ClearAccentColor();
+            } else {
+                theme::GodotTheme::SetAccentColorHex(accent);
+            }
         }
     }
     float uiScale = window->DpiScale() > 0.0f ? window->DpiScale() : 1.0f;
@@ -587,7 +594,11 @@ void EditorShell::DrawMainMenuBar() {
             m_ctx.showOnboarding = true;
         }
         if (ImGui::MenuItem(tr("menu.help.check_updates").c_str())) RunUpdateCheckAction(m_ctx);
-        if (ImGui::MenuItem(tr("menu.help.shortcuts").c_str())) m_ctx.showShortcutsWindow = true;
+        if (ImGui::MenuItem(tr("ui.dev.register").c_str())) {
+                RequestOpenDeveloperRegistration();
+                m_showWelcome = true;
+            }
+            if (ImGui::MenuItem(tr("menu.help.shortcuts").c_str())) m_ctx.showShortcutsWindow = true;
         if (ImGui::MenuItem(tr("menu.help.about").c_str())) m_ctx.showAboutWindow = true;
         ImGui::EndMenu();
     }

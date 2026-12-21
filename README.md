@@ -1,8 +1,8 @@
-# GEngine 4.0
+# GEngine 4.1
 
 > **创作，自由发生。** —— VeeStudio 出品的轻量、开源、2D / 3D 一体化游戏引擎
 
-**GEngine 4.0.0** 是一个用 C++17 编写的 Windows 游戏引擎与完整创作工作台：从像素肉鸽到第一人称 3D，所有工具都在同一个窗口里。MIT 许可证，永久免费（含商用）。
+**GEngine 4.1.0** 是一个用 C++17 编写的 Windows 游戏引擎与完整创作工作台：从像素肉鸽到第一人称 3D，所有工具都在同一个窗口里。MIT 许可证，永久免费（含商用）。
 
 ## 4.0 全新能力
 
@@ -69,10 +69,10 @@ cmake --build build --config Release --parallel 2
 ```powershell
 # 需要先构建 build_agent（或 -BuildDir 指定其它构建目录）
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
-# 产物：dist\GEngine-Setup-4.0.0.exe（中文安装向导，含开始菜单/卸载/MCP 一键配置/GEngine-CLI）
+# 产物：dist\GEngine-Setup-4.1.0.exe（中文安装向导，含开始菜单/卸载/MCP 一键配置/可选 CLI 组件 gengine）
 ```
 
-### GEngine 4.0.0 新特性（2026-12-21）
+### GEngine 4.1.0 新特性（2026-12-21）
 
 - **动画编辑器**：时间轴（`.geanim` 片段）、轨道与关键帧插值、预览播放；Lua `ge.anim.*` 与 `AnimatorComponent`。
 - **音效编辑器**：程序化音效合成（`SoundSynth`，振荡器/包络/噪声/滤波/延迟混响），试听与 Lua 导出。
@@ -100,7 +100,7 @@ build_agent\bin\GEngine-CLI.exe --help
 
 详细子命令见 `docs/cli.md`；各模块文档见 `docs/` 下 `lighting.md`、`physics3d.md`、`asset_import.md`、`profiler.md`、`performance_baseline.md`、`ai_agent.md`、`MCP使用手册.md`、`installer.md`。
 
-安装包只包含发布所需文件（`bin`、`assets`、`templates`、`docs`、`tools\mcp`、安装脚本、可选 Python 3.12 Embedded），暂存副本自动 `strip`；默认按当前用户安装到 `%LOCALAPPDATA%\Programs\GEngine`。安装向导组件、MCP 配置、Python 兜底、静默安装/卸载与搬家说明见 `docs/installer.md`。
+安装包只包含发布所需文件（`bin`、`assets`、`templates`、`docs`、`tools\mcp`、安装脚本、可选 Python 3.12 Embedded），暂存副本自动 `strip`；默认按当前用户安装到 `%LOCALAPPDATA%\Programs\GEngine`。安装向导的组件页可勾选/取消 **命令行工具 gengine**：勾选后安装 `bin\GEngine-CLI.exe` 与 `bin\gengine.cmd`，把 `<安装目录>\bin` 加入用户 PATH，新终端可直接运行 `gengine --version`；取消勾选则只安装编辑器与运行时，卸载时会自动清理 PATH。安装向导组件、MCP 配置、Python 兜底、静默安装/卸载与搬家说明见 `docs/installer.md`。
 
 ## 命令行开关（GEEditor / GERuntime）
 

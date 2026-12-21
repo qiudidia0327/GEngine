@@ -634,7 +634,7 @@ void DrawScene3DViewport(EditorContext& ctx) {
     }
     ImGui::EndChild();
 
-    // GEngine 4.0 lighting overlay: toggle button + default-open panel (visible in
+    // GEngine 4.1 lighting overlay: toggle button + default-open panel (visible in
     // Workspace 0 Scene and Workspace 2 3D viewport). Drawn after EndChild so the
     // floating panel is a normal top-level ImGui window.
     if (vpChildActive) DrawLightingOverlay(ctx, vpOrigin, vpAvail);

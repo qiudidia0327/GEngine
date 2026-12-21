@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 resource import enhancement: sprite-atlas slicing.
+// GEngine 4.1 resource import enhancement: sprite-atlas slicing.
 // Computes a grid of tile rectangles (with margin/spacing) and writes each slice as a PNG
 // plus an <name>.atlas.json metadata file (name / pixel rect / normalized UV).
 

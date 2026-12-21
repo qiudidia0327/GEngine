@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "name": "霓虹靶场",
-  "engine_version": "4.0.0",
+  "engine_version": "4.1.0",
   "template": "fps_target",
   "description": "3D FPS 打靶场示例（Neon Range）：60 秒计时射击、5 个移动靶、连击倍率、准星/命中反馈 HUD、鼠标捕获视角、WASD 移动+Shift 冲刺、左键/空格连射、R 重开",
   "start_scene": "assets/scenes/main.gescene"

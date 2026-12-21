@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 动画模块：AnimationClip（.geanim JSON 数据模型 + 关键帧求值）。
+// GEngine 4.1 动画模块：AnimationClip（.geanim JSON 数据模型 + 关键帧求值）。
 //
 // 文件格式（UTF-8 JSON，format = "GEngine.Animation"，format_version = 1）：
 // {

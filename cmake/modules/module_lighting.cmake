@@ -1,4 +1,4 @@
-# GEngine 4.0 lighting system upgrade (module_lighting)
+# GEngine 4.1.0 lighting system upgrade (module_lighting)
 # Owned by the lighting sub-agent. Included after the ge_scene / ge_editor targets are defined.
 # Note: src/components/LightComponent.cpp is already listed in the ge_scene source list in the
 # root CMakeLists.txt, so it is NOT added again here (duplicate sources would break the build).

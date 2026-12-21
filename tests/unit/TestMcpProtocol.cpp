@@ -203,8 +203,8 @@ GE_TEST(McpProtocol, initialize_tools_list_and_bad_json_recovery) {
                  "engine_info response missing engine_root; stderr=" + ReadAll(errFile));
     GE_CHECK_MSG(out.find("engine_version") != std::string::npos,
                  "engine_info response missing engine_version; stderr=" + ReadAll(errFile));
-    GE_CHECK_MSG(out.find("4.0.0") != std::string::npos,
-                 "engine_info response does not report version 4.0.0; stderr=" + ReadAll(errFile));
+    GE_CHECK_MSG(out.find("4.1.0") != std::string::npos,
+                 "engine_info response does not report version 4.1.0; stderr=" + ReadAll(errFile));
 
     // Cleanup best-effort; ignore errors.
     std::error_code rmEc;

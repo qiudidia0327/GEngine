@@ -47,6 +47,7 @@ enum class Icon {
     Film,
     Wave,
     Grid,
+    Map,
 };
 
 void DrawIcon(ImDrawList* dl, Icon icon, const ImVec2& center, float size, ImU32 color);
@@ -70,7 +71,7 @@ bool ToggleSwitch(const char* id, const char* label, bool* value, const char* to
 // multi-byte codepoint). Returns the original text when it already fits.
 std::string EllipsizeText(const std::string& text, float maxWidth);
 
-// ---- workspace tab bar (GEngine 4.0: 10 workspaces) ----------------------------------------
+// ---- workspace tab bar (GEngine 4.1: 10 workspaces) ----------------------------------------
 // Icon for a workspace tab; index matches ge::editor::Workspace (0..9). Out-of-range -> Icon::Dot.
 constexpr int kWorkspaceIconCount = 10;
 Icon WorkspaceIcon(int workspaceIndex);

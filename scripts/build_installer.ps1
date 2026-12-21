@@ -16,7 +16,7 @@
 
 [CmdletBinding()]
 param(
-    [string]$Version = '4.0.0',
+    [string]$Version = '4.1.0',
     [string]$BuildDir = 'build_agent',
     [string]$DistDir = '',
     [string]$IsccExe = '',
@@ -129,6 +129,14 @@ New-Item -ItemType Directory -Force -Path $stage | Out-Null
 foreach ($name in @('GEEditor.exe', 'GERuntime.exe', 'GEngine-CLI.exe', 'libgcc_s_seh-1.dll', 'libstdc++-6.dll', 'libwinpthread-1.dll')) {
     Copy-One (Join-Path $binSrc $name) (Join-Path $stage "bin\$name")
 }
+# `gengine` global command wrapper installed together with GEngine-CLI.exe when the optional
+# CLI component is selected. Uses %~dp0 so it keeps working regardless of install directory.
+$gengineCmd = @(
+    '@echo off',
+    'setlocal',
+    '"%~dp0GEngine-CLI.exe" %*'
+) -join "`r`n"
+Set-Content -LiteralPath (Join-Path $stage 'bin\gengine.cmd') -Value $gengineCmd -Encoding ASCII
 
 if (-not $NoStrip) {
     $strip = Join-Path $RepoRoot '.toolchain\mingw64\bin\strip.exe'
@@ -158,7 +166,7 @@ Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'docs') -File -Force | ForEach-O
 }
 
 # Installer / MCP scripts installed into <app>\scripts.
-foreach ($s in @('install_mcp.ps1', 'start_mcp_http.ps1')) {
+foreach ($s in @('install_mcp.ps1', 'start_mcp_http.ps1', 'notify_env_change.ps1')) {
     Copy-One (Join-Path $RepoRoot "scripts\$s") (Join-Path $stage "scripts\$s")
 }
 

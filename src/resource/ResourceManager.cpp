@@ -193,11 +193,18 @@ void ResourceManager::Release(Resource* resource) {
     if (resource == nullptr) return;
     std::lock_guard<std::mutex> lock(m_mutex);
     const int count = resource->Release();
-    if (count <= 0 && !resource->IsPinned()) {
-        auto it = m_cache.find(resource->Path());
-        if (it != m_cache.end() && it->second.get() == resource) {
-            m_modTimes.erase(resource->Path());
-            m_cache.erase(it); // unique_ptr deletes the resource
+    if (count <= 0) {
+        auto orphan = m_orphans.find(resource);
+        if (orphan != m_orphans.end()) {
+            m_orphans.erase(orphan); // orphan pool owns it regardless of pinned state
+            return;
+        }
+        if (!resource->IsPinned()) {
+            auto it = m_cache.find(resource->Path());
+            if (it != m_cache.end() && it->second.get() == resource) {
+                m_modTimes.erase(resource->Path());
+                m_cache.erase(it); // unique_ptr deletes the resource
+            }
         }
     }
 }
@@ -228,7 +235,7 @@ void ResourceManager::StartWorkerLocked() {
 }
 
 void ResourceManager::WorkerMain() {
-    // GEngine 4.0 profiler: name the background loader lane in Chrome Trace.
+    // GEngine 4.1 profiler: name the background loader lane in Chrome Trace.
     Profiler::Get().RegisterThread("resource-loader");
     for (;;) {
         AsyncJob job;
@@ -516,15 +523,14 @@ void ResourceManager::CollectGarbage() {
 
 void ResourceManager::Clear() {
     std::lock_guard<std::mutex> lock(m_mutex);
-    for (auto it = m_cache.begin(); it != m_cache.end();) {
-        if (!it->second->IsPinned()) {
-            m_modTimes.erase(it->first);
-            it = m_cache.erase(it);
-        } else {
-            ++it;
+    for (auto& entry : m_cache) {
+        // Never free a resource that still has live external handles: hand ownership to the
+        // orphan pool and let the last ResourceHandle::Reset() delete it (prevents UAF crashes
+        // when callers keep handles across Clear()/Shutdown()/project switches).
+        if (entry.second && entry.second->RefCount() > 0) {
+            m_orphans[entry.second.get()] = std::move(entry.second);
         }
     }
-    // Pinned placeholders live as long as the manager; clear them too on full clear.
     m_cache.clear();
     m_modTimes.clear();
 }

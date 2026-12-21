@@ -48,14 +48,14 @@ private:
 
 GE_TEST(editor, godot_theme_palette_and_style) {
     using namespace ge::editor::theme;
-    // Palette constants match the design spec (#1b2027 / #232a33 / #4e88c7).
-    GE_CHECK_NEAR(GodotTheme::BaseColor().x, 0x1b / 255.0f, 1e-4f);
-    GE_CHECK_NEAR(GodotTheme::BaseColor().y, 0x20 / 255.0f, 1e-4f);
-    GE_CHECK_NEAR(GodotTheme::BaseColor().z, 0x27 / 255.0f, 1e-4f);
-    GE_CHECK_NEAR(GodotTheme::PanelColor().x, 0x23 / 255.0f, 1e-4f);
-    GE_CHECK_NEAR(GodotTheme::AccentColor().x, 0x4e / 255.0f, 1e-4f);
-    GE_CHECK_NEAR(GodotTheme::AccentColor().y, 0x88 / 255.0f, 1e-4f);
-    GE_CHECK_NEAR(GodotTheme::AccentColor().z, 0xc7 / 255.0f, 1e-4f);
+    // Palette constants match the Fusion Engine-inspired design spec (#080c14 / #0d1420 / #39d3ff).
+    GE_CHECK_NEAR(GodotTheme::BaseColor().x, 0x08 / 255.0f, 1e-4f);
+    GE_CHECK_NEAR(GodotTheme::BaseColor().y, 0x0c / 255.0f, 1e-4f);
+    GE_CHECK_NEAR(GodotTheme::BaseColor().z, 0x14 / 255.0f, 1e-4f);
+    GE_CHECK_NEAR(GodotTheme::PanelColor().x, 0x0d / 255.0f, 1e-4f);
+    GE_CHECK_NEAR(GodotTheme::AccentColor().x, 0x39 / 255.0f, 1e-4f);
+    GE_CHECK_NEAR(GodotTheme::AccentColor().y, 0xd3 / 255.0f, 1e-4f);
+    GE_CHECK_NEAR(GodotTheme::AccentColor().z, 0xff / 255.0f, 1e-4f);
     GE_CHECK(GodotTheme::SelectionColor().w < 1.0f);
 
     // Applying the theme works headlessly (no renderer attached) and sets style metrics.

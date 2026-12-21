@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 Profiler editor panel (ge_editor).
+// GEngine 4.1 Profiler editor panel (ge_editor).
 // Declares the entry point consumed by EditorShell.cpp:
 //   #if __has_include("editor/panels/ProfilerPanel.h")
 //   ... DrawProfilerPanel(m_ctx);  (inside namespace ge::editor)

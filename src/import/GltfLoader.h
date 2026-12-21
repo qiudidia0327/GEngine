@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 resource import enhancement: lightweight self-contained glTF 2.0 loader.
+// GEngine 4.1 resource import enhancement: lightweight self-contained glTF 2.0 loader.
 // Supports .gltf (JSON + data URI / external .bin) and .glb (binary container).
 // Produces the engine MeshData used by ResourceLoaders::DecodeMesh.
 

@@ -137,7 +137,8 @@ int main(int argc, char** argv) {
     std::vector<char*> pointers;
     ge::platform::ConvertCommandLineToUtf8(argc, argv, storage, pointers);
     char** finalArgv = pointers.empty() ? argv : pointers.data();
-    const int finalArgc = pointers.empty() ? argc : static_cast<int>(pointers.size());
+    // pointers 末尾带一个 null 结束符，所以参数个数是 size()-1（不能直接用 size()）。
+    const int finalArgc = pointers.empty() ? argc : static_cast<int>(pointers.size()) - 1;
 
     // 显式交互模式：GEngine-CLI --repl / -i
     if (finalArgc >= 2 && finalArgv[1] &&

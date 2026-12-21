@@ -1,4 +1,4 @@
-"""Parallel segment renderer for the GEngine 4.0 trailer.
+"""Parallel segment renderer for the GEngine 4.1 trailer.
 
 Splits 180 s into N contiguous chunks, renders each in its own Python
 process (frames are a pure function of time, so chunk boundaries are

@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 TileMap workspace (Workspace::TileMap = 9).
+// GEngine 4.1 TileMap workspace (Workspace::TileMap = 9).
 //
 // RegisterTileMapWorkspace is called from EditorModules.cpp via __has_include. It installs the
 // workspace content, the Ctrl+S save handler, the TileMapComponent inspector override and a

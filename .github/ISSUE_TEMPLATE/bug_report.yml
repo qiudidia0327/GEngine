@@ -42,7 +42,7 @@ body:
     id: version
     attributes:
       label: 版本与系统
-      placeholder: "GEngine 4.0.0 / Windows 11 x64 / OpenGL 或 Vulkan"
+      placeholder: "GEngine 4.1.0 / Windows 11 x64 / OpenGL 或 Vulkan"
   - type: textarea
     id: logs
     attributes:

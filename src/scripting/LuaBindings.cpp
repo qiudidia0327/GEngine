@@ -23,7 +23,7 @@
 #include "scene/Scene.h"
 #include "scripting/LuaApiRegistry.h"
 
-// GEngine 4.0 optional module bindings (each module exposes RegisterXxxBindings(ge, vm)).
+// GEngine 4.1 optional module bindings (each module exposes RegisterXxxBindings(ge, vm)).
 #if __has_include("physics/Physics3DBindings.h")
 #include "physics/Physics3DBindings.h"
 #define GE_HAS_PHYSICS3D_BINDINGS 1
@@ -1179,7 +1179,7 @@ void RegisterLuaBindings(LuaVM& vm) {
                     });
     ge.set_function("load_scene", [&vm](const std::string& path) -> bool { return vm.LoadScene(path); });
 
-    // ---- GEngine 4.0 module Lua APIs ----
+    // ---- GEngine 4.1 module Lua APIs ----
 #if defined(GE_HAS_PHYSICS3D_BINDINGS) && GE_HAS_PHYSICS3D_BINDINGS
     RegisterPhysics3DBindings(ge, vm);
 #endif

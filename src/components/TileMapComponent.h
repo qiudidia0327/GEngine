@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 TileMapComponent V2.
+// GEngine 4.1 TileMapComponent V2.
 //
 // Two coexisting modes:
 //   1. Legacy v1 grid: columns/rows/cellSize/color/visible/tiles (string texture paths),

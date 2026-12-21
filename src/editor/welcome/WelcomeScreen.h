@@ -21,6 +21,12 @@ void RememberRecentProject(const std::string& projectDir);
 // when the user enters the editor (or opens another project through ctx.openProject).
 void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome);
 
+// Local developer registration helpers (also unit-tested).
+std::string MakeDeveloperPass(const std::string& email);
+bool IsValidEmail(const std::string& email);
+// Opens the welcome screen with the developer pass modal already visible.
+void RequestOpenDeveloperRegistration();
+
 // ---- personalization: welcome tagline typewriter (persisted in user_settings.json) ----
 struct WelcomeTypewriterSettings {
     bool enabled = true;

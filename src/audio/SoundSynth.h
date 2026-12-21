@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 Sound Lab - pure procedural sound synthesis (no external assets).
+// GEngine 4.1 Sound Lab - pure procedural sound synthesis (no external assets).
 //
 // All rendering is mono float32 in [-1, 1]. The ADSR convention used by RenderPatch:
 //   * note region length = durationSec (attack + decay + sustain hold, clamped to it)

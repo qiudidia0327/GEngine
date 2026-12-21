@@ -30,7 +30,7 @@ namespace ge {
 namespace {
 
 // ---------------------------------------------------------------------------
-// GEngine 4.0 profiler: Lua line/call hook -> Profiler events (cat="lua").
+// GEngine 4.1 profiler: Lua line/call hook -> Profiler events (cat="lua").
 // The hook only calls C Lua API (lua_getinfo) and the C++ Profiler; it never calls back into
 // Lua, so hook recursion is impossible.
 // ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-# GEngine 4.0 "resource import enhancement" module fragment (owner: import subagent).
+# GEngine 4.1.0 "resource import enhancement" module fragment (owner: import subagent).
 #
 # 1) Self-contained glTF 2.0 loader + atlas slicer live in src/import/. They are compiled into
 #    ge_resource so both ResourceLoaders (runtime DecodeMesh) and AssetImport (build-time Import)

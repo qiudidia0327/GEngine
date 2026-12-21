@@ -642,3 +642,32 @@ GE_TEST(import4, gltf_bad_files_return_null) {
 
     fs::RemoveDirectoryRecursive(base);
 }
+
+// ---------------------------------------------------------------------------
+// 11. ResourceHandle must stay valid across ResourceManager::Shutdown()/project switch
+//     (regression: Shutdown freed cached resources while handles were still alive -> UAF).
+// ---------------------------------------------------------------------------
+GE_TEST(import4, handle_survives_resource_manager_shutdown) {
+    std::string projDir, srcDir;
+    const std::string base = MakeTempProject("handle_shutdown", projDir, srcDir);
+    ProjectRootGuard guard(projDir);
+    WritePng(fs::JoinPath(srcDir, "survive.png"), 8, 8, 4, 77);
+    ImportReport report = AssetImport::Import(fs::JoinPath(srcDir, "survive.png"), projDir, {});
+    GE_CHECK_MSG(report.ok, report.ToJson().dump());
+
+    ResourceManager& rm = ResourceManager::Get();
+    rm.Shutdown();
+    rm.Initialize(projDir);
+    ResourceHandle<TextureData> handle = rm.Load<TextureData>("assets/textures/survive.png");
+    GE_CHECK(handle.IsValid());
+    GE_CHECK_EQ(handle->width, 8);
+    // Shutdown while the caller still owns the handle: the handle and its payload stay intact.
+    rm.Shutdown();
+    GE_CHECK(handle.IsValid());
+    GE_CHECK_EQ(handle->width, 8);
+    GE_CHECK_EQ(handle->height, 8);
+    handle.Reset();
+    GE_CHECK(!handle.IsValid());
+
+    fs::RemoveDirectoryRecursive(base);
+}

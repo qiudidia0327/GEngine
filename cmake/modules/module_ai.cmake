@@ -1,4 +1,4 @@
-# GEngine 4.0 AI module fragment (owned by the AI / MCP / inline-AI subagent).
+# GEngine 4.1.0 AI module fragment (owned by the AI / MCP / inline-AI subagent).
 # The base targets ge_ai / ge_editor are created in the root CMakeLists.txt before
 # fragments are included, so we only append sources here.
 

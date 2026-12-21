@@ -18,8 +18,10 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -79,6 +81,72 @@ std::vector<std::string> LoadRecentProjects() {
 
 void RememberRecentProject(const std::string& projectDir) {
     AddRecentProjectToFile(RecentProjectsSettingsPath(), projectDir, 8);
+}
+
+// ---- local developer registration / VeeStudio developer pass -----------------------------
+// Mirrors the website's free registration (name + email + role + optional project) without a
+// server. The profile is persisted under the engine root so reinstalling keeps the pass.
+struct DeveloperProfile {
+    bool registered = false;
+    std::string name;
+    std::string email;
+    std::string role;
+    std::string project;
+    std::string pass;
+    std::string registeredAt;
+};
+
+std::string DeveloperProfilePath() {
+    return fs::JoinPath(paths::EngineRoot(), "developer_profile.json");
+}
+
+DeveloperProfile LoadDeveloperProfile() {
+    DeveloperProfile out;
+    std::string text;
+    if (!fs::ReadTextFile(DeveloperProfilePath(), text)) return out;
+    const nlohmann::json doc = nlohmann::json::parse(text, nullptr, false);
+    if (doc.is_discarded() || !doc.is_object()) return out;
+    out.name = doc.value("name", std::string());
+    out.email = doc.value("email", std::string());
+    out.role = doc.value("role", std::string());
+    out.project = doc.value("project", std::string());
+    out.pass = doc.value("pass", std::string());
+    out.registeredAt = doc.value("registeredAt", std::string());
+    out.registered = !out.name.empty() && !out.pass.empty();
+    return out;
+}
+
+bool SaveDeveloperProfile(const DeveloperProfile& p) {
+    nlohmann::json doc = nlohmann::json::object();
+    doc["name"] = p.name;
+    doc["email"] = p.email;
+    doc["role"] = p.role;
+    doc["project"] = p.project;
+    doc["pass"] = p.pass;
+    doc["registeredAt"] = p.registeredAt;
+    doc["product"] = std::string("GEngine ") + kEngineVersion;
+    fs::CreateParentDirectories(DeveloperProfilePath());
+    return fs::WriteTextFile(DeveloperProfilePath(), doc.dump(2) + "\n");
+}
+
+std::string MakeDeveloperPass(const std::string& email) {
+    uint32_t h = 2166136261u;
+    const std::string seed = email + "|veestudio|gengine";
+    for (unsigned char c : seed) {
+        h ^= c;
+        h *= 16777619u;
+    }
+    const unsigned int n = 1000u + (h % 9000u);
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "VEE-GE4-%04u", n);
+    return std::string(buf);
+}
+
+bool IsValidEmail(const std::string& email) {
+    const size_t at = email.find('@');
+    if (at == std::string::npos || at == 0 || at + 1 >= email.size()) return false;
+    const size_t dot = email.find('.', at + 1);
+    return dot != std::string::npos && dot + 1 < email.size();
 }
 
 namespace {
@@ -170,6 +238,12 @@ size_t Utf8CharLength(unsigned char c) {
 // up and fades in, the caret stays solid while typing and blinks 2x/s once complete. The timeline
 // uses steady_clock (wall time) so slow frames never skip the animation.
 } // namespace
+
+namespace {
+bool g_openDeveloperModal = false;
+} // namespace
+
+void RequestOpenDeveloperRegistration() { g_openDeveloperModal = true; }
 
 namespace {
 struct TypewriterState {
@@ -383,7 +457,7 @@ bool RowCard(const char* id, const char* title, const char* subtitle, bool selec
     return pressed;
 }
 
-// Compact quick-entry card for the GEngine 4.0 workspaces on the welcome hub.
+// Compact quick-entry card for the GEngine 4.1 workspaces on the welcome hub.
 bool QuickWorkspaceCard(const char* id, ui::Icon icon, const char* title, const char* desc,
                         const ImVec2& size, float s) {
     ImGui::PushID(id);
@@ -563,6 +637,23 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
     static char s_openDir[512] = "";
     static bool s_destTouched = false;
     static std::string s_message;
+    static bool s_profileLoaded = false;
+    static DeveloperProfile s_profile;
+    static char s_regName[64] = "";
+    static char s_regEmail[96] = "";
+    static char s_regProject[128] = "";
+    static int s_regRole = 0;
+    static std::string s_regMessage;
+    static bool s_regOk = false;
+    static bool s_autoRegChecked = false;
+    if (!s_autoRegChecked) {
+        s_autoRegChecked = true;
+        if (std::getenv("GE_SHOW_DEV_REGISTER") != nullptr) g_openDeveloperModal = true;
+    }
+    if (!s_profileLoaded) {
+        s_profileLoaded = true;
+        s_profile = LoadDeveloperProfile();
+    }
 
     const float s = ctx.uiScale > 0.0f ? ctx.uiScale : 1.0f;
     if (!s_initialized) {
@@ -599,23 +690,23 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
     const ImVec2 winMax(vp->Pos.x + vp->Size.x, vp->Pos.y + vp->Size.y);
     const ImVec4 ac = AccentColor();
 
-    // ---- layered backdrop: vertical gradient, blueprint grid, accent glows, vignette ----
-    dl->AddRectFilledMultiColor(winMin, winMax, IM_COL32(20, 27, 40, 255), IM_COL32(17, 23, 35, 255),
-                                IM_COL32(8, 10, 16, 255), IM_COL32(10, 13, 20, 255));
-    DrawBackdropGrid(dl, winMin, winMax, 44.0f * s, IM_COL32(120, 150, 200, 9));
+    // ---- layered backdrop: Fusion Engine-style deep navy, dot grid, cyan/violet glows ----
+    dl->AddRectFilledMultiColor(winMin, winMax, IM_COL32(15, 22, 38, 255), IM_COL32(10, 15, 26, 255),
+                                IM_COL32(8, 11, 18, 255), IM_COL32(11, 15, 24, 255));
+    DrawBackdropGrid(dl, winMin, winMax, 36.0f * s, IM_COL32(90, 140, 190, 11));
     const float tm = static_cast<float>(ImGui::GetTime());
     const float drift = 10.0f * s * std::sin(tm * 0.5f);
-    DrawGlow(dl, ImVec2(winMin.x + vp->Size.x * 0.20f + drift, winMin.y - 30.0f * s), 340.0f * s, 70,
-             128, 205, 46, 14);
+    DrawGlow(dl, ImVec2(winMin.x + vp->Size.x * 0.18f + drift, winMin.y - 20.0f * s), 350.0f * s, 57,
+             211, 255, 34, 14);
     DrawGlow(dl, ImVec2(winMin.x + vp->Size.x * 0.88f - drift * 0.6f,
-                        winMin.y + vp->Size.y * 0.92f),
-             300.0f * s, 118, 92, 210, 34, 14);
-    // Big soft monogram ring on the right side of the header (decorative).
+                        winMin.y + vp->Size.y * 0.90f),
+             320.0f * s, 139, 123, 255, 30, 14);
+    // Big soft rings on the right side of the header (decorative).
     {
         const ImVec2 c(winMin.x + vp->Size.x * 0.86f, winMin.y + 92.0f * s);
-        dl->AddCircle(c, 120.0f * s, IM_COL32(120, 160, 220, 16), 72, 2.0f * s);
-        dl->AddCircle(c, 88.0f * s, IM_COL32(120, 160, 220, 12), 72, 1.5f * s);
-        dl->AddCircleFilled(c, 4.0f * s, IM_COL32(180, 210, 250, 60), 16);
+        dl->AddCircle(c, 120.0f * s, IM_COL32(57, 211, 255, 18), 72, 2.0f * s);
+        dl->AddCircle(c, 88.0f * s, IM_COL32(139, 123, 255, 14), 72, 1.5f * s);
+        dl->AddCircleFilled(c, 4.0f * s, IM_COL32(57, 211, 255, 80), 16);
     }
     // Bottom fade for footer readability.
     dl->AddRectFilledMultiColor(ImVec2(winMin.x, winMax.y - 130.0f * s), winMax, IM_COL32(6, 8, 12, 0),
@@ -629,34 +720,30 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
     const ImVec2 logoPos(winMin.x + x0, winMin.y + y);
     const float logoSize = 56.0f * s;
     const ImVec2 logoEnd(logoPos.x + logoSize, logoPos.y + logoSize);
+    const ImVec2 logoMid(logoPos.x + logoSize * 0.5f, logoPos.y + logoSize * 0.5f);
+    // Fusion-style diamond emblem on a dark glass tile with a cyan → violet rim.
     dl->AddRectFilled(ImVec2(logoPos.x + 2.0f * s, logoPos.y + 6.0f * s),
-                      ImVec2(logoEnd.x + 2.0f * s, logoEnd.y + 6.0f * s), IM_COL32(0, 0, 0, 90),
-                      16.0f * s);
-    AddRoundedGradientV(dl, logoPos, logoEnd,
-                        Lerp(ImVec4(ac.x * 1.25f + 0.05f, ac.y * 1.25f + 0.06f, ac.z * 1.2f + 0.08f, 1.0f),
-                             ImVec4(ac.x, ac.y, ac.z, 1.0f), 0.5f),
-                        Lerp(ImVec4(ac.x * 0.82f, ac.y * 0.84f, ac.z * 0.96f, 1.0f),
-                             ImVec4(ac.x * 0.60f, ac.y * 0.62f, ac.z * 0.85f, 1.0f), 0.5f),
-                        16.0f * s);
-    dl->AddRect(logoPos, logoEnd, IM_COL32(255, 255, 255, 52), 16.0f * s, 0, 1.5f * s);
-    dl->AddLine(ImVec2(logoPos.x + 15.0f * s, logoPos.y + 1.5f * s),
-                ImVec2(logoEnd.x - 15.0f * s, logoPos.y + 1.5f * s), IM_COL32(255, 255, 255, 60),
-                1.5f * s);
-    // Brand mark: two node inputs connected to a play triangle.
+                      ImVec2(logoEnd.x + 2.0f * s, logoEnd.y + 6.0f * s), IM_COL32(0, 0, 0, 80),
+                      14.0f * s);
+    dl->AddRectFilled(logoPos, logoEnd, IM_COL32(13, 20, 32, 255), 14.0f * s);
+    dl->AddRectFilled(logoPos, logoEnd, ToU32(ImVec4(ac.x, ac.y, ac.z, 0.10f)), 14.0f * s);
+    dl->AddRect(logoPos, logoEnd, ToU32(ImVec4(ac.x, ac.y, ac.z, 0.75f)), 14.0f * s, 0,
+                1.4f * s);
     {
-        const ImVec2 c(logoPos.x + logoSize * 0.5f, logoPos.y + logoSize * 0.52f);
-        const float k = logoSize / 56.0f;
-        const ImVec2 topNode(c.x - 14.0f * k, c.y - 9.0f * k);
-        const ImVec2 bottomNode(c.x - 14.0f * k, c.y + 9.0f * k);
-        const ImVec2 triTop(c.x + 3.0f * k, c.y - 8.0f * k);
-        const ImVec2 triBottom(c.x + 3.0f * k, c.y + 8.0f * k);
-        const ImVec2 triRight(c.x + 15.0f * k, c.y);
-        const ImU32 linkColor = IM_COL32(255, 255, 255, 150);
-        dl->AddLine(topNode, triTop, linkColor, 2.0f * k);
-        dl->AddLine(bottomNode, triBottom, linkColor, 2.0f * k);
-        dl->AddCircleFilled(topNode, 3.4f * k, IM_COL32(255, 255, 255, 235), 20);
-        dl->AddCircleFilled(bottomNode, 3.4f * k, IM_COL32(255, 255, 255, 235), 20);
-        dl->AddTriangleFilled(triTop, triBottom, triRight, IM_COL32(255, 255, 255, 245));
+        const ImVec2 c(logoMid.x, logoMid.y);
+        const float r = 17.0f * s;
+        const ImU32 topCol = IM_COL32(99, 221, 255, 250);
+        const ImU32 botCol = IM_COL32(139, 123, 255, 250);
+        dl->AddTriangleFilled(ImVec2(c.x, c.y - r), ImVec2(c.x + r, c.y), ImVec2(c.x, c.y),
+                              topCol);
+        dl->AddTriangleFilled(ImVec2(c.x, c.y - r), ImVec2(c.x, c.y), ImVec2(c.x - r, c.y),
+                              topCol);
+        dl->AddTriangleFilled(ImVec2(c.x - r, c.y), ImVec2(c.x, c.y), ImVec2(c.x, c.y + r),
+                              botCol);
+        dl->AddTriangleFilled(ImVec2(c.x + r, c.y), ImVec2(c.x, c.y + r), ImVec2(c.x, c.y),
+                              botCol);
+        dl->AddCircleFilled(c, 4.0f * s, IM_COL32(8, 12, 20, 230), 20);
+        dl->AddCircleFilled(c, 2.0f * s, IM_COL32(215, 250, 255, 255), 16);
     }
 
     ImFont* titleFont = theme::GodotTheme::TitleFont();
@@ -750,6 +837,26 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
         }
     }
 
+    // ---- top-right: developer registration / pass entry ----
+    {
+        const std::string regLabel =
+            s_profile.registered
+                ? (s_profile.name + " · " + s_profile.pass)
+                : std::string(tr("ui.dev.register"));
+        const float btnW = 210.0f * s;
+        const float btnH = 32.0f * s;
+        ImGui::SetCursorPos(ImVec2(x0 + contentW - btnW, 46.0f * s + 10.0f * s));
+        if (ui::IconTextButton("welcome_register", ui::Icon::Sparkle, regLabel.c_str(),
+                               ImVec2(btnW, btnH), s_profile.registered, false, false,
+                               tr("ui.dev.title").c_str())) {
+            if (s_regName[0] == '\0') std::snprintf(s_regName, sizeof(s_regName), "%s", s_profile.name.c_str());
+            if (s_regEmail[0] == '\0') std::snprintf(s_regEmail, sizeof(s_regEmail), "%s", s_profile.email.c_str());
+            if (s_regProject[0] == '\0') std::snprintf(s_regProject, sizeof(s_regProject), "%s", s_profile.project.c_str());
+            s_regMessage.clear();
+            g_openDeveloperModal = true;
+        }
+    }
+
     y += logoSize + 24.0f * s;
     dl->AddLine(ImVec2(winMin.x + x0, winMin.y + y), ImVec2(winMin.x + x0 + contentW, winMin.y + y),
                 ToU32(SeparatorColor(), 0.9f), 1.0f * s);
@@ -777,7 +884,7 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
         return true;
     };
 
-    // GEngine 4.0 quick workspace entries: the hub starts without a loaded project, so prefer
+    // GEngine 4.1 quick workspace entries: the hub starts without a loaded project, so prefer
     // the bundled sample project to give the workspace editors content; otherwise enter with an
     // empty scene and let the workspace hooks install themselves.
     auto enterWorkspace = [&](Workspace ws) {
@@ -817,16 +924,16 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
         }
         y += cardH + 22.0f * s + tallSpread * 0.25f;
 
-        // ---- GEngine 4.0 quick workspace entries (animation / audio / tilemap) ----
+        // ---- quick workspace entries (event sheet / animation / audio / tilemap) ----
         {
             const float qTitleH = ImGui::GetTextLineHeight() + 6.0f * s;
             ImGui::SetCursorPos(ImVec2(x0, y));
             ui::SectionHeader("welcome_quick_title", ui::Icon::Grid,
                                tr("ui.welcome.quick_title").c_str());
             y += qTitleH + 6.0f * s;
-            const float qGap = 14.0f * s;
-            const float qCardW = (contentW - qGap * 2.0f) / 3.0f;
-            const float qCardH = 70.0f * s;
+            const float qGap = 12.0f * s;
+            const float qCardW = (contentW - qGap * 3.0f) / 4.0f;
+            const float qCardH = 66.0f * s;
             struct QDef {
                 const char* id;
                 ui::Icon icon;
@@ -834,15 +941,17 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
                 const char* descKey;
                 Workspace ws;
             };
-            const QDef qdefs[3] = {
+            const QDef qdefs[4] = {
+                {"welcome_quick_sheet", ui::Icon::Check, "ws.sheet",
+                 "ui.welcome.quick_sheet_desc", Workspace::Sheet},
                 {"welcome_quick_anim", ui::Icon::Film, "ws.animation",
                  "ui.welcome.quick_anim_desc", Workspace::Animation},
                 {"welcome_quick_audio", ui::Icon::Wave, "ws.audio",
                  "ui.welcome.quick_audio_desc", Workspace::AudioLab},
-                {"welcome_quick_tilemap", ui::Icon::Grid, "ws.tilemap",
+                {"welcome_quick_tilemap", ui::Icon::Map, "ws.tilemap",
                  "ui.welcome.quick_tilemap_desc", Workspace::TileMap},
             };
-            for (int i = 0; i < 3; ++i) {
+            for (int i = 0; i < 4; ++i) {
                 ImGui::SetCursorPos(ImVec2(x0 + static_cast<float>(i) * (qCardW + qGap), y));
                 if (QuickWorkspaceCard(qdefs[i].id, qdefs[i].icon,
                                        tr(qdefs[i].titleKey).c_str(),
@@ -851,7 +960,7 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
                     enterWorkspace(qdefs[i].ws);
                 }
             }
-            y += qCardH + 20.0f * s;
+            y += qCardH + 16.0f * s;
         }
 
         // ---- open-from-folder row ----
@@ -1189,6 +1298,114 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
         const ImVec2 ss = ImGui::CalcTextSize(skip.c_str());
         dl->AddText(ImVec2(winMin.x + x0 + contentW - ss.x, winMin.y + footerY),
                     ToU32(TextDimColor(), 0.8f), skip.c_str());
+    }
+
+    // ---- developer pass modal ----
+    if (g_openDeveloperModal) {
+        ImGui::OpenPopup("##dev_register_modal");
+        g_openDeveloperModal = false;
+    }
+    ImGui::SetNextWindowPos(ImVec2(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f),
+                            ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(500.0f * s, 0.0f), ImGuiCond_Appearing);
+    if (ImGui::BeginPopupModal("##dev_register_modal", nullptr,
+                               ImGuiWindowFlags_AlwaysAutoResize |
+                                   ImGuiWindowFlags_NoSavedSettings)) {
+        const std::string lang = I18n::Get().Language();
+        ImGui::PushStyleColor(ImGuiCol_Text, theme::GodotTheme::AccentTextColor());
+        ImGui::TextUnformatted(tr("ui.dev.title").c_str());
+        ImGui::PopStyleColor();
+        if (s_profile.registered && !s_regOk) {
+            ImGui::TextWrapped("%s", tr("ui.dev.welcome_back").c_str());
+            ImGui::Spacing();
+            ImGui::Text("%s: %s", tr("ui.dev.name").c_str(), s_profile.name.c_str());
+            ImGui::Text("%s: %s", tr("ui.dev.email").c_str(), s_profile.email.c_str());
+            ImGui::Text("%s: %s", tr("ui.dev.pass").c_str(), s_profile.pass.c_str());
+            if (!s_profile.project.empty())
+                ImGui::Text("%s: %s", tr("ui.dev.project").c_str(), s_profile.project.c_str());
+            ImGui::Spacing();
+            if (ImGui::Button(tr("ui.dev.close").c_str(), ImVec2(120.0f * s, 0.0f))) {
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(tr("ui.dev.reregister").c_str(), ImVec2(140.0f * s, 0.0f))) {
+                s_profile.registered = false;
+                s_regMessage.clear();
+                s_regOk = false;
+            }
+        } else {
+            ImGui::TextWrapped("%s", tr("ui.dev.desc").c_str());
+            ImGui::Spacing();
+            ImGui::TextUnformatted(tr("ui.dev.name").c_str());
+            ImGui::SetNextItemWidth(460.0f * s);
+            ImGui::InputText("##dev_name", s_regName, sizeof(s_regName));
+            ImGui::TextUnformatted(tr("ui.dev.email").c_str());
+            ImGui::SetNextItemWidth(460.0f * s);
+            ImGui::InputText("##dev_email", s_regEmail, sizeof(s_regEmail));
+            ImGui::TextUnformatted(tr("ui.dev.role").c_str());
+            ImGui::SetNextItemWidth(460.0f * s);
+            static const char* kRolesZh[] = {"独立开发者", "学生 / 爱好者", "游戏工作室",
+                                             "美术 / 音乐创作者", "其他"};
+            static const char* kRolesEn[] = {"Indie Developer", "Student / Hobbyist",
+                                             "Game Studio", "Art / Music Creator", "Other"};
+            const char* const* roles = lang == "en-US" ? kRolesEn : kRolesZh;
+            ImGui::Combo("##dev_role", &s_regRole, roles, 5);
+            ImGui::TextUnformatted(tr("ui.dev.project").c_str());
+            ImGui::SetNextItemWidth(460.0f * s);
+            ImGui::InputText("##dev_project", s_regProject, sizeof(s_regProject));
+            ImGui::Spacing();
+            if (!s_regMessage.empty()) {
+                const ImVec4 msgCol = s_regOk ? theme::GodotTheme::SuccessColor()
+                                              : theme::GodotTheme::ErrorColor();
+                ImGui::PushStyleColor(ImGuiCol_Text, msgCol);
+                ImGui::TextWrapped("%s", s_regMessage.c_str());
+                ImGui::PopStyleColor();
+                ImGui::Spacing();
+            }
+            const float btnW = 170.0f * s;
+            ImGui::PushStyleColor(ImGuiCol_Button, AccentColor());
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, AccentHover());
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, AccentActive());
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.03f, 0.06f, 0.10f, 1.0f));
+            const bool submit = ImGui::Button(tr("ui.dev.submit").c_str(), ImVec2(btnW, 36.0f * s));
+            ImGui::PopStyleColor(4);
+            ImGui::SameLine();
+            if (ImGui::Button(tr("ui.dev.close").c_str(), ImVec2(100.0f * s, 36.0f * s))) {
+                ImGui::CloseCurrentPopup();
+            }
+            if (submit) {
+                const std::string name = s_regName;
+                const std::string email = s_regEmail;
+                if (name.empty()) {
+                    s_regMessage = tr("ui.dev.err_name");
+                    s_regOk = false;
+                } else if (!IsValidEmail(email)) {
+                    s_regMessage = tr("ui.dev.err_email");
+                    s_regOk = false;
+                } else {
+                    DeveloperProfile p;
+                    p.registered = true;
+                    p.name = name;
+                    p.email = email;
+                    p.role = roles[std::clamp(s_regRole, 0, 4)];
+                    p.project = s_regProject;
+                    p.pass = MakeDeveloperPass(email);
+                    const std::time_t now = std::time(nullptr);
+                    char tbuf[32] = {};
+                    std::strftime(tbuf, sizeof(tbuf), "%Y-%m-%d %H:%M", std::localtime(&now));
+                    p.registeredAt = tbuf;
+                    if (SaveDeveloperProfile(p)) {
+                        s_profile = p;
+                        s_regOk = true;
+                        s_regMessage = std::string(tr("ui.dev.success")) + " " + p.pass;
+                    } else {
+                        s_regOk = false;
+                        s_regMessage = tr("ui.dev.err_save");
+                    }
+                }
+            }
+        }
+        ImGui::EndPopup();
     }
 
     ImGui::End();

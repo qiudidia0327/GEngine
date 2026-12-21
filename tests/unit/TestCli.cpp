@@ -134,7 +134,7 @@ GE_TEST(cli, version_output) {
     const nlohmann::json j = nlohmann::json::parse(json.out.str());
     GE_CHECK_EQ(j["engineVersion"].get<std::string>(), std::string(ge::kEngineVersion));
     GE_CHECK_EQ(j["engineName"].get<std::string>(), std::string(ge::kEngineName));
-    GE_CHECK_EQ(j["cliVersion"].get<std::string>(), std::string("4.0.0"));
+    GE_CHECK_EQ(j["cliVersion"].get<std::string>(), std::string("4.1.0"));
 }
 
 GE_TEST(cli, template_list) {

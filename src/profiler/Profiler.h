@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0.0 lightweight thread-aware profiler (ge_core).
+// GEngine 4.1.0 lightweight thread-aware profiler (ge_core).
 //
 // Design goals:
 //  * Disabled fast path: GE_PROFILE_SCOPE expands to a ScopedTimer whose constructor only

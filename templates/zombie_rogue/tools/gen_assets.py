@@ -499,7 +499,7 @@ SCENE = '''{
 PROJECT = '''{
   "format_version": 1,
   "name": "Dead Grid",
-  "engine_version": "4.0.0",
+  "engine_version": "4.1.0",
   "template": "zombie_rogue",
   "description": "2D 僵尸肉鸽（幸存者类）：自动瞄准射击、升级三选一、波次/BOSS、上千只僵尸同屏 —— 使用即时批绘制、单图集合批、空间哈希与 SoA 数组极致优化",
   "start_scene": "assets/scenes/main.gescene"

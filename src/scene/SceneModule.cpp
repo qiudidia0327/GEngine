@@ -18,7 +18,7 @@
 #include "resource/ResourceManager.h"
 #include "scene/SceneSerializer.h"
 
-// GEngine 4.0 optional modules: 3D physics stepping and the tile map runtime renderer.
+// GEngine 4.1 optional modules: 3D physics stepping and the tile map runtime renderer.
 #if __has_include("physics/Physics3D.h")
 #include "physics/Physics3D.h"
 #define GE_HAS_PHYSICS3D 1
@@ -326,7 +326,7 @@ void SceneModule::OnRender(float dt) {
             // TileMapComponent grids: each non-empty cell is a textured sprite centered in its
             // cell (row 0 on top). Drawn beneath the regular sprite layer.
 #if defined(GE_HAS_TILEMAP_RUNTIME) && GE_HAS_TILEMAP_RUNTIME
-            // GEngine 4.0 tile map runtime: legacy rows/cols/tiles grids plus tileset-atlas
+            // GEngine 4.1 tile map runtime: legacy rows/cols/tiles grids plus tileset-atlas
             // maps loaded from map project files (.getilemap / Tiled).
             TileMapRuntime::DrawScene(*m_scene, *m_spriteBatch);
 #else

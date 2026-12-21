@@ -277,9 +277,9 @@ GE_TEST(beginner, accent_color_override) {
     // Invalid hex warns and falls back to the default palette.
     GE_CHECK(!GodotTheme::SetAccentColorHex("nothex"));
     GE_CHECK(!GodotTheme::HasAccentOverride());
-    GE_CHECK_NEAR(GodotTheme::AccentColor().x, 0x4e / 255.0f, 1e-4f);
-    GE_CHECK_NEAR(GodotTheme::AccentColor().y, 0x88 / 255.0f, 1e-4f);
-    GE_CHECK_NEAR(GodotTheme::AccentColor().z, 0xc7 / 255.0f, 1e-4f);
+    GE_CHECK_NEAR(GodotTheme::AccentColor().x, 0x39 / 255.0f, 1e-4f);
+    GE_CHECK_NEAR(GodotTheme::AccentColor().y, 0xd3 / 255.0f, 1e-4f);
+    GE_CHECK_NEAR(GodotTheme::AccentColor().z, 0xff / 255.0f, 1e-4f);
 
     // Empty string clears the override.
     GE_CHECK(GodotTheme::SetAccentColorHex("ff8800"));
@@ -288,4 +288,18 @@ GE_TEST(beginner, accent_color_override) {
     GodotTheme::ClearAccentColor();
     // Typewriter replay helper is safe to call before any frame was drawn.
     ge::editor::ResetWelcomeTypewriter();
+}
+
+GE_TEST(beginner, developer_registration_helpers) {
+    GE_CHECK(ge::editor::IsValidEmail("dev@example.com"));
+    GE_CHECK(ge::editor::IsValidEmail("a.b+tag@studio.example.cn"));
+    GE_CHECK(!ge::editor::IsValidEmail(""));
+    GE_CHECK(!ge::editor::IsValidEmail("nope"));
+    GE_CHECK(!ge::editor::IsValidEmail("@example.com"));
+    GE_CHECK(!ge::editor::IsValidEmail("dev@example"));
+    const std::string pass = ge::editor::MakeDeveloperPass("dev@example.com");
+    GE_CHECK_EQ(pass.rfind("VEE-GE4-", 0), 0u);
+    GE_CHECK_EQ(pass.size(), 12u);
+    GE_CHECK_EQ(pass, ge::editor::MakeDeveloperPass("dev@example.com"));
+    GE_CHECK(pass != ge::editor::MakeDeveloperPass("other@example.com"));
 }

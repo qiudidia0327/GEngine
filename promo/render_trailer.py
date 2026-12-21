@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""GEngine 4.0 Official Trailer renderer (VeeStudio, 2026).
+"""GEngine 4.1 Official Trailer renderer (VeeStudio, 2026).
 Renders a 180s 1920x1080@30fps motion-graphics film with PIL + ffmpeg.
 Usage:
   python promo/render_trailer.py --preview 12,30,58,130,176
@@ -384,7 +384,7 @@ def scene_hero(t):
     put_text(img, 120, 255, 'VEE STUDIO  ·  GENGINE 4.0 正式发布', F_BOLD, 24, CYAN, a0, spacing=2, glow=CYAN, glow_r=10)
     # big title shimmer
     a1 = ease_out(seg(t, 9.8, 11.3))
-    title_spr = text_sprite('GEngine 4.0', F_EN, 150, WHITE, glow=CYAN, glow_r=30, glow_a=180, grad=(CYAN, (170, 190, 255), VIOLET))
+    title_spr = text_sprite('GEngine 4.1', F_EN, 150, WHITE, glow=CYAN, glow_r=30, glow_a=180, grad=(CYAN, (170, 190, 255), VIOLET))
     off = int((1 - a1) * 26)
     paste_rgba(img, title_spr, 116, 300 + off, a1)
     # subtitle
@@ -408,7 +408,7 @@ def scene_hero(t):
         bx += tw + 12
     # version pill top right
     d.rounded_rectangle((W - 300, 62, W - 110, 108), radius=23, fill=(10, 16, 32, 170), outline=VIOLET + (150,), width=1)
-    put_text(img, W - 280, 72, 'v4.0.0  ·  2026', F_EN, 22, (210, 218, 255), 1)
+    put_text(img, W - 280, 72, 'v4.1.0  ·  2026', F_EN, 22, (210, 218, 255), 1)
     return apply_vignette(img)
 
 def chapter_card(t, t0, dur, num, title, en, accent=CYAN, sub=None):
@@ -1116,7 +1116,7 @@ def _slides_scene(t, title_block, overline, slides, accent_main, accent2, chips,
     # top-left overline pill
     put_text(img, 110, 82, overline, F_EN, 22, accent_main, 1, spacing=3, glow=accent_main, glow_r=8)
     d.rounded_rectangle((W - 330, 76, W - 96, 118), radius=21, fill=(8, 12, 26, 190), outline=accent_main + (150,), width=1)
-    put_text(img, W - 310, 86, 'GEngine 4.0 · 实机', F_BOLD, 20, (214, 228, 248), 1, shadow=False)
+    put_text(img, W - 310, 86, 'GEngine 4.1 · 实机', F_BOLD, 20, (214, 228, 248), 1, shadow=False)
     # title block bottom-left
     a = ease_out(seg(t, t0 + .1, t0 + .8))
     ybase = 760
@@ -1322,11 +1322,11 @@ def scene_cli(t):
     d.rounded_rectangle((ex, ey, ex + ew, ey + 48), radius=16, fill=(10, 14, 28, 255))
     for i, c in enumerate([(255, 96, 108), (255, 190, 70), (90, 220, 150)]):
         d.ellipse((ex + 20 + i * 24, ey + 17, ex + 34 + i * 24, ey + 31), fill=c + (255,))
-    put_text(img, ex + 104, ey + 11, 'GEngine-CLI  —  v4.0.0', F_MONO, 20, (200, 214, 240), 1, shadow=False)
+    put_text(img, ex + 104, ey + 11, 'GEngine-CLI  —  v4.1.0', F_MONO, 20, (200, 214, 240), 1, shadow=False)
     put_text(img, ex + ew - 150, ey + 11, 'PowerShell', F_MONO, 18, DIM, 1, shadow=False)
     events = [
         (0.35, 'cmd', '> GEngine-CLI doctor'),
-        (1.55, 'ok', 'GEEditor / GERuntime / GEngine-CLI  v4.0.0'),
+        (1.55, 'ok', 'GEEditor / GERuntime / GEngine-CLI  v4.1.0'),
         (1.95, 'ok', 'OpenGL 3.3 + Vulkan 1.0 回退链可用'),
         (2.35, 'ok', 'Lua 5.4 · Python embedded · MCP stdio/http'),
         (3.05, 'cmd', '> GEngine-CLI mcp install --client all --stdio'),
@@ -1452,7 +1452,7 @@ def scene_finale_logo(t):
     put_text(img, W // 2, 226, 'VEE STUDIO  ·  2026  ·  OFFICIAL RELEASE', F_EN, 24, CYAN, a0, align='center', spacing=4, glow=CYAN, glow_r=10)
     # giant logo
     a1 = ease_out(seg(lt, .3, 1.2))
-    title_spr = text_sprite('GEngine 4.0', F_EN, 184, WHITE, glow=CYAN, glow_r=36, glow_a=190, grad=(CYAN, (190, 208, 255), VIOLET), align='center')
+    title_spr = text_sprite('GEngine 4.1', F_EN, 184, WHITE, glow=CYAN, glow_r=36, glow_a=190, grad=(CYAN, (190, 208, 255), VIOLET), align='center')
     tw_ = title_spr.width - title_spr.info['pad'] * 2
     paste_rgba(img, title_spr, (W - tw_) // 2, 300 + int((1 - a1) * 28), a1)
     # divider
@@ -1473,7 +1473,7 @@ def scene_finale_logo(t):
     put_text(img, W // 2, 894, 'VeeStudio   ·   qiudidia@qq.com   ·   github.com/qiudidia0327/GEngine', F_MONO, 22, (140, 158, 196), a4, align='center')
     # closing caption
     a5 = ease_out(seg(lt, 4.3, 5.2))
-    put_text(img, W // 2, 972, 'GEngine 4.0  ·  现已开放下载', F_BOLD, 24, CYAN, a5, align='center', spacing=3, glow=CYAN, glow_r=10)
+    put_text(img, W // 2, 972, 'GEngine 4.1  ·  现已开放下载', F_BOLD, 24, CYAN, a5, align='center', spacing=3, glow=CYAN, glow_r=10)
     return apply_vignette(img)
 
 SCENES = []

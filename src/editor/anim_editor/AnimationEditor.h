@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 动画创作编辑器（Workspace::Animation = 7）。
+// GEngine 4.1 动画创作编辑器（Workspace::Animation = 7）。
 // EditorModules.cpp 在 #if __has_include("editor/anim_editor/AnimationEditor.h") 时
 // 调用 ge::editor::RegisterAnimationWorkspace(EditorShell&) 安装工作区内容与保存处理器。
 

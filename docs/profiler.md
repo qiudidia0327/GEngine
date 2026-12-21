@@ -1,6 +1,6 @@
-# GEngine 4.0 Profiler（性能 / 线程追踪）
+# GEngine 4.1 Profiler（性能 / 线程追踪）
 
-GEngine 4.0 内置的轻量采样 Profiler，位于 `src/profiler/Profiler.h/.cpp`（ge_core），
+GEngine 4.1 内置的轻量采样 Profiler，位于 `src/profiler/Profiler.h/.cpp`（ge_core），
 编辑器面板位于 `src/editor/panels/ProfilerPanel.h/.cpp`（ge_editor，dock 窗口名
 「性能 / 线程追踪」，i18n key `panel.profiler`）。
 
@@ -86,7 +86,7 @@ struct ProfileEvent {
 };
 ```
 
-### 已覆盖的关键路径（4.0.0）
+### 已覆盖的关键路径（4.1.0）
 
 - Application 主循环：`app.step_frame / app.update / app.render / app.present`，帧索引与自动导出。
 - 脚本：`script.init / script.update / script.fixed_update / script.pre_render`，
@@ -138,7 +138,7 @@ struct ProfileEvent {
 {
   "format": "gengine-profiler-summary/1",
   "engine": "GEngine",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "total_events": 12345,
   "frames": { "count": 120, "avg_ms": 16.2, "max_ms": 22.1, "min_ms": 15.8 },
   "by_category": { "app": { "count": 480, "total_ms": 120.3 } },

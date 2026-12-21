@@ -67,7 +67,7 @@ public:
     // Raw Lua state for interop layers that only need the C API (nullptr when not initialized).
     lua_State* LuaState();
 
-    // GEngine 4.0 profiler: dynamically install/remove the Lua line/call hook that records
+    // GEngine 4.1 profiler: dynamically install/remove the Lua line/call hook that records
     // [lua] file:line events into the global Profiler. Safe to call before Initialize()
     // (the hook is installed automatically when the profiler is enabled at init time).
     void SetProfilerHook(bool enabled);

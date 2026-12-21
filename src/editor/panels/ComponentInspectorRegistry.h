@@ -1,6 +1,6 @@
 #pragma once
 
-// GEngine 4.0 module inspector hook.
+// GEngine 4.1 module inspector hook.
 // Feature modules register custom inspector editors for their own components (by class name)
 // from their RegisterXxxWorkspace(EditorShell&) entry point, without touching Panels.cpp:
 //

@@ -2,7 +2,7 @@
 
 本项目遵循语义化版本（`v0.1.0` 起），提交遵循 Conventional Commits（`type(scope): 描述`）。
 
-## [4.0.0] - 2026-12-21（引擎本体与编辑器大版本：动画/音效/光照/瓦片/3D 物理/导入/AI+MCP/Profiler/CLI）
+## [4.1.0] - 2026-12-21（引擎本体与编辑器大版本：动画/音效/光照/瓦片/3D 物理/导入/AI+MCP/Profiler/CLI）
 
 ### Added
 - **动画编辑器**（`src/animation/*`、`src/editor/anim_editor/*`、`src/components/AnimatorComponent.*`）：时间轴、轨道/关键帧插值（`.geanim`）、播放预览，`AnimationClip` 资源与 `AnimatorComponent`，Lua `ge.anim.*`（play/stop/pause/resume/set_time/time/duration/is_playing/add_clip/current_clip/clip_count），编辑器 Workspace 入口。
@@ -14,18 +14,25 @@
 - **AI + MCP + 行内 AI**：MCP 状态监控（`McpMonitor`、`logs/mcp_status/<pid>.json`、`--status [--json]`、`ge_mcp.py --project/--client/--stop-http`）、AI 面板 MCP 区块、`ai_ask` 工具（工具总数 22）、代码编辑器 Ctrl+K 行内 AI（`InlineAi`）、`scripts/install_mcp.ps1`（-Client auto|doubao|claude|cursor|windsurf|qoder|trae|workbuddy|vscode|claude-code|all、-DryRun、-ListClients、-SmokeTest）、`scripts/start_mcp_http.ps1`（-Status/-Stop）、仓库根 `安装MCP.bat`/`启动MCP服务.bat`/`停止MCP服务.bat`/`查看MCP状态.bat`，文档 `docs/MCP使用手册.md`、`docs/ai_agent.md`。
 - **性能与 Profiler**（`src/profiler/*`、`src/editor/panels/ProfilerPanel.*`）：`ge_core` 内置作用域 profiler（禁用 15ns/启用 206ns 每作用域微基准）、Lua 钩子统计、Profiler 面板、Chrome Trace（`logs/profiler_trace.json`）与摘要（`logs/profiler_summary.json`）导出、环境变量 `GE_PROFILE/GE_PROFILE_TRACE/GE_PROFILE_FRAMES`；SpriteBatchRenderer 平移快速路径与 reserve 8192；文档 `docs/profiler.md`、`docs/performance_baseline.md`。
 - **GEngine-CLI**（`src/cli/*`、`cmake/modules/module_cli.cmake`，产物 `bin\GEngine-CLI.exe`）：13 个子命令（含 version/build/run/test/import/export 等），`import` 走 `AssetImport::Import`，`version` 读取 `kEngineVersion`，文档 `docs/cli.md`。
-- **UI 人性化**：工作区标签图标、欢迎页与 1280 宽度响应式布局、面板/主题与 i18n 扩充（zh/en 各 880 键）。
-- **安装包 `dist\GEngine-Setup-4.0.0.exe`**：由 `scripts\build_installer.ps1 -Version 4.0.0` 生成（Inno Setup 6.7.4 / LZMA2 max），含 GEEditor/GERuntime/GEngine-CLI、模板、文档与 MCP 工具/脚本。
+- **UI 人性化**：欢迎页与 1280 宽度响应式布局、面板/主题与 i18n 扩充（zh/en 各 900+ 键）。
+- **Fusion 风格 UI 重做**：参考 `fusion-engine` 的深蓝舰队色板（#080c14 底色 / #0d1420 面板 / #39d3ff 青色强调 / #8b7bff 紫罗兰），欢迎页新增菱形徽标、深色玻璃卡片、四列「创作工作台 · 快速进入」（事件表/动画/音效/地图）；工具栏、面板、状态栏、按钮、标签与排行榜式控件全量换肤；`ui_style_version=2` 自动迁移旧玫瑰色 `e05a6a` 到新青色主题。
+- **引擎内置开发者注册 / VeeStudio 通行证**：欢迎页右上角「开发者注册」按钮与「帮助 → 开发者注册」菜单打开注册弹窗（称呼、邮箱、身份、创作方向），本地生成并保存 `VEE-GE4-XXXX` 开发者通行证到 `developer_profile.json`。
+- **可选 CLI 组件（`gengine` 命令）**：安装包新增 `cli` 可选组件，安装 `GEngine-CLI.exe` + `gengine.cmd` 并将 `<安装目录>\bin` 加入当前用户 PATH（卸载时自动清理并广播环境变量变更）；自定义安装可取消 CLI，新终端直接执行 `gengine --version`。
+- **安装包 `dist\GEngine-Setup-4.1.0.exe`**：由 `scripts\build_installer.ps1 -Version 4.1.0` 生成（Inno Setup 6.7.4 / LZMA2 max），含 GEEditor/GERuntime、可选 GEngine-CLI、模板、文档与 MCP 工具/脚本。
 
 ### Changed
-- 版本号统一升至 **4.0.0**：`src/core/Version.h`、`CMakeLists.txt`、`installer/GEngine.iss`、`installer/LICENSE.txt`、`scripts/build_installer.ps1`、全部模板 `project.geproj` 与生成脚本、`docs/installer.md`、`docs/MCP使用手册.md`、`docs/cli.md`、`tools/mcp/README.md`、`TestVulkan.cpp`、`TestMcpProtocol.cpp`；历史 CHANGELOG 与 dist 旧安装包保留。
+- 版本号统一升至 **4.1.0**：`src/core/Version.h`、`CMakeLists.txt`、`installer/GEngine.iss`、`installer/LICENSE.txt`、`scripts/build_installer.ps1`、全部模板 `project.geproj` 与生成脚本、`docs/installer.md`、`docs/MCP使用手册.md`、`docs/cli.md`、`tools/mcp/README.md`、`TestVulkan.cpp`、`TestMcpProtocol.cpp`；历史 CHANGELOG 与 dist 旧安装包保留。
 
 ### Fixed
-- 光照 2D 色调 `kMinTint` 调为 0.65（极暗环境光下不压黑精灵），`TestLighting.cpp` 亮白上限断言修正为 1.6；`TestUpgrade018.cpp` 版本断言改为 4.0。
+- **地图图标缺失**：`DrawIcon(Icon::Grid)` 的内层循环变量 `col` 遮蔽了颜色参数 `ImU32 col`，导致网格/地图图标以接近黑色的颜色绘制；已重命名循环变量并新增清晰的折叠地图+定位针 `Icon::Map`，用于工作区标签、欢迎页快速入口和标题。
+- **ResourceManager Shutdown 后的悬空句柄崩溃（UAF）**：`Clear()/Shutdown()` 原本无条件释放缓存资源，外部仍持有 `ResourceHandle` 时再次析构会在 `Release()` 中访问已释放内存；新增 orphan 池延迟到最后一次 `Reset()` 再释放，修复 `import4` 等测试在退出时 0xC0000005 崩溃，并新增 `import4.handle_survives_resource_manager_shutdown` 回归测试。
+- 光照 2D 色调 `kMinTint` 调为 0.65（极暗环境光下不压黑精灵），`TestLighting.cpp` 亮白上限断言修正为 1.6；`TestUpgrade018.cpp` 版本断言改为 4.1。
+- **GEngine-CLI 双击打不开/一闪而过**：`src/cli/main.cpp` 改为独占新控制台（双击或开始菜单快捷方式）且无参数时打印帮助并进入 `GEngine>` 交互模式（`exit`/`quit`/EOF 退出，支持 `cls`/`cd`、双引号参数）；同时修正 Windows 命令行重解析后 `argc` 多算 1 的问题；新增 `--repl`/`-i` 强制交互。帮助文本按「工程与构建 / 性能诊断 / AI·MCP（可选子命令组）」分组，并明确 CLI 是通用命令行工具、不是 AI 客户端；安装包开始菜单新增「GEngine 命令行 (CLI)」快捷方式；同步更新 README 与 `docs/cli.md`。
 
 ### Tests
-- 全量引擎单元测试 **274/274 PASS**（约 30.5s；v2.8.1 基线 175/175）：新增 animation 7、sfx 11、physics3d 15、import4 10、tilemap 11、lighting 11、profiler 10、ai 16、mcp 2、cli 14 等；日志 `build_agent\_final_tests.log`。
-- 构建 `BUILD_EXIT=0`：GEEditor.exe / GERuntime.exe / GEngine-CLI.exe 均输出 `4.0.0`。
+- 全量引擎单元测试 **276/276 PASS**（约 31s；v2.8.1 基线 175/175）：新增 animation 7、sfx 11、physics3d 15、import4 11、tilemap 11、lighting 11、profiler 10、ai 16、mcp 2、cli 14、beginner/主题/开发者通行证等；日志 `logs\test_agent.log`。
+- CLI 交互验证：在资源管理器/开始菜单方式启动（`cmd /c start` 与 `explorer.exe` 各一次）窗口保持存活（标题为 exe 路径）；`--repl` 管道输入 `version` / `help trace` / `exit` 正常输出并退出码 0；PowerShell 中无参数仍输出帮助并退出码 0。
+- 构建 `BUILD_EXIT=0`：GEEditor.exe / GERuntime.exe / GEngine-CLI.exe 均输出 `4.1.0`。
 - 各模块截图证据见 `build_agent\_shots\`（anim、audio2、tilemap、lighting_final_ws2、profiler、ai、inline 等）。
 
 ### Known Issues
@@ -33,7 +40,7 @@
 - 3D 光照 GL 多灯转发可用；Vulkan 仅最小安全同步。
 - 动画编辑器关键帧拖动不走 Undo、预览不落盘；瓦片编辑器画布为色块 + gid 编号、Tiled 不支持压缩 base64 与独立 .tsx 地图；瓦片碰撞为 sentinel fixture（阻挡+Raycast 命中但不触发 Collider2D 回调）。
 - 3D 物理：标量惯量、O(n²) 宽相、胶囊近似、无台阶攀爬；MP3/FLAC 仅识别与坏文件报错，未用真实样本实测。
-- `GEngine-CLI export` 未跑真实重型打包；Golden UI 基线与 PixelRogue/AetherBreach OpenGL 全量回归未在 4.0.0 下重录/重跑；UI 打磨（工作区图标/欢迎页）中途停止，已完成改动随构建一并验证可编译，但未出完整验收报告。
+- `GEngine-CLI export` 未跑真实重型打包；Golden UI 基线与 PixelRogue/AetherBreach OpenGL 全量回归未在 4.1.0 下重录/重跑；2D 一致性色调尚未接入 SpriteBatchRenderer。
 - 文档缺口：tilemap / animation / audio 编辑器暂无独立文档（功能点见本条目与代码注释）。
 
 ## [Unreleased] - 2026-12-21（v2.8.1 Lua 5.4 兼容 / UTF-8 BOM / 场景感知 MCP lua_eval / 新安装包）

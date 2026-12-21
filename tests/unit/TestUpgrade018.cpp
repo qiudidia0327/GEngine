@@ -527,5 +527,5 @@ GE_TEST(upgrade018, scene3d_pick_node) {
 GE_TEST(upgrade018, sprite_batch_font_and_version) {
     GE_CHECK(SpriteBatchRenderer::HasBuiltinFont());
     GE_CHECK(std::string(kEngineVersion) != "");
-    GE_CHECK(std::string(kEngineVersion).find("4.0") != std::string::npos);
+    GE_CHECK(std::string(kEngineVersion).find("4.1") != std::string::npos);
 }

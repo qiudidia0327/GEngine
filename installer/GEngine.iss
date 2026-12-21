@@ -2,12 +2,12 @@
 ; Build with scripts\build_installer.ps1 (stages release files and calls ISCC.exe).
 ;
 ; Preprocessor defines supplied by build_installer.ps1:
-;   MyVersion  - e.g. 4.0.0
+;   MyVersion  - e.g. 4.1.0
 ;   StageDir   - absolute path to the staged release tree
 ;   OutputDir  - absolute path to the dist directory
 
 #ifndef MyVersion
-  #define MyVersion "4.0.0"
+  #define MyVersion "4.1.0"
 #endif
 #ifndef StageDir
   #define StageDir "..\build_agent\installer\stage"
@@ -60,9 +60,9 @@ WelcomeLabel1=欢迎安装 GEngine {#MyVersion}
 WelcomeLabel2=本向导将引导您完成 GEngine 游戏引擎 {#MyVersion} 的安装。%n%nGEngine 是一款轻量、开源、节点式的游戏引擎：界面直观，支持蓝图与 Lua 脚本，内置 AI 助手与 MCP 支持，并可一键打包独立 Windows 游戏。%n%n继续前请关闭其他正在运行的应用程序。点击“下一步”开始。
 LicenseLabel=请在继续安装前阅读以下许可与说明。
 SelectDirLabel3=安装程序将把 GEngine {#MyVersion} 安装到下面的文件夹中。%n%n如需更改位置，点击“浏览”。建议保留默认路径以避免权限问题。
-SelectComponentsLabel2=请选择要安装的组件；取消勾选可跳过不需要的内容（MCP 与捆绑 Python 可随时在安装后补装或重新配置）。点击“下一步”继续。
+SelectComponentsLabel2=请选择要安装的组件；取消勾选可跳过不需要的内容（CLI 命令行 gengine、MCP 与捆绑 Python 均可按需选择）。点击“下一步”继续。
 SelectTasksLabel2=请选择安装程序要执行的附加任务，然后点击“下一步”。%n%n“安装时自动配置 stdio MCP”会把 .mcp.json 写入安装目录；“在桌面创建 MCP 一键启动快捷方式”仅在勾选 MCP 组件时显示，双击即可拉起本地 MCP HTTP 服务。
-FinishedLabel=GEngine {#MyVersion} 已安装完成。%n%n勾选下方选项可立即启动 GEngine 编辑器或 MCP HTTP 服务；点击“完成”结束安装向导。
+FinishedLabel=GEngine {#MyVersion} 已安装完成。%n%n勾选下方选项可立即启动 GEngine 编辑器或 MCP HTTP 服务；若已安装 CLI 组件，可在新终端中运行 gengine --version 验证。点击“完成”结束安装向导。
 
 [Types]
 Name: "full"; Description: "完整安装（推荐）"
@@ -70,6 +70,7 @@ Name: "custom"; Description: "自定义安装"; Flags: iscustom
 
 [Components]
 Name: "core"; Description: "GEngine 编辑器与运行时（必需）"; Types: full custom; Flags: fixed
+Name: "cli"; Description: "命令行工具 gengine（GEngine-CLI 与全局 gengine 命令，加入用户 PATH）"; Types: full custom
 Name: "examples"; Description: "示例模板与文档（templates、docs）"; Types: full custom
 Name: "mcp"; Description: "MCP AI 开发支持（stdio 配置、HTTP 启停脚本、一键安装脚本）"; Types: full custom
 Name: "python"; Description: "捆绑 Python 3.12 Embedded（系统没有 Python 时供 MCP 使用，约 25 MB）"; Types: full custom
@@ -82,7 +83,10 @@ Name: "desktopmcpicon"; Description: "在桌面创建“GEngine MCP 一键启动
 
 [Files]
 ; --- Core editor / runtime (required) ---
-Source: "{#StageDir}\bin\*"; DestDir: "{app}\bin"; Components: core; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StageDir}\bin\*"; DestDir: "{app}\bin"; Excludes: "GEngine-CLI.exe,gengine.cmd"; Components: core; Flags: ignoreversion recursesubdirs createallsubdirs
+; --- Optional CLI component: gengine command on PATH ---
+Source: "{#StageDir}\bin\GEngine-CLI.exe"; DestDir: "{app}\bin"; Components: cli; Flags: ignoreversion
+Source: "{#StageDir}\bin\gengine.cmd"; DestDir: "{app}\bin"; Components: cli; Flags: ignoreversion
 Source: "{#StageDir}\assets\*"; DestDir: "{app}\assets"; Components: core; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\README.md"; DestDir: "{app}"; Components: core; Flags: ignoreversion
 Source: "{#StageDir}\CHANGELOG.md"; DestDir: "{app}"; Components: core; Flags: ignoreversion
@@ -99,6 +103,7 @@ Source: "{#StageDir}\docs\*"; DestDir: "{app}\docs"; Components: examples; Flags
 Source: "{#StageDir}\tools\mcp\*"; DestDir: "{app}\tools\mcp"; Components: mcp; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\scripts\install_mcp.ps1"; DestDir: "{app}\scripts"; Components: mcp; Flags: ignoreversion
 Source: "{#StageDir}\scripts\start_mcp_http.ps1"; DestDir: "{app}\scripts"; Components: mcp; Flags: ignoreversion
+Source: "{#StageDir}\scripts\notify_env_change.ps1"; DestDir: "{app}\scripts"; Components: cli; Flags: ignoreversion
 Source: "{#StageDir}\安装MCP.bat"; DestDir: "{app}"; Components: mcp; Flags: ignoreversion
 Source: "{#StageDir}\启动MCP服务.bat"; DestDir: "{app}"; Components: mcp; Flags: ignoreversion
 Source: "{#StageDir}\停止MCP服务.bat"; DestDir: "{app}"; Components: mcp; Flags: ignoreversion
@@ -108,7 +113,7 @@ Source: "{#StageDir}\python\*"; DestDir: "{app}\python"; Components: python; Fla
 
 [Icons]
 Name: "{group}\GEngine 编辑器"; Filename: "{app}\bin\GEEditor.exe"; Parameters: "--no-agent"; WorkingDir: "{app}"; Components: core; Tasks: startmenuicon
-Name: "{group}\GEngine 命令行 (CLI)"; Filename: "{app}\bin\GEngine-CLI.exe"; WorkingDir: "{app}"; Comment: "GEngine 通用命令行工具（交互模式，非 AI 客户端）"; Components: core; Tasks: startmenuicon
+Name: "{group}\GEngine 命令行 (CLI)"; Filename: "{app}\bin\GEngine-CLI.exe"; WorkingDir: "{app}"; Comment: "GEngine 通用命令行工具（交互模式，非 AI 客户端）"; Components: cli; Tasks: startmenuicon
 Name: "{group}\用户手册（README）"; Filename: "{app}\README.md"; Components: core; Tasks: startmenuicon
 Name: "{group}\MCP 一键安装（生成 .mcp.json）"; Filename: "{app}\安装MCP.bat"; WorkingDir: "{app}"; Components: mcp; Tasks: startmenuicon
 Name: "{group}\启动 MCP HTTP 服务"; Filename: "{app}\启动MCP服务.bat"; WorkingDir: "{app}"; Components: mcp; Tasks: startmenuicon
@@ -120,11 +125,15 @@ Name: "{userdesktop}\GEngine MCP 一键启动"; Filename: "{app}\启动MCP服务
 [Run]
 Filename: "{app}\bin\GEEditor.exe"; Parameters: "--no-agent"; WorkingDir: "{app}"; Description: "立即启动 GEngine 编辑器"; Flags: nowait postinstall skipifsilent; Components: core
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\scripts\start_mcp_http.ps1"""; WorkingDir: "{app}"; Description: "立即启动 MCP HTTP 服务（http://127.0.0.1:8765/mcp）"; Flags: runhidden nowait postinstall skipifsilent unchecked; Components: mcp
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\scripts\notify_env_change.ps1"""; WorkingDir: "{app}"; Flags: runhidden nowait; Components: cli
 
 [Registry]
 Root: HKA; Subkey: "Software\GEngine"; ValueType: string; ValueName: "InstallPath"; ValueData: "{app}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\GEngine"; ValueType: string; ValueName: "Version"; ValueData: "{#MyVersion}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\GEngine"; ValueType: string; ValueName: "EditorExe"; ValueData: "{app}\bin\GEEditor.exe"; Flags: uninsdeletekey
+
+[UninstallRun]
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\scripts\notify_env_change.ps1"""; Flags: runhidden; Components: cli; RunOnceId: "CliEnvNotify"
 
 [UninstallDelete]
 Type: files; Name: "{app}\.mcp.json"
@@ -136,6 +145,75 @@ Type: files; Name: "{app}\user_settings.json"
 Type: files; Name: "{app}\editor_layout.ini"
 
 [Code]
+function NeedsAddPath(Param: string): Boolean;
+var
+  PathValue: string;
+begin
+  Result := True;
+  if not RegQueryStringValue(HKCU, 'Environment', 'Path', PathValue) then Exit;
+  if Pos(';' + Lowercase(Param) + ';', ';' + Lowercase(PathValue) + ';') > 0 then
+    Result := False;
+end;
+
+procedure AddCliToUserPath();
+var
+  PathValue, BinDir: string;
+begin
+  BinDir := ExpandConstant('{app}\bin');
+  if not RegQueryStringValue(HKCU, 'Environment', 'Path', PathValue) then
+    PathValue := '';
+  if Pos(';' + Lowercase(BinDir) + ';', ';' + Lowercase(PathValue) + ';') > 0 then Exit;
+  if Trim(PathValue) = '' then
+    PathValue := BinDir
+  else
+    PathValue := PathValue + ';' + BinDir;
+  RegWriteExpandStringValue(HKCU, 'Environment', 'Path', PathValue);
+  Log('CLI: added ' + BinDir + ' to user PATH');
+end;
+
+procedure RemoveCliFromUserPath();
+var
+  PathValue, NewPath, Part: string;
+  Rest: string;
+  P: Integer;
+  BinDir: string;
+begin
+  if not RegQueryStringValue(HKCU, 'Environment', 'Path', PathValue) then Exit;
+  BinDir := Lowercase(ExpandConstant('{app}\bin'));
+  Rest := PathValue;
+  NewPath := '';
+  while Rest <> '' do
+  begin
+    P := Pos(';', Rest);
+    if P = 0 then
+    begin
+      Part := Rest;
+      Rest := '';
+    end
+    else
+    begin
+      Part := Copy(Rest, 1, P - 1);
+      Rest := Copy(Rest, P + 1, Length(Rest));
+    end;
+    if Trim(Part) <> '' then
+    begin
+      if Lowercase(Trim(Part)) <> BinDir then
+      begin
+        if NewPath <> '' then NewPath := NewPath + ';';
+        NewPath := NewPath + Trim(Part);
+      end;
+    end;
+  end;
+  if NewPath <> PathValue then
+    RegWriteExpandStringValue(HKCU, 'Environment', 'Path', NewPath);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    RemoveCliFromUserPath();
+end;
+
 function CheckPythonPath(const P: String): String;
 begin
   Result := '';
@@ -304,5 +382,9 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
+  begin
     ConfigureMcp();
+    if WizardIsComponentSelected('cli') then
+      AddCliToUserPath();
+  end;
 end;

@@ -5,7 +5,7 @@
 
 #include "nlohmann/json.hpp"
 
-// GEngine 4.0 lighting module: ComponentRegistry.cpp switches to the V2 JSON path when this
+// GEngine 4.1 lighting module: ComponentRegistry.cpp switches to the V2 JSON path when this
 // macro is defined. The old Directional/Point fields (type/color/intensity/radius) stay
 // readable/writable so v2.8.1 scenes keep loading.
 #define GE_LIGHT_COMPONENT_V2 1
@@ -33,7 +33,7 @@ public:
     float intensity = 1.0f;
     float radius = 12.0f; // legacy point attenuation radius; mirrored to `range` on write
 
-    // ---- GEngine 4.0 V2 fields ----
+    // ---- GEngine 4.1 V2 fields ----
     bool enabled = true;
     float range = 12.0f;                 // Point/Spot cutoff distance (world units)
     float innerConeDeg = 25.0f;          // Spot full-intensity cone half-angle
