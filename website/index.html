@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VeeStudio · GEngine 4.0 — 创作，自由发生。</title>
+<meta name="description" content="VeeStudio 出品的开源游戏引擎 GEngine 4.0.0：从像素肉鸽到 3D 第一人称射击，动画、音效、瓦片地图、实时光照、物理、AI 与 MCP，一站式创作，一键打包。">
+<meta name="theme-color" content="#070912">
+<meta property="og:title" content="VeeStudio · GEngine 4.0 — 创作，自由发生。">
+<meta property="og:description" content="开源、轻量、完整的 2D/3D 游戏引擎。动画编辑器、音效创作、瓦片地图、实时光照、3D 物理、AI + MCP + CLI，全部免费，MIT 开源。">
+<meta property="og:image" content="assets/img/two-worlds.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235eead4'/%3E%3Cstop offset='.5' stop-color='%2360a5fa'/%3E%3Cstop offset='1' stop-color='%23f472b6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b0e1a'/%3E%3Cpath d='M14 18l14 30 8-16 8 16 6-30' fill='none' stroke='url(%23g)' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Sora:wght@400;600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{
+  --bg:#070912; --bg2:#0b0e1c; --bg3:#101528;
+  --panel:rgba(17,22,42,.72); --panel2:rgba(24,30,56,.6);
+  --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.16);
+  --text:#f3f5ff; --muted:#9aa4c0; --dim:#6e7896;
+  --cyan:#5eead4; --blue:#60a5fa; --violet:#a78bfa; --pink:#f472b6; --amber:#fbbf24; --green:#4ade80;
+  --grad:linear-gradient(120deg,#5eead4 0%,#60a5fa 38%,#a78bfa 68%,#f472b6 100%);
+  --grad-soft:linear-gradient(120deg,rgba(94,234,212,.16),rgba(96,165,250,.14),rgba(167,139,250,.16),rgba(244,114,182,.12));
+  --radius:22px; --maxw:1220px;
+  --font-sans:'Sora','Noto Sans SC',system-ui,-apple-system,'Segoe UI','Microsoft YaHei',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-sans);line-height:1.65;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:
+  radial-gradient(1000px 700px at 80% -10%,rgba(96,165,250,.22),transparent 60%),
+  radial-gradient(900px 700px at 0% 20%,rgba(167,139,250,.18),transparent 60%),
+  radial-gradient(900px 600px at 60% 100%,rgba(94,234,212,.12),transparent 62%),
+  var(--bg)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.32;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");mix-blend-mode:overlay}
+a{color:inherit;text-decoration:none}
+button,input,textarea,select{font-family:inherit}
+img{max-width:100%;display:block}
+.container{width:min(var(--maxw),calc(100% - 44px));margin:0 auto}
+::selection{background:rgba(96,165,250,.35)}
+.grad-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mono{font-family:var(--font-mono)}
+
+/* nav */
+.nav{position:fixed;top:0;left:0;right:0;z-index:60;transition:.25s ease}
+.nav-inner{height:72px;display:flex;align-items:center;gap:26px;margin:0 auto;width:min(var(--maxw),calc(100% - 32px));padding:0 18px;margin-top:14px;border:1px solid transparent;border-radius:18px;transition:.25s ease}
+.nav.scrolled .nav-inner{background:rgba(8,11,23,.76);backdrop-filter:blur(18px);border-color:var(--line);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.2px;font-size:18px;white-space:nowrap}
+.brand svg{width:34px;height:34px;filter:drop-shadow(0 0 12px rgba(96,165,250,.5))}
+.brand small{font-weight:600;color:var(--muted);font-size:11px;border:1px solid var(--line2);padding:2px 8px;border-radius:99px;margin-left:4px;letter-spacing:.4px}
+.nav-links{display:flex;align-items:center;gap:4px;margin-left:auto}
+.nav-links a{padding:9px 13px;border-radius:10px;color:#c5cce2;font-size:14px;transition:.18s}
+.nav-links a:hover{color:#fff;background:rgba(255,255,255,.07)}
+.nav-cta{display:flex;align-items:center;gap:10px;margin-left:4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:#fff;padding:12px 20px;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer;transition:.2s;white-space:nowrap}
+.btn:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.32);background:rgba(255,255,255,.08)}
+.btn-primary{background:var(--grad);border:none;color:#08101a;box-shadow:0 10px 30px rgba(96,165,250,.32)}
+.btn-primary:hover{box-shadow:0 14px 42px rgba(124,140,255,.5);background:var(--grad);filter:brightness(1.07)}
+.btn-ghost{border-color:var(--line2);background:rgba(8,11,23,.35)}
+.btn-sm{padding:9px 15px;font-size:13px;border-radius:10px}
+.nav-toggle{display:none;background:none;border:1px solid var(--line2);color:#fff;border-radius:10px;width:40px;height:40px;font-size:18px;cursor:pointer}
+
+/* hero */
+.hero{position:relative;padding:156px 0 74px;overflow:hidden}
+.hero-grid{display:grid;grid-template-columns:1.06fr .94fr;gap:46px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:12px;letter-spacing:.6px;color:#cfd7f5;padding:7px 13px;border:1px solid var(--line2);border-radius:99px;background:rgba(12,16,34,.6);backdrop-filter:blur(8px)}
+.eyebrow .dot{width:7px;height:7px;border-radius:99px;background:var(--cyan);box-shadow:0 0 14px var(--cyan);animation:pulse 2.2s infinite}
+@keyframes pulse{50%{opacity:.4;transform:scale(.8)}}
+.hero h1{font-size:clamp(40px,4.7vw,68px);line-height:1.1;letter-spacing:-.035em;margin:22px 0 20px;font-weight:900}
+.hero h1 .line2{display:block}
+.hero-lead{font-size:17px;color:#b8c2de;max-width:610px;margin:0 0 30px}
+.hero-lead strong{color:#fff;font-weight:600}
+.hero-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:28px}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:var(--muted);margin-bottom:34px}
+.hero-meta span{display:inline-flex;align-items:center;gap:6px}
+.hero-meta i{display:inline-block;width:6px;height:6px;border-radius:99px;background:var(--cyan);opacity:.8}
+.hero-stats{display:flex;gap:26px;flex-wrap:wrap;padding-top:24px;border-top:1px solid var(--line)}
+.stat b{display:block;font-size:26px;letter-spacing:-.02em;font-weight:800}
+.stat span{font-size:12px;color:var(--muted)}
+.live-pill{display:inline-flex;align-items:center;gap:6px;color:var(--cyan);font-size:11px;border:1px solid rgba(94,234,212,.28);background:rgba(94,234,212,.08);padding:1px 7px;border-radius:99px;vertical-align:middle;font-weight:600}
+
+.hero-stage{position:relative;height:530px;perspective:1300px}
+.stage-glow{position:absolute;inset:6% 0 8% 4%;background:radial-gradient(closest-side,rgba(96,165,250,.38),transparent 72%);filter:blur(30px);animation:breathe 6s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.6;transform:scale(1.08)}}
+.stage-card{position:absolute;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.18);box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.05) inset;background:#0b1020;transform-style:preserve-3d;transition:transform .25s ease-out}
+.stage-card img{width:100%;height:100%;object-fit:cover}
+.stage-main{inset:5% 4% 14% 0;transform:rotateY(-13deg) rotateX(5deg) rotateZ(1.5deg);animation:floaty 7s ease-in-out infinite}
+.stage-main::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(5,8,18,.72));pointer-events:none}
+.stage-main .cap{position:absolute;left:18px;bottom:16px;z-index:2;display:flex;gap:8px;align-items:center;font-size:12px;color:#dfe6ff;background:rgba(8,11,24,.55);border:1px solid var(--line2);padding:6px 11px;border-radius:99px;backdrop-filter:blur(10px)}
+.stage-chip{position:absolute;right:-8px;top:12%;width:47%;transform:rotateY(8deg) rotate(2deg);animation:floaty2 8s ease-in-out infinite;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.22);box-shadow:0 24px 60px rgba(0,0,0,.6);background:#0b1020}
+.stage-chip img{aspect-ratio:16/10;object-fit:cover}
+.stage-chip.small{right:2%;bottom:4%;top:auto;width:41%;transform:rotate(-3deg);animation-delay:-3s}
+.stage-chip.small img{aspect-ratio:16/10}
+.stage-badge{position:absolute;left:2%;bottom:2%;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:rgba(9,12,26,.78);border:1px solid var(--line2);backdrop-filter:blur(14px);font-size:12px;color:#dbe3ff;box-shadow:0 14px 40px rgba(0,0,0,.45);animation:floaty 6s ease-in-out infinite reverse}
+.stage-badge b{display:block;font-size:13px;color:#fff}
+.stage-badge .ring{width:32px;height:32px;border-radius:10px;background:var(--grad);display:grid;place-items:center;color:#07101c;font-weight:900;font-size:15px}
+@keyframes floaty{50%{transform:rotateY(-13deg) rotateX(5deg) translateY(-9px)}}
+@keyframes floaty2{50%{transform:rotateY(8deg) rotate(2deg) translateY(-10px)}}
+
+/* marquee */
+.marquee{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:rgba(7,10,20,.6);overflow:hidden;padding:15px 0;margin-top:24px}
+.marquee-track{display:flex;gap:34px;width:max-content;animation:scrollx 42s linear infinite;white-space:nowrap;font-size:13px;color:#aeb8d8;letter-spacing:.3px}
+.marquee-track span{display:inline-flex;align-items:center;gap:9px}
+.marquee-track i{font-style:normal;color:var(--blue)}
+@keyframes scrollx{to{transform:translateX(-50%)}}
+
+/* sections */
+section{padding:92px 0;position:relative}
+.sec-head{max-width:760px;margin-bottom:44px}
+.sec-tag{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#a8b6e8;margin-bottom:13px}
+.sec-tag::before{content:"";width:20px;height:1px;background:var(--grad)}
+.sec-head h2{font-size:clamp(30px,4.2vw,52px);line-height:1.12;letter-spacing:-.03em;margin:0 0 15px;font-weight:800}
+.sec-head p{color:#aeb8d4;font-size:16px;margin:0}
+.center{text-align:center;margin-left:auto;margin-right:auto}
+.center .sec-tag{justify-content:center}
+.center .sec-tag::before{display:none}
+
+/* bento */
+.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:26px;overflow:hidden;transition:.25s ease;backdrop-filter:blur(10px)}
+.card:hover{border-color:rgba(255,255,255,.22);transform:translateY(-3px)}
+.card::before{content:"";position:absolute;inset:0;background:var(--grad-soft);opacity:0;transition:.3s;pointer-events:none}
+.card:hover::before{opacity:1}
+.card h3{font-size:20px;margin:13px 0 8px;letter-spacing:-.01em}
+.card p{color:var(--muted);font-size:14px;margin:0}
+.card .ico{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid var(--line);color:#cfe0ff}
+.card .ico svg{width:21px;height:21px}
+.card .tagline{display:inline-block;font-size:11px;color:#b7c5f2;border:1px solid var(--line);padding:3px 9px;border-radius:99px;margin-top:16px;background:rgba(255,255,255,.03)}
+.c6{grid-column:span 6}.c4{grid-column:span 4}.c3{grid-column:span 3}.c8{grid-column:span 8}.c5{grid-column:span 5}.c7{grid-column:span 7}
+.card.media{padding:0;min-height:330px;display:flex;flex-direction:column}
+.card.media .media-wrap{position:relative;overflow:hidden;flex:1;min-height:210px}
+.card.media .media-wrap img{width:100%;height:100%;object-fit:cover;transition:transform .6s ease}
+.card.media:hover .media-wrap img{transform:scale(1.045)}
+.card.media .media-wrap::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(7,10,20,.92))}
+.card.media .media-body{position:relative;padding:0 26px 24px;margin-top:-44px;z-index:2}
+.card.media h3{margin-top:8px}
+.card.media .pill{position:absolute;top:14px;left:14px;z-index:2;font-size:11px;padding:5px 10px;border-radius:99px;background:rgba(6,10,22,.65);border:1px solid var(--line2);backdrop-filter:blur(10px);color:#e4ebff}
+.card.media .pill.studio-pill{background:rgba(6,10,22,.72);margin-left:56px}
+.big-num{font-size:40px;font-weight:900;letter-spacing:-.04em;line-height:1;margin-top:18px}
+.big-num small{font-size:14px;color:var(--muted);font-weight:500;letter-spacing:0}
+
+/* tools tabs */
+.tools-shell{display:grid;grid-template-columns:.9fr 1.1fr;gap:24px;align-items:stretch}
+.tool-tabs{display:flex;flex-direction:column;gap:9px}
+.tool-tab{display:flex;align-items:center;gap:14px;text-align:left;background:rgba(16,21,40,.55);border:1px solid var(--line);border-radius:16px;padding:16px 18px;color:#cfd6ec;cursor:pointer;transition:.2s;width:100%}
+.tool-tab:hover{border-color:var(--line2)}
+.tool-tab.active{background:linear-gradient(120deg,rgba(94,234,212,.12),rgba(96,165,250,.12),rgba(167,139,250,.12));border-color:rgba(120,170,255,.42);color:#fff;box-shadow:0 10px 32px rgba(40,70,150,.18)}
+.tool-tab .no{font-family:var(--font-mono);font-size:11px;color:var(--dim);width:28px}
+.tool-tab b{font-size:15px;display:block}
+.tool-tab small{font-size:12px;color:var(--muted);display:block;margin-top:2px}
+.tool-stage{position:relative;border-radius:22px;overflow:hidden;border:1px solid var(--line2);background:#0a0e1d;min-height:430px;box-shadow:0 26px 70px rgba(0,0,0,.45)}
+.tool-panel{position:absolute;inset:0;padding:30px;display:none;flex-direction:column;justify-content:flex-end;background-size:cover;background-position:center}
+.tool-panel::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,9,20,.12),rgba(6,9,20,.86))}
+.tool-panel.active{display:flex;animation:fadeUp .35s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}}
+.tool-panel>*{position:relative}
+.tool-panel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;transition:transform .6s ease}
+.tool-panel h3{font-size:26px;margin:0 0 7px;letter-spacing:-.02em}
+.tool-panel p{color:#c3cde7;margin:0 0 12px;max-width:640px;font-size:14px}
+.tool-bullets{display:flex;flex-wrap:wrap;gap:7px}
+.tool-bullets span{font-size:11.5px;padding:5px 10px;border-radius:99px;border:1px solid var(--line2);background:rgba(10,14,28,.62);backdrop-filter:blur(8px)}
+
+/* showcase */
+.games{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.game{position:relative;border-radius:26px;overflow:hidden;border:1px solid var(--line);background:#0a0e1d;min-height:520px;display:flex;flex-direction:column}
+.game .game-img{position:relative;height:320px;overflow:hidden}
+.game .game-img img{width:100%;height:100%;object-fit:cover;transition:transform 1s ease,opacity .5s ease}
+.game:hover .game-img img{transform:scale(1.04)}
+.game .game-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(8,11,22,.95))}
+.game-thumbs{position:absolute;left:16px;bottom:14px;display:flex;gap:8px;z-index:2}
+.game-thumbs button{width:52px;height:32px;border-radius:8px;border:1px solid var(--line2);overflow:hidden;padding:0;cursor:pointer;background:#111;opacity:.65;transition:.2s}
+.game-thumbs button.active{opacity:1;border-color:#7dd3fc;box-shadow:0 0 0 2px rgba(125,211,252,.25)}
+.game-thumbs img{width:100%;height:100%;object-fit:cover}
+.game-body{padding:6px 26px 26px;margin-top:-24px;position:relative;z-index:2}
+.game-body .badge{display:inline-flex;gap:6px;font-size:11px;padding:5px 10px;border-radius:99px;border:1px solid var(--line2);background:rgba(10,14,28,.7);color:#dbe6ff}
+.game-body h3{font-size:26px;margin:12px 0 8px;letter-spacing:-.02em}
+.game-body p{color:var(--muted);font-size:14px;margin:0 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chips span{font-size:11.5px;color:#c6d0ee;padding:4px 9px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.chips span.hot{color:#0b101d;background:var(--grad);border:none;font-weight:700}
+
+/* trailer */
+.trailer-shell{display:grid;grid-template-columns:1.25fr .75fr;gap:22px;align-items:stretch}
+.video-frame{position:relative;border-radius:26px;overflow:hidden;border:1px solid var(--line2);background:#05070e;box-shadow:0 30px 90px rgba(0,0,0,.55);min-height:420px;display:flex;align-items:center;justify-content:center}
+.video-frame video{width:100%;height:100%;object-fit:cover;display:block}
+.video-poster{position:absolute;inset:0;background-size:cover;background-position:center;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer}
+.video-poster::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,rgba(8,12,26,.18),rgba(5,8,18,.82))}
+.video-poster>*{position:relative}
+.play-btn{width:82px;height:82px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(12px);display:grid;place-items:center;transition:.25s;margin-bottom:16px}
+.play-btn:hover{transform:scale(1.08);background:var(--grad)}
+.play-btn svg{width:28px;height:28px;margin-left:5px;fill:#fff}
+.video-poster h3{font-size:28px;margin:0 0 6px;letter-spacing:-.02em;text-shadow:0 8px 30px rgba(0,0,0,.6)}
+.video-poster p{color:#cbd4ef;margin:0;font-size:13px}
+.video-poster .runtime{position:absolute;right:16px;bottom:14px;font-family:var(--font-mono);font-size:12px;padding:5px 9px;border-radius:8px;background:rgba(4,7,16,.7);border:1px solid var(--line2)}
+.trailer-side{display:flex;flex-direction:column;gap:14px}
+.trailer-side .side-card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px;flex:1}
+.trailer-side h4{margin:0 0 8px;font-size:16px}
+.trailer-side p{margin:0;color:var(--muted);font-size:13.5px}
+.trailer-chapters{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px;font-size:12.5px;color:#bdc8e5}
+.trailer-chapters li{display:flex;gap:9px;align-items:baseline}
+.trailer-chapters time{font-family:var(--font-mono);color:var(--cyan);font-size:11.5px;min-width:42px}
+
+/* AI / CLI */
+.ai-grid{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:center}
+.terminal{border-radius:18px;overflow:hidden;border:1px solid var(--line2);background:#070a14;box-shadow:0 24px 70px rgba(0,0,0,.5)}
+.term-top{height:40px;display:flex;align-items:center;gap:7px;padding:0 14px;background:#0d1222;border-bottom:1px solid var(--line)}
+.term-top i{width:10px;height:10px;border-radius:99px;background:#ff5f57}
+.term-top i:nth-child(2){background:#febc2e}.term-top i:nth-child(3){background:#28c840}
+.term-top span{margin-left:8px;font-family:var(--font-mono);font-size:11px;color:var(--dim)}
+.term-body{padding:20px;font-family:var(--font-mono);font-size:12.6px;line-height:1.85;min-height:315px;color:#c9d4f2;white-space:pre-wrap}
+.term-body .cmd{color:#7dd3fc}
+.term-body .ok{color:#5eead4}
+.term-body .warn{color:#fbbf24}
+.term-body .dim{color:#6f7b9e}
+.term-body .cursor{display:inline-block;width:7px;height:14px;background:#7dd3fc;vertical-align:-2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.ai-list{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:12px}
+.ai-list li{display:flex;gap:12px;align-items:flex-start;font-size:14px;color:#cdd6ef}
+.ai-list li b{color:#fff;display:block;margin-bottom:2px}
+.ai-list .bullet{width:24px;height:24px;flex:none;border-radius:8px;background:rgba(94,234,212,.12);border:1px solid rgba(94,234,212,.3);color:var(--cyan);display:grid;place-items:center;font-size:12px;margin-top:2px}
+
+/* perf */
+.perf-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.perf-panel{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:26px}
+.perf-panel h3{margin:0 0 18px;font-size:18px}
+.perf-row{margin-bottom:16px}
+.perf-row:last-child{margin-bottom:0}
+.perf-row .top{display:flex;justify-content:space-between;font-size:13px;margin-bottom:7px;color:#d3dcf4}
+.perf-row .top span:last-child{font-family:var(--font-mono);color:var(--cyan);font-size:12px}
+.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.06);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--grad);box-shadow:0 0 18px rgba(96,165,250,.4)}
+.perf-note{font-size:12px;color:var(--dim);margin-top:14px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.kv div{background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:14px;padding:14px}
+.kv b{display:block;font-size:21px;font-weight:800}
+.kv span{font-size:11.5px;color:var(--muted)}
+
+/* docs */
+.docs-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}
+.doc-card{display:block;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;transition:.2s}
+.doc-card:hover{border-color:rgba(125,211,252,.4);transform:translateY(-3px);background:rgba(20,27,52,.8)}
+.doc-card .k{font-family:var(--font-mono);font-size:11px;color:var(--cyan);display:block;margin-bottom:7px}
+.doc-card b{display:block;font-size:15px;margin-bottom:5px}
+.doc-card small{color:var(--muted);font-size:12.5px;line-height:1.55;display:block}
+
+/* community / forms */
+.community{background:linear-gradient(180deg,transparent,rgba(12,17,36,.72) 20%,rgba(12,17,36,.72) 80%,transparent)}
+.comm-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.form-card{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:28px;position:relative;overflow:hidden}
+.form-card::before{content:"";position:absolute;top:-100px;right:-100px;width:240px;height:240px;background:radial-gradient(closest-side,rgba(96,165,250,.2),transparent);pointer-events:none}
+.form-card h3{font-size:22px;margin:0 0 7px;letter-spacing:-.02em}
+.form-card>p{color:var(--muted);font-size:13.5px;margin:0 0 20px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12px;color:#b7c2df;margin-bottom:6px;font-weight:600}
+.field input,.field textarea,.field select{width:100%;background:rgba(5,8,18,.55);border:1px solid var(--line2);border-radius:12px;color:#fff;padding:11px 13px;font-size:14px;outline:none;transition:.2s}
+.field textarea{resize:vertical;min-height:96px}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:rgba(125,211,252,.6);box-shadow:0 0 0 3px rgba(96,165,250,.14)}
+.field select option{background:#0d1222}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-note{font-size:11.5px;color:var(--dim);margin-top:10px;line-height:1.6}
+.form-msg{font-size:12.5px;margin-top:11px;min-height:18px}
+.form-msg.ok{color:var(--cyan)}.form-msg.err{color:#fca5a5}
+.live-count{display:flex;align-items:baseline;gap:10px;margin:10px 0 4px}
+.live-count b{font-size:42px;letter-spacing:-.04em;font-weight:900;font-family:var(--font-mono);background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.live-count span{font-size:12px;color:var(--muted)}
+.feedback-list{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:grid;gap:9px;max-height:190px;overflow:auto}
+.fb-item{background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:11px;padding:10px 12px;font-size:12.5px;color:#c5cfe9}
+.fb-item b{color:#fff;font-weight:600}
+.fb-item small{display:block;color:var(--dim);font-size:11px;margin-top:3px}
+.fb-community{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);display:grid;gap:8px}
+.fb-community .fb-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--dim);letter-spacing:.04em}
+.fb-community .fb-head a{color:var(--cyan);text-decoration:none}
+.fb-community a.fb-item{display:block;text-decoration:none;transition:border-color .2s,background .2s}
+.fb-community a.fb-item:hover{border-color:rgba(94,234,212,.4);background:rgba(94,234,212,.06)}
+
+/* open source */
+.oss{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:stretch}
+.oss-card{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:30px;display:flex;flex-direction:column;justify-content:space-between;gap:20px}
+.oss-card h3{font-size:26px;margin:0 0 10px;letter-spacing:-.02em}
+.oss-card p{color:var(--muted);font-size:14px;margin:0}
+.license-badge{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;padding:7px 12px;border-radius:99px;border:1px solid rgba(94,234,212,.35);background:rgba(94,234,212,.08);color:var(--cyan);width:max-content}
+.repo-link{display:flex;align-items:center;gap:12px;background:rgba(5,8,18,.5);border:1px solid var(--line2);border-radius:14px;padding:13px 15px;font-family:var(--font-mono);font-size:12.5px;color:#d2dcf6}
+.repo-link svg{width:18px;height:18px;flex:none}
+.repo-link span{overflow:hidden;text-overflow:ellipsis}
+.oss-visual{position:relative;border-radius:24px;overflow:hidden;border:1px solid var(--line);min-height:310px;background:url('assets/img/two-worlds.webp') center/cover}
+.oss-visual::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent,rgba(7,10,20,.86))}
+.oss-visual .quote{position:absolute;left:26px;right:26px;bottom:24px;z-index:2;font-size:18px;font-weight:600;letter-spacing:-.01em}
+.oss-visual .quote small{display:block;font-weight:400;font-size:12px;color:var(--muted);margin-top:7px}
+
+/* footer */
+footer{border-top:1px solid var(--line);padding:46px 0 34px;background:rgba(5,8,16,.65)}
+.foot-grid{display:flex;gap:30px;justify-content:space-between;flex-wrap:wrap;margin-bottom:26px}
+.foot-brand{max-width:360px}
+.foot-brand p{color:var(--muted);font-size:13px;margin:12px 0 0}
+.foot-col h5{font-size:12px;color:#fff;margin:0 0 11px;letter-spacing:.06em;text-transform:uppercase}
+.foot-col a,.foot-col span{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
+.foot-col a:hover{color:#fff}
+.foot-bottom{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:20px;border-top:1px solid var(--line);font-size:12px;color:var(--dim)}
+.toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:rgba(11,16,32,.94);border:1px solid var(--line2);border-radius:12px;padding:11px 18px;font-size:13px;z-index:100;transition:.25s;box-shadow:0 16px 50px rgba(0,0,0,.5);max-width:90vw}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.reveal{opacity:1;transform:none}
+
+@media (max-width:1080px){
+  .hero-grid{grid-template-columns:1fr;gap:30px}.hero-stage{height:460px;max-width:720px;margin:0 auto;width:100%}
+  .c3,.c4{grid-column:span 6}.c6,.c8,.c7,.c5{grid-column:span 12}
+  .tools-shell,.trailer-shell,.ai-grid,.perf-grid,.comm-grid,.oss{grid-template-columns:1fr}
+  .docs-grid{grid-template-columns:repeat(2,1fr)}
+  .nav-links{display:none}
+  .nav-toggle{display:block}
+  .nav.open .nav-links{display:flex;position:absolute;left:16px;right:16px;top:78px;flex-direction:column;align-items:stretch;background:rgba(8,11,23,.96);border:1px solid var(--line);border-radius:16px;padding:10px;backdrop-filter:blur(18px)}
+}
+@media (max-width:720px){
+  .container{width:calc(100% - 28px)}
+  .hero{padding-top:124px}
+  .hero h1{font-size:38px}
+  .hero-stage{height:360px}
+  .stage-chip{width:50%}.stage-chip.small{width:43%}
+  .games{grid-template-columns:1fr}
+  .bento .card{grid-column:span 12 !important}
+  .c3,.c4{grid-column:span 12}
+  .docs-grid{grid-template-columns:1fr 1fr}
+  .form-row{grid-template-columns:1fr}
+  .nav-cta .btn:not(.btn-primary){display:none}
+  .stats{gap:18px}
+  section{padding:64px 0}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<header class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="VeeStudio GEngine">
+      <svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5eead4"/><stop offset=".5" stop-color="#60a5fa"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs><rect width="64" height="64" rx="17" fill="#0d1226" stroke="rgba(255,255,255,.14)"/><path d="M13 17l14 31 9-18 8 18 7-31" stroke="url(#lg)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49" cy="15" r="3" fill="#5eead4"/></svg>
+      VeeStudio <small>GEngine 4.0</small>
+    </a>
+    <nav class="nav-links" id="navLinks">
+      <a href="#features">功能</a>
+      <a href="#tools">创作工具</a>
+      <a href="#games">实机</a>
+      <a href="#trailer">宣传片</a>
+      <a href="#ai">AI · CLI</a>
+      <a href="https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71">文档</a>
+      <a href="#community">社区</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="btn btn-ghost btn-sm" href="https://github.com/qiudidia0327/GEngine" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn btn-primary btn-sm" href="#download">下载 4.0.0</a>
+      <button class="nav-toggle" id="navToggle" aria-label="打开菜单">☰</button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <!-- ============ HERO ============ -->
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <div class="eyebrow"><span class="dot"></span> VeeStudio 出品 · GEngine 4.0.0 · MIT 开源</div>
+        <h1><span style="display:block;white-space:nowrap">创作，<span class="grad-text">自由发生。</span></span><span class="line2">把想象做成世界。</span></h1>
+        <p class="hero-lead">GEngine 是一款轻量、开源、<strong>2D / 3D 一体化</strong>的游戏引擎。从像素肉鸽到第一人称 3D 射击，动画、音效、瓦片地图、实时光照、物理、AI 与 MCP——所有工具都在一个窗口里，<strong>一键打包独立游戏</strong>。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#download">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
+            免费下载 GEngine 4.0.0
+          </a>
+          <a class="btn btn-ghost" href="https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v16H6.5A2.5 2.5 0 004 21.5v-16z"/><path d="M4 19a2 2 0 012-2h14"/></svg>
+            阅读官方文档
+          </a>
+          <a class="btn btn-ghost" href="#trailer">▶ 观看 3 分钟宣传片</a>
+        </div>
+        <div class="hero-meta">
+          <span><i></i> Windows x64</span><span><i></i> OpenGL + Vulkan</span><span><i></i> Lua 5.4 + 蓝图 + 事件表</span><span><i></i> 永久免费 · MIT</span>
+        </div>
+        <div class="hero-stats">
+          <div class="stat"><b id="heroUsers">—</b><span>开发者已注册 <em class="live-pill">LIVE</em></span></div>
+          <div class="stat"><b>175<span style="font-size:15px;color:var(--muted);font-weight:500">+</span></b><span>自动化测试用例</span></div>
+          <div class="stat"><b>2D · 3D</b><span>双管线 / 双渲染后端</span></div>
+          <div class="stat"><b>3 分钟</b><span>从新建工程到导出游戏</span></div>
+        </div>
+      </div>
+      <div class="hero-stage" id="heroStage">
+        <div class="stage-glow"></div>
+        <figure class="stage-card stage-main">
+          <img src="assets/img/hero-core.webp" alt="GEngine 4.0 主视觉：晶石引擎核心与悬浮世界">
+          <figcaption class="cap"><span style="width:7px;height:7px;border-radius:99px;background:var(--cyan);display:inline-block"></span> GEngine 4.0 · 世界由此刻开始</figcaption>
+        </figure>
+        <figure class="stage-chip">
+          <img src="assets/shots/aether-boss.jpg" alt="3D 游戏《晶核突围》实机画面">
+        </figure>
+        <figure class="stage-chip small">
+          <img src="assets/shots/pixelrogue-title.jpg" alt="2D 像素肉鸽《晶石地牢》主界面">
+        </figure>
+        <div class="stage-badge">
+          <span class="ring">V</span>
+          <div><b>VeeStudio</b><span>Game Engine · v4.0.0</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track" id="marquee">
+        <span><i>◆</i> 动画时间轴编辑器</span><span><i>◆</i> 音效合成与音序器</span><span><i>◆</i> RPG Maker 风格瓦片地图</span><span><i>◆</i> 实时光照与阴影</span><span><i>◆</i> 2D Box2D + 3D 物理</span><span><i>◆</i> 行内代码 AI</span><span><i>◆</i> MCP 实时对话</span><span><i>◆</i> 线程追踪 Profiler</span><span><i>◆</i> GEngine-CLI</span><span><i>◆</i> 一键导出 Windows 游戏</span><span><i>◆</i> MIT 开源</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FEATURES BENTO ============ -->
+  <section id="features">
+    <div class="container">
+      <div class="sec-head reveal">
+        <div class="sec-tag">Why GEngine</div>
+        <h2>组装一个游戏引擎，<br>而不是<span class="grad-text">拼接胶水代码</span>。</h2>
+        <p>实时光照、物理、瓦片地图、动画、音效、粒子与 AI，每一项都配有可视化编辑器。搭好场景，按下绿色运行键，它们就会一起运转。</p>
+      </div>
+      <div class="bento">
+        <article class="card media c7 reveal">
+          <div class="media-wrap"><img src="assets/img/two-worlds.webp" alt="2D 与 3D 两个世界"></div>
+          <span class="pill">2D × 3D 双引擎</span>
+          <div class="media-body">
+            <h3>一个引擎，两个世界</h3>
+            <p>像素精灵、瓦片地图与 Box2D 物理构成 2D 世界；PBR 材质、实时阴影、GLTF/OBJ 与 3D 物理构成 3D 世界。同一套场景、Lua 与导出管线，自由切换。</p>
+            <span class="tagline">OpenGL 3.3 · Vulkan 1.0 · 自动回退</span>
+          </div>
+        </article>
+        <article class="card c5 reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6L21 9.5l-4.5 4.3 1.1 6.2L12 17.1 6.4 20l1.1-6.2L3 9.5l6.4-.9L12 3z"/></svg></div>
+          <h3>AI 原生工作流</h3>
+          <p>对话式 AI 助手、行内代码 AI（Ctrl+K）、MCP 实时对话与状态面板。任何 MCP 客户端都能通过 STDIO 或 HTTP 接入，让 AI 真正读懂你的工程。</p>
+          <span class="tagline">OpenAI 兼容 · Claude / Cursor / Trae / 豆包</span>
+        </article>
+        <article class="card c4 reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V8m5 10V4m5 14v-7m5 7V9"/></svg></div>
+          <h3 class="big-num">11.56 <small>ms · 10,000 僵尸</small></h3>
+          <p>空间哈希、Lua 批绘制、GPU 缓冲缓存、视锥剔除与帧级剖析，让大场面保持流畅。Profiler 可追踪线程并定位到源码行。</p>
+          <span class="tagline">Chrome Trace · 逐行采样 · 性能面板</span>
+        </article>
+        <article class="card c4 reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6M13 4l-2 16"/></svg></div>
+          <h3>三种脚本方式</h3>
+          <p>Lua 5.4 拥有完整代码编辑器、补全、语法检查与热重载；蓝图节点可视化编程；事件表用「当…就…」让新手零门槛写出玩法。</p>
+          <span class="tagline">Lua · Blueprint · EventSheet</span>
+        </article>
+        <article class="card c4 reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9L12 2z"/><path d="M12 11l8-4.5M12 11v9M12 11L4 6.5"/></svg></div>
+          <h3>一键独立发行</h3>
+          <p>选择起始场景与可执行文件名，导出向导自动打包资源、复制运行时、验证启动并隐藏控制台，产出可直接分发的独立游戏。</p>
+          <span class="tagline">.gepak · zstd · 独立 GERuntime</span>
+        </article>
+        <article class="card c7 reveal">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3M7 9h4M7 12h8"/></svg></div>
+          <h3>GEngine-CLI · 为自动化与 AI Agent 而生</h3>
+          <p>一条命令完成工程初始化、测试、Lua 执行、导出、资源导入、MCP 安装与追踪分析。与 AI Agent 和 CI 无缝配合，官方文档提供完整子命令参考。</p>
+          <span class="tagline">doctor · run · export · mcp · trace · import</span>
+        </article>
+        <article class="card media c5 reveal">
+          <div class="media-wrap"><img src="assets/img/studio-desk.webp" alt="创作工作台"></div>
+          <span class="pill">VeeStudio 工作台</span>
+          <div class="media-body">
+            <h3>为创作者设计的工作台</h3>
+            <p>可停靠面板、深色 / 浅色主题、高 DPI 清晰中文字体、欢迎页、模板、撤销重做、文件管理器与快捷键系统。</p>
+            <span class="tagline">Godot 风格布局 · 全中文界面</span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CREATION TOOLS ============ -->
+  <section id="tools">
+    <div class="container">
+      <div class="sec-head reveal">
+        <div class="sec-tag">Creation Suite · 4.0 全新</div>
+        <h2>把创作的每一环，<br>都做成<span class="grad-text">顺手的好工具</span>。</h2>
+        <p>动画、音效、地图、光照、物理——不再是外挂脚本，而是引擎里真正能编辑、能预览、能运行的创作系统。</p>
+      </div>
+      <div class="tools-shell">
+        <div class="tool-tabs reveal" id="toolTabs">
+          <button class="tool-tab active" data-tool="0"><span class="no">01</span><span><b>动画编辑器</b><small>时间轴 · 关键帧 · 缓动 · 精灵帧</small></span></button>
+          <button class="tool-tab" data-tool="1"><span class="no">02</span><span><b>音效创作编辑器</b><small>波形合成 · ADSR · 音序器 · WAV 导出</small></span></button>
+          <button class="tool-tab" data-tool="2"><span class="no">03</span><span><b>瓦片地图创作器</b><small>图块笔刷 · 图层 · 碰撞 · RPG Maker 手感</small></span></button>
+          <button class="tool-tab" data-tool="3"><span class="no">04</span><span><b>实时光照系统</b><small>方向光 · 点光 · 阴影 · 曝光 · 预设</small></span></button>
+          <button class="tool-tab" data-tool="4"><span class="no">05</span><span><b>3D 物理引擎</b><small>刚体 · 碰撞体 · 重力 · 冲量 · 射线</small></span></button>
+          <a class="tool-tab" href="https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71#docs" style="margin-top:6px;text-decoration:none"><span class="no">→</span><span><b>查看全部文档</b><small>快速开始 · API · CLI · MCP · 打包发布</small></span></a>
+        </div>
+        <div class="tool-stage reveal" id="toolStage">
+          <div class="tool-panel active" data-panel="0" style="background-image:linear-gradient(180deg,rgba(7,10,20,.05),rgba(7,10,20,.5)),url('assets/img/studio-desk.webp')">
+            <img src="assets/img/studio-desk.webp" alt="动画编辑器概念预览">
+            <span class="badge" style="align-self:flex-start;font-size:11px;padding:4px 9px;border:1px solid var(--line2);border-radius:99px;background:rgba(8,12,26,.65);margin-bottom:12px">GEngine 4.0 · Animation Timeline</span>
+            <h3>让每一帧，都有节奏。</h3>
+            <p>多轨道时间轴、可拖拽关键帧、缓动曲线与播放头预览；同时支持节点属性动画与精灵帧序列，保存为 `.gean` 工程文件，运行时组件直接播放。</p>
+            <div class="tool-bullets"><span>关键帧轨道</span><span>缓动曲线</span><span>循环 / 单次</span><span>精灵帧动画</span><span>实时预览</span></div>
+          </div>
+          <div class="tool-panel" data-panel="1" style="background-image:linear-gradient(180deg,rgba(7,10,20,.05),rgba(7,10,20,.5)),url('assets/img/studio-desk.webp')">
+            <img src="assets/img/studio-desk.webp" alt="音效创作编辑器概念预览">
+            <span class="badge" style="align-self:flex-start;font-size:11px;padding:4px 9px;border:1px solid var(--line2);border-radius:99px;background:rgba(8,12,26,.65);margin-bottom:12px">GEngine 4.0 · Sound Forge</span>
+            <h3>听见你亲手合成的每一次反馈。</h3>
+            <p>选择正弦、方波、锯齿、三角或噪声波形，调整频率、包络与滤波，内置音序器与波形预览；试听满意后导出 WAV，直接绑定到 AudioSource 或事件表。</p>
+            <div class="tool-bullets"><span>振荡器 / 噪声</span><span>ADSR 包络</span><span>频率滑音</span><span>音序器</span><span>WAV 导出</span></div>
+          </div>
+          <div class="tool-panel" data-panel="2" style="background-image:linear-gradient(180deg,rgba(7,10,20,.05),rgba(7,10,20,.5)),url('assets/img/two-worlds.webp')">
+            <img src="assets/img/two-worlds.webp" alt="瓦片地图创作概念预览">
+            <span class="badge" style="align-self:flex-start;font-size:11px;padding:4px 9px;border:1px solid var(--line2);border-radius:99px;background:rgba(8,12,26,.65);margin-bottom:12px">GEngine 4.0 · TileMap Studio</span>
+            <h3>像 RPG Maker 一样，画出世界。</h3>
+            <p>从图集自动切片，笔刷、橡皮、填充与矩形工具随手切换；多层地图、碰撞标记、网格吸附与地图文件工程浏览器。支持 Tiled `.tmx/.tsx/.json` 导入，存档即可在游戏里行走。</p>
+            <div class="tool-bullets"><span>图集切片</span><span>笔刷 / 填充 / 矩形</span><span>多图层</span><span>碰撞层</span><span>Tiled 导入</span><span>地图工程浏览</span></div>
+          </div>
+          <div class="tool-panel" data-panel="3" style="background-image:linear-gradient(180deg,rgba(7,10,20,.05),rgba(7,10,20,.5)),url('assets/shots/aether-boss.jpg')">
+            <img src="assets/shots/aether-boss.jpg" alt="实时光照预览">
+            <span class="badge" style="align-self:flex-start;font-size:11px;padding:4px 9px;border:1px solid var(--line2);border-radius:99px;background:rgba(8,12,26,.65);margin-bottom:12px">GEngine 4.0 · Real-time Lighting</span>
+            <h3>光，决定世界的情绪。</h3>
+            <p>升级的实时光照系统：方向光 + 更多动态点光源、环境光 / 半球光、曝光与阴影质量开关，内置日光、黄昏、霓虹、地牢等预设。灯光面板可实时调节，场景窗口即时反馈。</p>
+            <div class="tool-bullets"><span>方向光 + 点光源</span><span>实时阴影</span><span>曝光 / 环境光</span><span>灯光预设</span><span>GL / Vulkan 双后端</span></div>
+          </div>
+          <div class="tool-panel" data-panel="4" style="background-image:linear-gradient(180deg,rgba(7,10,20,.05),rgba(7,10,20,.5)),url('assets/shots/aether-playing.jpg')">
+            <img src="assets/shots/aether-playing.jpg" alt="3D 物理引擎预览">
+            <span class="badge" style="align-self:flex-start;font-size:11px;padding:4px 9px;border:1px solid var(--line2);border-radius:99px;background:rgba(8,12,26,.65);margin-bottom:12px">GEngine 4.0 · Physics</span>
+            <h3>2D 到 3D，物体真正动起来。</h3>
+            <p>保留 Box2D 2D 物理，同时新增轻量 3D 物理：动态 / 静态刚体、盒体与球体碰撞、重力、冲量、射线检测与触发器，全部暴露 Lua API 与编辑器检查器。</p>
+            <div class="tool-bullets"><span>Box2D 2D</span><span>3D 刚体 / 碰撞体</span><span>重力 · 冲量</span><span>射线检测</span><span>Lua API</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GAMES ============ -->
+  <section id="games">
+    <div class="container">
+      <div class="sec-head reveal">
+        <div class="sec-tag">Made with GEngine</div>
+        <h2>不是演示，是<span class="grad-text">真正能玩通关</span>的游戏。</h2>
+        <p>两款用 GEngine 完整制作的示例工程：像素肉鸽《晶石地牢》与 3D 第一人称生存射击《晶核突围》。完整主菜单、操作说明、暂停、升级、结算——全程手动操作，没有任何自动演示。</p>
+      </div>
+      <div class="games">
+        <article class="game reveal" data-gallery="pixelrogue">
+          <div class="game-img">
+            <img class="game-cover" src="assets/shots/pixelrogue-title.jpg" alt="《晶石地牢》主菜单">
+            <div class="game-thumbs">
+              <button class="active" data-img="assets/shots/pixelrogue-title.jpg"><img src="assets/shots/pixelrogue-title.jpg" alt="主菜单"></button>
+              <button data-img="assets/shots/pixelrogue-combat.jpg"><img src="assets/shots/pixelrogue-combat.jpg" alt="地牢战斗"></button>
+              <button data-img="assets/shots/pixelrogue-levelup.jpg"><img src="assets/shots/pixelrogue-levelup.jpg" alt="秘宝升级"></button>
+              <button data-img="assets/shots/pixelrogue-victory.jpg"><img src="assets/shots/pixelrogue-victory.jpg" alt="通关结算"></button>
+            </div>
+          </div>
+          <div class="game-body">
+            <span class="badge">2D · 像素肉鸽 · 示例工程</span>
+            <h3>晶石地牢 <span style="color:var(--dim);font-size:14px;font-weight:400">Pixel Crypt</span></h3>
+            <p>三职业选择、程序地牢、五层 BOSS、秘宝三选一、难度与音效开关。纯像素风 UI，全部手动瞄准与射击，一局又一局停不下来。</p>
+            <div class="chips"><span class="hot">PixelRogue</span><span>Lua 玩法</span><span>2D 渲染</span><span>程序地牢</span><span>Windows 导出包</span></div>
+          </div>
+        </article>
+        <article class="game reveal" data-gallery="aether">
+          <div class="game-img">
+            <img class="game-cover" src="assets/shots/aether-boss.jpg" alt="《晶核突围》BOSS 战">
+            <div class="game-thumbs">
+              <button class="active" data-img="assets/shots/aether-boss.jpg"><img src="assets/shots/aether-boss.jpg" alt="棱镜巨像"></button>
+              <button data-img="assets/shots/aether-title.jpg"><img src="assets/shots/aether-title.jpg" alt="主菜单"></button>
+              <button data-img="assets/shots/aether-playing.jpg"><img src="assets/shots/aether-playing.jpg" alt="竞技场战斗"></button>
+              <button data-img="assets/shots/aether-upgrade.jpg"><img src="assets/shots/aether-upgrade.jpg" alt="波次补给"></button>
+            </div>
+          </div>
+          <div class="game-body">
+            <span class="badge">3D · 第一人称竞技场 · 示例工程</span>
+            <h3>晶核突围 <span style="color:var(--dim);font-size:14px;font-weight:400">Aether Breach</span></h3>
+            <p>五波敌潮、无人机、浮游炮台、重装守卫与三阶段 BOSS「棱镜巨像」。四种补给升级、治疗与超能拾取、完整 HUD 与结算面板。纯 Lua 脚本驱动 3D 战斗。</p>
+            <div class="chips"><span class="hot">AetherBreach</span><span>Lua 3D</span><span>BOSS 三阶段</span><span>OpenGL 回退</span><span>Windows 导出包</span></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TRAILER ============ -->
+  <section id="trailer">
+    <div class="container">
+      <div class="sec-head reveal">
+        <div class="sec-tag">Official Film</div>
+        <h2>三分钟，看见一个<span class="grad-text">游戏世界</span>如何诞生。</h2>
+        <p>GEngine 4.0 官方宣传片：从第一行代码到实机画面，从像素地牢到霓虹 3D 战场。建议开启声音与全屏观看。</p>
+      </div>
+      <div class="trailer-shell reveal">
+        <div class="video-frame" id="videoFrame">
+          <video id="promoVideo" playsinline preload="none" controls>
+            <source src="assets/promo/GEngine-4.0-Official-Trailer.mp4" type="video/mp4">
+          </video>
+          <div class="video-poster" id="videoPoster" style="background-image:url('assets/img/two-worlds.jpg')">
+            <div class="play-btn"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+            <h3>GEngine 4.0 · 创作，自由发生</h3>
+            <p>VeeStudio 官方 3 分钟宣传片 · 在线高清版</p>
+            <span class="runtime">03:00</span>
+          </div>
+        </div>
+        <div class="trailer-side">
+          <div class="side-card">
+            <h4>宣传片章节</h4>
+            <ol class="trailer-chapters">
+              <li><time>00:00</time><span>序幕 · 一颗晶石醒来</span></li>
+              <li><time>00:24</time><span>第一章 · 自由创作</span></li>
+              <li><time>00:52</time><span>第二章 · 完整创作工具链</span></li>
+              <li><time>01:28</time><span>第三章 · 从像素到 3D</span></li>
+              <li><time>02:02</time><span>第四章 · AI × MCP × CLI</span></li>
+              <li><time>02:30</time><span>终章 · 世界，由你开始</span></li>
+            </ol>
+          </div>
+          <div class="side-card">
+            <h4>由 GEngine 与 VeeStudio 制作</h4>
+            <p>实机录制画面、动态图形与原创配乐结合。开源项目，欢迎在 GitHub 上参与共建。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ AI / CLI ============ -->
+  <section id="ai">
+    <div class="container">
+      <div class="ai-grid">
+        <div class="terminal reveal" aria-label="GEngine-CLI 终端演示">
+          <div class="term-top"><i></i><i></i><i></i><span>GEngine-CLI — v4.0.0</span></div>
+          <div class="term-body" id="termBody"></div>
+        </div>
+        <div class="reveal">
+          <div class="sec-tag">AI Native</div>
+          <h2 style="font-size:clamp(28px,3.6vw,44px);line-height:1.15;letter-spacing:-.03em;margin:0 0 14px">把 AI 放在离代码<span class="grad-text">最近的地方</span>。</h2>
+          <p style="color:#b5c0dc;margin:0">GEngine 4.0 让 AI 不只是聊天窗口，而是编辑器里随时可用的创作伙伴。MCP 不再只适配某一个客户端——STDIO 通用接入，HTTP 本地服务同样可用。</p>
+          <ul class="ai-list">
+            <li><span class="bullet">⌘</span><div><b>行内代码 AI · Ctrl+K</b>鼠标停在某一行或选中代码，按快捷键呼出单输入框，输入要求后 AI 生成替换/提案，可一键撤销。</div></li>
+            <li><span class="bullet">◈</span><div><b>MCP 实时对话与状态</b>编辑器实时显示 MCP 客户端对话、工具调用、活跃工程、PID 与连接模式，stdin/stdout 过程一目了然。</div></li>
+            <li><span class="bullet">▣</span><div><b>通用 MCP 安装器</b>一条命令写入任意 MCP 客户端配置，STDIO 无需常驻服务；豆包工作同样支持 STDIO 与 HTTP。</div></li>
+            <li><span class="bullet">≋</span><div><b>线程追踪 Profiler</b>记录每一帧每个线程的时间线，下钻到 C++ 文件:行号与 Lua 脚本行号，导出 Chrome Trace JSON。</div></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PERFORMANCE ============ -->
+  <section id="performance">
+    <div class="container">
+      <div class="sec-head reveal">
+        <div class="sec-tag">Performance</div>
+        <h2>流畅，是<span class="grad-text">最基本</span>的尊重。</h2>
+        <p>从运行时热路径到编辑器交互，我们持续测量、持续优化，并把剖析工具交到你手里。</p>
+      </div>
+      <div class="perf-grid">
+        <div class="perf-panel reveal">
+          <h3>Derived benchmarks · 实机数据</h3>
+          <div class="perf-row"><div class="top"><span>Dead Grid · 10,000 僵尸同屏（Debug 构建）</span><span>11.56 ms / 86.5 fps</span></div><div class="bar"><i style="width:86.5%"></i></div></div>
+          <div class="perf-row"><div class="top"><span>Dead Grid · 5,000 僵尸同屏（Debug 构建）</span><span>5.78 ms / 172.9 fps</span></div><div class="bar"><i style="width:100%"></i></div></div>
+          <div class="perf-row"><div class="top"><span>场景渲染 · 1000 节点 / 100 精灵基准</span><span>预算内 PASS</span></div><div class="bar"><i style="width:74%"></i></div></div>
+          <div class="perf-row"><div class="top"><span>Lua 批绘制 · 单次跨语言提交</span><span>48 字节 / 精灵</span></div><div class="bar"><i style="width:92%"></i></div></div>
+          <p class="perf-note">数据来自引擎基准与压力脚本；具体帧率随硬件与场景复杂度变化。4.0 新增资源缓存、编辑器每帧扫描消除与追踪工具，基准随仓库更新。</p>
+        </div>
+        <div class="perf-panel reveal">
+          <h3>Profiler · 线程追踪</h3>
+          <div class="kv">
+            <div><b>Main</b><span>逻辑 / 物理 / Lua 帧</span></div>
+            <div><b>Render</b><span>场景 / 精灵批 / HUD</span></div>
+            <div><b>Worker</b><span>资源 / AI / 异步任务</span></div>
+            <div><b>Trace</b><span>Chrome Trace JSON</span></div>
+          </div>
+          <p style="color:var(--muted);font-size:13.5px;margin:18px 0 0">内置线程追踪面板记录每帧耗时、最慢帧与热点调用树；支持导出 `.json` 在 Perfetto / Chrome Tracing 中查看，逐行定位到源码。命令行：<span class="mono" style="color:var(--cyan);font-size:12px">GEngine-CLI trace --frames 600</span></p>
+          <div style="margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(5,8,18,.45);font-family:var(--font-mono);font-size:11.5px;color:#b9c6ea;line-height:1.8">
+            <span style="color:var(--cyan)">[Main]</span> SceneModule::OnUpdate <span style="color:#6f7b9e">— 0.84 ms</span><br>
+            <span style="color:var(--violet)">  └─</span> LuaVM::RunChunk <span style="color:#6f7b9e">— 0.51 ms</span><br>
+            <span style="color:#6f7b9e">      game.lua:142 updatePlayer()</span><br>
+            <span style="color:var(--cyan)">[Render]</span> SpriteBatchRenderer::Flush <span style="color:#6f7b9e">— 1.20 ms</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DOCS ============ -->
+  <section id="docs">
+    <div class="container">
+      <div class="sec-head reveal">
+        <div class="sec-tag">Documentation</div>
+        <h2>官方文档，<span class="grad-text">开箱即用</span>。</h2>
+        <p>从安装、创建第一个工程到 Lua API、MCP、CLI、打包发布，所有文档开源且内置全文搜索。</p>
+      </div>
+      <div class="docs-grid reveal">
+        <a class="doc-card" href="https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71"><span class="k">01 / START</span><b>快速开始</b><small>下载安装、创建工程、认识编辑器与第一个 Lua 脚本。</small></a>
+        <a class="doc-card" href="https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71"><span class="k">02 / EDITOR</span><b>编辑器工具</b><small>场景、2D / 3D 视口、蓝图、事件表、动画、音效与瓦片地图。</small></a>
+        <a class="doc-card" href="https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71"><span class="k">03 / LUA</span><b>Lua API 参考</b><small>全部脚本接口、组件绑定、绘制调用与数学工具。</small></a>
+        <a class="doc-card" href="https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71"><span class="k">04 / AI</span><b>AI 与 MCP</b><small>连接模型、行内 AI、MCP 工具、实时对话与通用客户端配置。</small></a>
+        <a class="doc-card" href="https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71"><span class="k">05 / CLI</span><b>GEngine-CLI</b><small>命令行创建、运行、测试、导出、追踪与自动化。</small></a>
+        <a class="doc-card" href="https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71"><span class="k">06 / BUILD</span><b>打包与发布</b><small>导出向导、.gepak、独立运行时与安装包制作。</small></a>
+        <a class="doc-card" href="https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71"><span class="k">07 / ENGINE</span><b>架构与性能</b><small>模块设计、物理 / 光照 / 渲染管线、线程追踪与基准。</small></a>
+        <a class="doc-card" href="https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71"><span class="k">08 / GUIDE</span><b>创作手册</b><small>动画、音效、瓦片地图、物理及资源导入实战。</small></a>
+      </div>
+      <div style="text-align:center;margin-top:28px" class="reveal">
+        <a class="btn btn-primary" href="https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71">打开官方文档中心 →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ COMMUNITY / REGISTRATION / FEEDBACK ============ -->
+  <section id="community" class="community">
+    <div class="container">
+      <div class="sec-head reveal">
+        <div class="sec-tag">Community</div>
+        <h2>成为首批<span class="grad-text">共创者</span>。</h2>
+        <p>免费注册 VeeStudio 开发者通行证，第一时间获取新版本与素材；你的注册会实时点亮官网上的开发者计数。遇到问题？反馈中心永远免费开放。</p>
+      </div>
+      <div class="comm-grid">
+        <div class="form-card reveal">
+          <h3>注册 GEngine 开发者</h3>
+          <p>留下称呼与邮箱即可完成注册，无需服务器、无需付费。注册成功即生成开发者通行证，并实时点亮官网上的开发者计数。</p>
+          <div class="live-count"><b id="liveCount">—</b><span>位开发者已加入 VeeStudio</span></div>
+          <form id="registerForm" novalidate>
+            <div class="form-row">
+              <div class="field"><label for="regName">称呼 *</label><input id="regName" name="name" maxlength="32" placeholder="怎么称呼你？" autocomplete="nickname"></div>
+              <div class="field"><label for="regRole">身份</label><select id="regRole" name="role"><option>独立开发者</option><option>学生 / 爱好者</option><option>游戏工作室</option><option>美术 / 音乐创作者</option><option>其他</option></select></div>
+            </div>
+            <div class="field"><label for="regEmail">邮箱 *</label><input id="regEmail" name="email" type="email" maxlength="96" placeholder="用于接收版本更新（不会公开）" autocomplete="email"></div>
+            <div class="field"><label for="regProject">你打算用它做什么？（可选）</label><input id="regProject" name="project" maxlength="80" placeholder="例如：一款像素肉鸽 / 3D 冒险游戏"></div>
+            <button class="btn btn-primary" type="submit" style="width:100%">立即注册并点亮计数</button>
+            <div class="form-msg" id="regMsg"></div>
+            <p class="form-note">注册信息保存在本机浏览器，不会上传到第三方；公开人数由 Abacus 免费计数服务实时同步。如需接收版本更新或人工登记，可发邮件至 qiudidia@qq.com。</p>
+          </form>
+        </div>
+        <div class="form-card reveal" id="feedback">
+          <h3>反馈中心</h3>
+          <p>发现引擎 bug、想要新功能，或者只是想说句建议？告诉我们。提交会同步到免费反馈计数，也可一键转到 GitHub Issues 或邮件，让工作室与社区共同跟进。已累计收到 <b id="fbCount" style="color:#8ef5df">…</b> 条开发者反馈。</p>
+          <form id="feedbackForm" novalidate>
+            <div class="form-row">
+              <div class="field"><label for="fbType">反馈类型</label><select id="fbType" name="type"><option>🐞 Bug 反馈</option><option>💡 功能建议</option><option>🎨 体验与 UI</option><option>📖 文档问题</option><option>❤️ 其他</option></select></div>
+              <div class="field"><label for="fbContact">联系方式（可选）</label><input id="fbContact" name="contact" maxlength="80" placeholder="邮箱 / GitHub / QQ"></div>
+            </div>
+            <div class="field"><label for="fbTitle">标题 *</label><input id="fbTitle" name="title" maxlength="80" placeholder="一句话描述你遇到的问题或想法"></div>
+            <div class="field"><label for="fbDetail">详细描述 *</label><textarea id="fbDetail" name="detail" maxlength="2000" placeholder="发生了什么？你期望怎样？如果是 Bug，可以附上报错信息或复现步骤。"></textarea></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button class="btn btn-primary" type="submit" style="flex:1;min-width:140px">提交反馈</button>
+              <button class="btn btn-ghost" type="button" id="fbGitHub">在 GitHub 提 Issue</button>
+              <a class="btn btn-ghost" id="fbMail" href="mailto:qiudidia@qq.com?subject=GEngine%204.0%20%E5%8F%8D%E9%A6%88">邮件发送</a>
+            </div>
+            <div class="form-msg" id="fbMsg"></div>
+          </form>
+          <div class="feedback-list" id="feedbackList"></div>
+          <div class="fb-community" id="fbCommunity">
+            <div class="fb-head"><span>社区反馈 · GitHub Issues</span><a href="https://github.com/qiudidia0327/GEngine/issues" target="_blank" rel="noopener">查看全部 →</a></div>
+            <div id="fbCommunityList"><div class="fb-item" style="color:var(--dim)">正在读取最新社区反馈…</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DOWNLOAD / OPEN SOURCE ============ -->
+  <section id="download">
+    <div class="container">
+      <div class="sec-head reveal">
+        <div class="sec-tag">Open Source · MIT</div>
+        <h2>开源，是我们<span class="grad-text">写下的承诺</span>。</h2>
+        <p>GEngine 4.0.0 全部源码以 MIT 许可证开源，免费用于个人与商业项目。下载安装包，或从 GitHub 获取完整源码与构建说明。</p>
+      </div>
+      <div class="oss">
+        <div class="oss-card reveal">
+          <div>
+            <span class="license-badge">MIT License · 永久开源</span>
+            <h3 style="margin-top:16px">下载 GEngine 4.0.0</h3>
+            <p>Windows x64 安装包（约 17 MB）包含编辑器、运行时、全部模板、官方文档、MCP 服务器、GEngine-CLI 与示例工程。静默安装、MCP 一键启动快捷方式与卸载清理一应俱全。</p>
+          </div>
+          <div style="display:grid;gap:11px">
+            <a class="btn btn-primary" href="https://github.com/qiudidia0327/GEngine/releases/latest" target="_blank" rel="noopener" id="downloadBtn">↓ 下载 GEngine-Setup-4.0.0.exe</a>
+            <a class="btn btn-ghost" href="https://github.com/qiudidia0327/GEngine" target="_blank" rel="noopener">在 GitHub 查看源码</a>
+            <div class="repo-link">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0012 24a11.5 11.5 0 0012-11.5A11.5 11.5 0 0012 .5zm0 2.2a9.3 9.3 0 019.3 9.3 9.3 9.3 0 01-6.6 8.9c-.5.1-.7-.2-.7-.5v-1.8c0-.6-.2-1-.5-1.3 1.7-.2 3.5-.8 3.5-3.7 0-.8-.3-1.5-.8-2 .1-.2.4-1-.1-2.1 0 0-.6-.2-2.1.8a7.4 7.4 0 00-3.8 0c-1.5-1-2.1-.8-2.1-.8-.5 1.1-.2 1.9-.1 2.1-.5.5-.8 1.2-.8 2 0 2.9 1.8 3.5 3.5 3.7-.2.2-.4.5-.5.9-.4.2-1.5.5-2.1-.6-.4-.6-1-.9-1-.9-.7 0-.1.4-.1.4.5.2.8.7 1 1.1.3.7 1.3 1.2 2.1 1 .1.4.1.8.1.9v1.3c0 .3-.2.6-.7.5A9.3 9.3 0 012.7 12 9.3 9.3 0 0112 2.7z"/></svg>
+              <span>github.com/qiudidia0327/GEngine</span>
+            </div>
+          </div>
+          <p class="form-note">国内访问 GitHub Release 较慢时，可稍后从官方站点镜像下载。安装包 SHA-256 会随 Release 一并公布。</p>
+        </div>
+        <div class="oss-visual reveal">
+          <div class="quote">“每一个热爱创造的人，都值得拥有一款不设门槛的引擎。”<small>VeeStudio · 2026 · 浙江湖州</small></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="#top">
+          <svg viewBox="0 0 64 64" fill="none" style="width:32px;height:32px"><rect width="64" height="64" rx="17" fill="#0d1226" stroke="rgba(255,255,255,.14)"/><path d="M13 17l14 31 9-18 8 18 7-31" stroke="url(#lg)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49" cy="15" r="3" fill="#5eead4"/></svg>
+          VeeStudio <small>GEngine 4.0</small>
+        </a>
+        <p>让创作自由发生。独立游戏工作室与技术社区，打造开源、轻量、完整的游戏引擎。</p>
+        <p style="margin-top:8px">联系邮箱：<a href="mailto:qiudidia@qq.com" style="color:var(--cyan)">qiudidia@qq.com</a></p>
+      </div>
+      <div class="foot-col"><h5>产品</h5><a href="#features">功能特性</a><a href="#tools">创作工具</a><a href="#games">实机展示</a><a href="#trailer">官方宣传片</a><a href="#download">下载安装</a></div>
+      <div class="foot-col"><h5>开发者</h5><a href="https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71">官方文档</a><a href="https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71#lua">Lua API</a><a href="https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71#mcp">MCP 手册</a><a href="https://github.com/qiudidia0327/GEngine" target="_blank" rel="noopener">GitHub 仓库</a><a href="https://github.com/qiudidia0327/GEngine/issues" target="_blank" rel="noopener">Issue 追踪</a></div>
+      <div class="foot-col"><h5>社区</h5><a href="#community">注册开发者</a><a href="#feedback">反馈中心</a><a href="mailto:qiudidia@qq.com">合作与联系</a><span>MIT License · 免费商用</span></div>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 VeeStudio · GEngine 4.0.0 · 保留所有权利，源码采用 MIT 许可证。</span>
+      <span>VeeStudio Official · GEngine 4.0.0 · Open Source (MIT)</span>
+    </div>
+  </div>
+</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+  var CONFIG = {
+    countBase: 'https://abacus.jasoncameron.dev',
+    countNs: 'veestudio',
+    countKey: 'gengine4_users',
+    github: 'https://github.com/qiudidia0327/GEngine',
+    email: 'qiudidia@qq.com',
+    apiBase: window.GE_API_BASE || ''
+  };
+
+  // nav scroll
+  var nav = document.getElementById('nav');
+  var onScroll = function(){ nav.classList.toggle('scrolled', window.scrollY > 18); };
+  window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
+  var navToggle = document.getElementById('navToggle');
+  navToggle.addEventListener('click', function(){ nav.classList.toggle('open'); });
+  document.querySelectorAll('#navLinks a').forEach(function(a){ a.addEventListener('click', function(){ nav.classList.remove('open'); }); });
+
+  // hero stage pointer tilt
+  var stage = document.getElementById('heroStage');
+  if (stage && window.matchMedia('(pointer:fine)').matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var main = stage.querySelector('.stage-main'), chip = stage.querySelector('.stage-chip'), small = stage.querySelector('.stage-chip.small');
+    stage.addEventListener('pointermove', function(e){
+      var r = stage.getBoundingClientRect();
+      var x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      main.style.transform = 'rotateY(' + (-13 + x*7) + 'deg) rotateX(' + (5 - y*6) + 'deg) rotateZ(1.5deg)';
+      chip.style.transform = 'rotateY(' + (8 + x*8) + 'deg) rotate(' + (2 + y*3) + 'deg)';
+      small.style.transform = 'rotate(' + (-3 - x*6) + 'deg)';
+    });
+    stage.addEventListener('pointerleave', function(){ main.style.transform=''; chip.style.transform=''; small.style.transform=''; });
+  }
+
+  // marquee duplicate for seamless scroll
+  var mq = document.getElementById('marquee');
+  if (mq) mq.innerHTML += mq.innerHTML;
+
+  // reveal on scroll
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function(entries){ entries.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } }); }, {threshold:.12, rootMargin:'0px 0px -40px 0px'});
+    document.querySelectorAll('.reveal').forEach(function(el){ io.observe(el); });
+  } else { document.querySelectorAll('.reveal').forEach(function(el){ el.classList.add('in'); }); }
+
+  // tool tabs
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tool-tab[data-tool]'));
+  var panels = Array.prototype.slice.call(document.querySelectorAll('.tool-panel'));
+  tabs.forEach(function(tab){
+    tab.addEventListener('click', function(){
+      var idx = tab.getAttribute('data-tool');
+      tabs.forEach(function(t){ t.classList.toggle('active', t === tab); });
+      panels.forEach(function(p){ p.classList.toggle('active', p.getAttribute('data-panel') === idx); });
+    });
+  });
+
+  // game gallery thumbs
+  document.querySelectorAll('.game').forEach(function(game){
+    var cover = game.querySelector('.game-cover');
+    var btns = game.querySelectorAll('.game-thumbs button');
+    btns.forEach(function(btn){
+      btn.addEventListener('click', function(){
+        btns.forEach(function(b){ b.classList.remove('active'); });
+        btn.classList.add('active');
+        cover.style.opacity = .25;
+        setTimeout(function(){ cover.src = btn.getAttribute('data-img'); cover.style.opacity = 1; }, 120);
+      });
+    });
+  });
+
+  // trailer poster -> video
+  var video = document.getElementById('promoVideo'), poster = document.getElementById('videoPoster');
+  if (poster && video) {
+    poster.addEventListener('click', function(){
+      poster.style.display = 'none';
+      video.setAttribute('controls','');
+      var p = video.play(); if (p && p.catch) p.catch(function(){});
+    });
+    video.addEventListener('error', function(){ if(poster) poster.style.display = 'flex'; }, true);
+  }
+
+  // toast
+  var toastEl = document.getElementById('toast'), toastTimer;
+  function toast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 3200); }
+
+  // live registration count
+  function countUrl(kind, key){ return CONFIG.countBase + '/' + kind + '/' + CONFIG.countNs + '/' + (key || CONFIG.countKey); }
+  function renderCount(n){
+    var el = document.getElementById('liveCount'), hero = document.getElementById('heroUsers');
+    var val = (typeof n === 'number' && n >= 0) ? n : 0;
+    if (el) el.textContent = val.toLocaleString('zh-CN');
+    if (hero) hero.textContent = val.toLocaleString('zh-CN');
+  }
+  function refreshCount(){
+    fetch(countUrl('get'), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('nf'); return r.json(); }).then(function(j){ renderCount(Number(j.value || 0)); }).catch(function(){ renderCount(0); });
+  }
+  refreshCount();
+  setInterval(refreshCount, 20000);
+  // 在线反馈计数（Abacus 公共计数器，免费、无需服务器）
+  function refreshFeedbackCount(){
+    var el = document.getElementById('fbCount'); if (!el) return;
+    fetch(countUrl('get', 'gengine4_feedback'), {cache:'no-store'}).then(function(r){ if(r.status===404) return {value:0}; if(!r.ok) throw new Error('nf'); return r.json(); })
+      .then(function(j){ el.textContent = Number(j.value || 0).toLocaleString('zh-CN'); }).catch(function(){ el.textContent = '—'; });
+  }
+  refreshFeedbackCount();
+
+  function validEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+  function passId(count){
+    var n = (typeof count === 'number' && count > 0) ? count : 1;
+    return 'VEE-GE4-' + String(n).padStart(4, '0');
+  }
+  var savedReg = null;
+  try { savedReg = JSON.parse(localStorage.getItem('veestudio_registered') || 'null'); } catch(err){}
+  if (savedReg) {
+    var regMsg0 = document.getElementById('regMsg');
+    if (regMsg0 && savedReg.count) { regMsg0.className = 'form-msg ok'; regMsg0.textContent = '欢迎回来，' + (savedReg.name || '开发者') + ' · 开发者通行证 ' + (savedReg.pass || passId(savedReg.count)); }
+  }
+
+  // register form
+  var regForm = document.getElementById('registerForm');
+  regForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    var name = document.getElementById('regName').value.trim();
+    var email = document.getElementById('regEmail').value.trim();
+    var role = document.getElementById('regRole').value;
+    var project = document.getElementById('regProject').value.trim();
+    var msg = document.getElementById('regMsg');
+    if (!name) { msg.className='form-msg err'; msg.textContent='请先填写称呼。'; document.getElementById('regName').focus(); return; }
+    if (!validEmail(email)) { msg.className='form-msg err'; msg.textContent='请填写正确的邮箱地址。'; document.getElementById('regEmail').focus(); return; }
+    if (savedReg) { msg.className='form-msg ok'; msg.textContent='这台设备已注册：' + (savedReg.name || '开发者') + ' · 通行证 ' + (savedReg.pass || passId(savedReg.count)) + '。无需重复提交。'; return; }
+    var btn = regForm.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '正在注册…';
+    msg.className = 'form-msg'; msg.textContent = '';
+    var payload = {name:name, email:email, role:role, project:project, ts:new Date().toISOString()};
+    var done = function(count, mode){
+      payload.count = (typeof count === 'number') ? count : 1;
+      payload.pass = passId(payload.count);
+      payload.mode = mode || 'offline';
+      savedReg = payload;
+      try { localStorage.setItem('veestudio_registered', JSON.stringify(payload)); } catch(err){}
+      if (typeof count === 'number') { renderCount(count); msg.className='form-msg ok'; msg.textContent='注册成功！第 ' + count + ' 位 VeeStudio 开发者，通行证 ' + payload.pass + '。官网计数已实时同步。'; }
+      else { msg.className='form-msg ok'; msg.textContent='注册成功！开发者通行证 ' + payload.pass + '（离线生成，联网后自动同步计数）。'; }
+      regForm.reset(); btn.disabled = false; btn.textContent = '立即注册并点亮计数'; toast('欢迎加入 VeeStudio · 开发者通行证 ' + payload.pass + ' ✦');
+    };
+    if (CONFIG.apiBase) {
+      fetch(CONFIG.apiBase.replace(/\/$/,'') + '/api/register', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+        .then(function(r){ if(!r.ok) throw new Error('bad'); return r.json(); })
+        .then(function(j){ if(typeof j.count === 'number') done(j.count, 'remote'); else throw new Error('bad'); })
+        .catch(function(){ localRegister(payload, done, btn); });
+    } else { localRegister(payload, done, btn); }
+  });
+  function localRegister(payload, done, btn){
+    fetch(countUrl('hit'), {method:'GET', cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('bad'); return r.json(); })
+      .then(function(j){ done(Number(j.value), 'online'); })
+      .catch(function(){ btn.disabled = false; btn.textContent = '立即注册并点亮计数'; var msg=document.getElementById('regMsg'); msg.className='form-msg err'; msg.textContent='在线计数暂时不可用，请稍后重试或发邮件至 qiudidia@qq.com 登记。'; });
+  }
+
+  // feedback form
+  var fbForm = document.getElementById('feedbackForm');
+  function loadFeedback(){
+    var list = [];
+    try { list = JSON.parse(localStorage.getItem('veestudio_feedback') || '[]'); } catch(e){}
+    if (!Array.isArray(list)) list = [];
+    var box = document.getElementById('feedbackList');
+    if (!box) return;
+    if (!list.length) { box.innerHTML = '<div class="fb-item" style="color:var(--dim)">还没有本机反馈记录。提交第一条，或者到 GitHub Issues 查看社区讨论。</div>'; return; }
+    box.innerHTML = list.slice(-5).reverse().map(function(f){
+      return '<div class="fb-item"><b>' + escapeHtml(f.title||'反馈') + '</b><div>' + escapeHtml((f.detail||'').slice(0,110)) + ((f.detail||'').length>110?'…':'') + '</div><small>' + escapeHtml(f.type||'') + ' · ' + String(f.ts||'').slice(0,10) + '</small></div>';
+    }).join('');
+  }
+  function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function currentFeedback(){
+    return { type: document.getElementById('fbType').value, contact: document.getElementById('fbContact').value.trim(), title: document.getElementById('fbTitle').value.trim(), detail: document.getElementById('fbDetail').value.trim(), ts: new Date().toISOString() };
+  }
+  function saveLocalFeedback(f){ var arr=[]; try{ arr=JSON.parse(localStorage.getItem('veestudio_feedback')||'[]'); }catch(e){} if(!Array.isArray(arr))arr=[]; arr.push(f); localStorage.setItem('veestudio_feedback', JSON.stringify(arr.slice(-30))); loadFeedback(); }
+  fbForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    var f = currentFeedback(), msg = document.getElementById('fbMsg');
+    if (!f.title) { msg.className='form-msg err'; msg.textContent='请填写反馈标题。'; document.getElementById('fbTitle').focus(); return; }
+    if (!f.detail) { msg.className='form-msg err'; msg.textContent='请填写详细描述。'; document.getElementById('fbDetail').focus(); return; }
+    var btn = fbForm.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '正在提交…';
+    var finish = function(remote){
+      saveLocalFeedback(f);
+      msg.className='form-msg ok';
+      if (remote) msg.textContent = '反馈已提交，并已同步到反馈计数，感谢你！如需公开跟进，可点击「在 GitHub 提 Issue」或「邮件发送」。';
+      else msg.textContent = '反馈已提交并同步到免费反馈计数。点击「在 GitHub 提 Issue」或「邮件发送」可让工作室与社区直接跟进。';
+      fbForm.reset(); updateMailLink(); btn.disabled=false; btn.textContent='提交反馈'; toast('收到你的反馈，感谢让 GEngine 更好 ✦');
+    };
+    if (CONFIG.apiBase) {
+      fetch(CONFIG.apiBase.replace(/\/$/,'') + '/api/feedback', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(f)})
+        .then(function(r){ if(!r.ok) throw new Error('bad'); return r.json(); })
+        .then(function(){ finish(true); }).catch(function(){ finish(false); });
+    } else {
+      // 免费在线同步：Abacus 公共计数器递增，无需服务器与账号
+      fetch(countUrl('hit', 'gengine4_feedback'), {method:'GET', cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; })
+        .then(function(j){ if (j && typeof j.value === 'number') document.getElementById('fbCount').textContent = j.value.toLocaleString('zh-CN'); })
+        .catch(function(){}).then(function(){ finish(false); });
+    }
+  });
+  function updateMailLink(){
+    var f = currentFeedback(), m = document.getElementById('fbMail'); if (!m) return;
+    var subject = '[GEngine 反馈] ' + (f.title || '开发者反馈');
+    var body = '类型：' + f.type + '\n联系方式：' + (f.contact || '-') + '\n\n' + (f.detail || '');
+    m.href = 'mailto:qiudidia@qq.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+  }
+  ['fbTitle','fbDetail','fbContact'].forEach(function(id){ var el = document.getElementById(id); if (el) el.addEventListener('input', updateMailLink); });
+  updateMailLink();
+
+  // public community feedback wall: latest GitHub Issues (free, no server, degrades gracefully)
+  function loadCommunityFeedback(){
+    var box = document.getElementById('fbCommunityList'); if (!box) return;
+    fetch('https://api.github.com/repos/qiudidia0327/GEngine/issues?state=all&per_page=6&sort=created&direction=desc', {headers:{'Accept':'application/vnd.github+json'}, cache:'no-store'})
+      .then(function(r){ if(!r.ok) throw new Error('gh'); return r.json(); })
+      .then(function(list){
+        list = (Array.isArray(list) ? list : []).filter(function(it){ return it && !it.pull_request; }).slice(0, 5);
+        if (!list.length) { box.innerHTML = '<div class="fb-item" style="color:var(--dim)">还没有公开 Issue。成为第一个在 GitHub 提反馈的人吧。</div>'; return; }
+        box.innerHTML = list.map(function(it){
+          var d = String(it.created_at || '').slice(0, 10), state = it.state === 'closed' ? '已解决' : '跟进中';
+          var labels = (it.labels || []).map(function(l){ return l.name; }).slice(0, 2).join(' · ');
+          return '<a class="fb-item" href="' + escapeHtml(it.html_url) + '" target="_blank" rel="noopener"><b>#' + it.number + ' ' + escapeHtml(it.title || 'Issue') + '</b><div>' + escapeHtml((it.body || '').replace(/\s+/g, ' ').slice(0, 80)) + ((it.body || '').length > 80 ? '…' : '') + '</div><small>' + state + ' · ' + d + (labels ? ' · ' + escapeHtml(labels) : '') + '</small></a>';
+        }).join('');
+      })
+      .catch(function(){ box.innerHTML = '<div class="fb-item" style="color:var(--dim)">社区反馈列表暂时无法加载，<a href="https://github.com/qiudidia0327/GEngine/issues" target="_blank" rel="noopener" style="color:var(--cyan)">直接前往 GitHub Issues →</a></div>'; });
+  }
+  loadCommunityFeedback();
+
+  document.getElementById('fbGitHub').addEventListener('click', function(){
+    var f = currentFeedback();
+    if (!f.title) { toast('先写个标题，再跳到 GitHub 提 Issue'); document.getElementById('fbTitle').focus(); return; }
+    var url = CONFIG.github + '/issues/new?title=' + encodeURIComponent('[Feedback] ' + f.title) + '&body=' + encodeURIComponent('**类型**：' + f.type + '\n\n**描述**：\n' + f.detail + '\n\n**联系方式**：' + (f.contact || '-') + '\n\n---\n提交自 VeeStudio 官网反馈中心');
+    window.open(url, '_blank', 'noopener');
+  });
+  loadFeedback();
+
+  // terminal typing effect
+  var term = document.getElementById('termBody');
+  var lines = [
+    {cls:'dim', text:'# VeeStudio · GEngine 4.0.0 · 创作，自由发生'},
+    {cls:'cmd', text:'> GEngine-CLI doctor'},
+    {cls:'ok', text:'  ✓ GEEditor / GERuntime / GEngine-CLI  v4.0.0'},
+    {cls:'ok', text:'  ✓ OpenGL 3.3 + Vulkan 1.0 回退链可用'},
+    {cls:'ok', text:'  ✓ Lua 5.4 · MCP stdio/http · Python 3.12 embedded'},
+    {cls:'cmd', text:'> GEngine-CLI mcp install --client all --stdio'},
+    {cls:'ok', text:'  ✓ 已写入 Claude / Cursor / Windsurf / Qoder / Trae / 豆包'},
+    {cls:'cmd', text:'> GEngine-CLI trace --frames 600 --out logs/trace.json'},
+    {cls:'ok', text:'  ✓ 6 线程 · 2,431 事件 · 已定位到 37 个源码行'},
+    {cls:'cmd', text:'> GEngine-CLI export PixelRogue --verify'},
+    {cls:'ok', text:'  ✓ 导出成功：dist/晶石地牢/PixelRogue.exe'},
+    {cls:'dim', text:'  GEngine-CLI v4.0.0 · ready for your next world'}
+  ];
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function renderTerminalInstant(){
+    if (!term) return;
+    term.innerHTML = lines.map(function(l){ return '<div class="' + l.cls + '">' + escapeHtml(l.text) + '</div>'; }).join('') + '<span class="cursor"></span>';
+  }
+  if (term) {
+    renderTerminalInstant();
+    if (!reduceMotion && 'IntersectionObserver' in window) {
+      var started = false;
+      var tio = new IntersectionObserver(function(entries){
+        if (entries[0].isIntersecting && !started) { started = true; tio.disconnect(); term.innerHTML=''; typeLines(); }
+      }, {threshold:.3});
+      tio.observe(term);
+    }
+  }
+  function typeLines(){
+    var li = 0, ci = 0, html = '';
+    function tick(){
+      if (li >= lines.length) { term.innerHTML = html + '<span class="cursor"></span>'; return; }
+      var l = lines[li];
+      if (ci === 0) html += '<div class="' + l.cls + '">';
+      html += escapeHtml(l.text.charAt(ci));
+      ci++;
+      if (ci >= l.text.length) { html += '</div>'; li++; ci = 0; term.innerHTML = html + '<span class="cursor"></span>'; setTimeout(tick, l.cls === 'cmd' ? 320 : 110); }
+      else { term.innerHTML = html + '<span class="cursor"></span>'; setTimeout(tick, l.cls === 'cmd' ? 28 : 10); }
+    }
+    tick();
+  }
+})();
+</script>
+</body>
+</html>

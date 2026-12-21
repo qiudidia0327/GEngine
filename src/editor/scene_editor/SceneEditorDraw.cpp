@@ -2,7 +2,10 @@
 
 #include "components/Collider2D.h"
 #include "components/SpriteComponent.h"
+#include "components/TileMapComponent.h"
+#include "tilemap/TileMapRuntime.h"
 #include "editor/i18n/I18n.h"
+#include "editor/panels/Panels.h"
 #include "editor/shell/EditorContext.h"
 #include "editor/theme/GodotTheme.h"
 #include "scene/Node.h"
@@ -53,6 +56,27 @@ void SceneEditor::DrawViewport(EditorContext& ctx) {
                            ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight |
                                ImGuiButtonFlags_MouseButtonMiddle);
     const bool hovered = ImGui::IsItemHovered();
+
+    // Accept drops of .geprefab / .gescene files dragged from the file manager.
+    if (editable) {
+        if (ImGui::BeginDragDropTarget()) {
+            if (const ImGuiPayload* payload =
+                    ImGui::AcceptDragDropPayload("GE_ASSET_PATH")) {
+                std::string rel(static_cast<const char*>(payload->Data),
+                                static_cast<size_t>(payload->DataSize));
+                const size_t nul = rel.find('\0');
+                if (nul != std::string::npos) rel.resize(nul);
+                while (!rel.empty() && (rel.back() == '\n' || rel.back() == '\r' ||
+                                        rel.back() == ' '))
+                    rel.pop_back();
+                if (!rel.empty()) {
+                    const Vec2 world = CanvasToWorld(ImGui::GetIO().MousePos, origin, avail);
+                    InstantiateDroppedAsset(ctx, rel, nullptr, true, world);
+                }
+            }
+            ImGui::EndDragDropTarget();
+        }
+    }
     ImGuiIO& io = ImGui::GetIO();
     ImDrawList* drawList = ImGui::GetWindowDrawList();
 
@@ -271,6 +295,71 @@ void SceneEditor::DrawViewport(EditorContext& ctx) {
                                                ImVec2(sc.x + hw + 3.0f, sc.y + hh + 3.0f), accent, 0.0f,
                                                0, 2.5f);
                     }
+                    // Tile map preview (v2: legacy grid + atlas map, via TileMapRuntime).
+                    if (auto* tm = node->GetComponent<TileMapComponent>()) {
+                        if (tm->visible) {
+                            tm->EnsureMapLoaded();
+                            std::vector<TileQuad> tileQuads;
+                            TileMapRuntime::CollectQuadsForNode(*node, tileQuads);
+                            for (const TileQuad& q : tileQuads) {
+                                const Vec2 c = WorldToCanvas(Vec2{q.center.x, q.center.y}, origin, avail);
+                                const Vec2 h = WorldToCanvas(
+                                                    Vec2{q.center.x + q.size.x * 0.5f,
+                                                         q.center.y + q.size.y * 0.5f},
+                                                    origin, avail) - c;
+                                const float shade = 0.55f + static_cast<float>(q.gid % 5) * 0.08f;
+                                const ImVec4 base = ImVec4(tm->color.x * shade, tm->color.y * shade,
+                                                           tm->color.z * shade, tm->color.w);
+                                const float x0 = std::min(c.x - h.x, c.x + h.x);
+                                const float x1 = std::max(c.x - h.x, c.x + h.x);
+                                const float y0 = std::min(c.y - h.y, c.y + h.y);
+                                const float y1 = std::max(c.y - h.y, c.y + h.y);
+                                drawList->AddRectFilled(ImVec2(x0, y0), ImVec2(x1, y1),
+                                                        ToU32(WithAlpha(base, 0.55f * alpha)));
+                                drawList->AddRect(ImVec2(x0, y0), ImVec2(x1, y1),
+                                                  ToU32(WithAlpha(GodotTheme::BorderColor(),
+                                                                  0.65f * alpha)),
+                                                  0.0f, 0, 1.0f);
+                            }
+                        }
+                    }
+                    // Collider wireframe overlays (always on top of the fill; green = trigger
+                    // tinted differently so designers can spot sensors at a glance).
+                    {
+                        const Vec3 nwp = node->WorldPosition();
+                        if (const auto* box = node->GetComponent<BoxCollider2D>()) {
+                            const Vec2 ctr{nwp.x + box->offset.x, nwp.y + box->offset.y};
+                            const Vec2 a = WorldToCanvas(
+                                Vec2{ctr.x - box->size.x * 0.5f, ctr.y - box->size.y * 0.5f}, origin, avail);
+                            const Vec2 b = WorldToCanvas(
+                                Vec2{ctr.x + box->size.x * 0.5f, ctr.y + box->size.y * 0.5f}, origin, avail);
+                            const float x0 = std::min(a.x, b.x), x1 = std::max(a.x, b.x);
+                            const float y0 = std::min(a.y, b.y), y1 = std::max(a.y, b.y);
+                            const ImVec4 col = box->trigger ? GodotTheme::WarnColor()
+                                                            : GodotTheme::SuccessColor();
+                            const ImU32 line = ToU32(WithAlpha(col, 0.95f * alpha));
+                            drawList->AddRect(ImVec2(x0, y0), ImVec2(x1, y1), line, 0.0f, 0, 1.6f);
+                            // Corner ticks to make small collider boxes readable.
+                            const float tick = std::min(6.0f, std::min(x1 - x0, y1 - y0) * 0.3f);
+                            if (tick > 1.0f) {
+                                drawList->AddLine(ImVec2(x0, y0), ImVec2(x0 + tick, y0), line, 2.6f);
+                                drawList->AddLine(ImVec2(x1, y0), ImVec2(x1 - tick, y0), line, 2.6f);
+                                drawList->AddLine(ImVec2(x0, y1), ImVec2(x0 + tick, y1), line, 2.6f);
+                                drawList->AddLine(ImVec2(x1, y1), ImVec2(x1 - tick, y1), line, 2.6f);
+                            }
+                        }
+                        if (const auto* circ = node->GetComponent<CircleCollider2D>()) {
+                            const Vec2 ctr{nwp.x + circ->offset.x, nwp.y + circ->offset.y};
+                            const Vec2 cc = WorldToCanvas(ctr, origin, avail);
+                            const float rr = std::max(1.0f, circ->radius * zppu);
+                            const ImVec4 col = circ->trigger ? GodotTheme::WarnColor()
+                                                             : GodotTheme::SuccessColor();
+                            const ImU32 line = ToU32(WithAlpha(col, 0.95f * alpha));
+                            drawList->AddCircle(ImVec2(cc.x, cc.y), rr, line, 0, 1.6f);
+                            drawList->AddLine(ImVec2(cc.x - 3.0f, cc.y), ImVec2(cc.x + 3.0f, cc.y), line, 1.2f);
+                            drawList->AddLine(ImVec2(cc.x, cc.y - 3.0f), ImVec2(cc.x, cc.y + 3.0f), line, 1.2f);
+                        }
+                    }
                 }
             }
             for (const auto& child : node->Children()) drawNode(child.get());
@@ -325,20 +414,48 @@ void SceneEditor::DrawViewport(EditorContext& ctx) {
         drawList->AddRect(mn, mx, ToU32(GodotTheme::AccentColor()));
     }
 
-    // Overlay info.
-    char info[256];
-    std::snprintf(info, sizeof(info), "%s  |  %s: %d  |  Zoom: %d%%",
-                  scene != nullptr ? scene->Name().c_str() : "Scene",
-                  tr("status.nodes").c_str(),
-                  scene != nullptr ? static_cast<int>(scene->NodeCount()) : 0,
-                  static_cast<int>(std::lround(m_zoom * 100.0f)));
-    drawList->AddText(ImVec2(origin.x + 10.0f, origin.y + 8.0f),
-                      ToU32(GodotTheme::TextDimColor()), info);
-    if (!editable) {
-        const std::string locked = tr("scene.locked");
-        const ImVec2 textSize = ImGui::CalcTextSize(locked.c_str());
-        drawList->AddText(ImVec2(origin.x + avail.x * 0.5f - textSize.x * 0.5f, origin.y + 10.0f),
-                          ToU32(GodotTheme::WarnColor()), locked.c_str());
+    // Overlay HUD pills (unified capsule style with the 3D viewport).
+    {
+        const float hs = ctx.uiScale > 0.0f ? ctx.uiScale : 1.0f;
+        auto drawPill = [&](const char* text, float x, float y, const ImVec4& textCol,
+                            const ImVec4& bgCol) -> ImVec2 {
+            const ImVec2 ts = ImGui::CalcTextSize(text);
+            const float padX = 10.0f * hs;
+            const float padY = 5.0f * hs;
+            const ImVec2 pmin(x, y);
+            const ImVec2 pmax(x + ts.x + padX * 2.0f, y + ts.y + padY * 2.0f);
+            const float round = (pmax.y - pmin.y) * 0.5f;
+            drawList->AddRectFilled(pmin, pmax, ToU32(bgCol), round);
+            drawList->AddRect(pmin, pmax, ToU32(WithAlpha(GodotTheme::BorderColor(), 0.85f)),
+                              round, 0, 1.0f);
+            drawList->AddText(ImVec2(pmin.x + padX, pmin.y + padY), ToU32(textCol), text);
+            return pmax;
+        };
+        char info[256];
+        std::snprintf(info, sizeof(info), "%s  |  %s: %d  |  Zoom: %d%%",
+                      scene != nullptr ? scene->Name().c_str() : "Scene",
+                      tr("status.nodes").c_str(),
+                      scene != nullptr ? static_cast<int>(scene->NodeCount()) : 0,
+                      static_cast<int>(std::lround(m_zoom * 100.0f)));
+        const ImVec4 pillBg =
+            WithAlpha(theme::GodotTheme::PanelAltColor(), GodotTheme::IsLightTheme() ? 0.88f : 0.82f);
+        const ImVec2 statsMax = drawPill(info, origin.x + 10.0f * hs, origin.y + 8.0f * hs,
+                                         GodotTheme::TextColor(), pillBg);
+        const std::string hint = tr("scene2d.hud_hint");
+        const ImVec2 hintSize = ImGui::CalcTextSize(hint.c_str());
+        const float hintW = hintSize.x + 20.0f * hs;
+        if (canvasEnd.x - 10.0f * hs - hintW > statsMax.x + 8.0f * hs) {
+            drawPill(hint.c_str(), canvasEnd.x - 10.0f * hs - hintW, origin.y + 8.0f * hs,
+                     GodotTheme::TextDimColor(), pillBg);
+        }
+        if (!editable) {
+            const std::string locked = tr("scene.locked");
+            const ImVec2 ls = ImGui::CalcTextSize(locked.c_str());
+            const float lw = ls.x + 20.0f * hs;
+            drawPill(locked.c_str(), origin.x + avail.x * 0.5f - lw * 0.5f,
+                     origin.y + 8.0f * hs, GodotTheme::WarnColor(),
+                     WithAlpha(GodotTheme::WarnColor(), 0.16f));
+        }
     }
     drawList->PopClipRect();
     if (m_drag != DragMode::None) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);

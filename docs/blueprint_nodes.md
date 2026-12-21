@@ -4,6 +4,13 @@ API version: 1.0
 
 > 由 `scripts/gen_blueprint_docs.py` 从 `BlueprintNodeRegistry` 自动生成。
 
+## audio
+
+| 类型 | 标题 | 纯函数 | Exec 输入 | 输入引脚 | 输出引脚 | 说明 |
+|---|---|---|---|---|---|---|
+| `audio.play` | Play Sound | 否 | True | exec:Exec, path:String, loop:Bool, volume:Float | then:Exec, handle:Int | Plays an audio asset (.wav/.ogg); the handle can be passed to audio.stop. |
+| `audio.stop` | Stop Sound | 否 | True | exec:Exec, handle:Int | then:Exec | Stops a playing sound by handle. |
+
 ## const
 
 | 类型 | 标题 | 纯函数 | Exec 输入 | 输入引脚 | 输出引脚 | 说明 |
@@ -30,6 +37,14 @@ API version: 1.0
 | `flow.branch` | Branch | 否 | True | exec:Exec, condition:Bool | true:Exec, false:Exec | Branches the flow depending on a boolean condition. |
 | `flow.delay` | Delay | 否 | True | exec:Exec, duration:Float | completed:Exec | Pauses the flow for the given duration (seconds) before continuing. |
 
+## input
+
+| 类型 | 标题 | 纯函数 | Exec 输入 | 输入引脚 | 输出引脚 | 说明 |
+|---|---|---|---|---|---|---|
+| `input.key_down` | Key Down | 是 | False | key:String | result:Bool | Whether a keyboard key is currently held ("A", "Space", "Left"...). |
+| `input.key_pressed` | Key Pressed | 是 | False | key:String | result:Bool | Whether a keyboard key was pressed this frame. |
+| `input.mouse_down` | Mouse Down | 是 | False | button:String | result:Bool | Whether a mouse button is held ("left"/"right"/"middle"). |
+
 ## logic
 
 | 类型 | 标题 | 纯函数 | Exec 输入 | 输入引脚 | 输出引脚 | 说明 |
@@ -49,6 +64,22 @@ API version: 1.0
 | `math.greater` | Greater | 是 | False | a:Float, b:Float | result:Bool | a > b |
 | `math.less` | Less | 是 | False | a:Float, b:Float | result:Bool | a < b |
 | `math.equal` | Equal | 是 | False | a:Float, b:Float | result:Bool | a == b |
+| `math.sin` | Sine | 是 | False | a:Float | result:Float | sin(a) in radians |
+| `math.cos` | Cosine | 是 | False | a:Float | result:Float | cos(a) in radians |
+| `math.sqrt` | Square Root | 是 | False | a:Float | result:Float | sqrt(a); returns 0 for negative input |
+| `math.abs` | Absolute | 是 | False | a:Float | result:Float | |a| |
+| `math.mod` | Modulo | 是 | False | a:Float, b:Float | result:Float | Floating point remainder a mod b (0 when b == 0). |
+| `math.clamp` | Clamp | 是 | False | value:Float, min:Float, max:Float | result:Float | Clamps value into [min, max]. |
+
+## scene
+
+| 类型 | 标题 | 纯函数 | Exec 输入 | 输入引脚 | 输出引脚 | 说明 |
+|---|---|---|---|---|---|---|
+| `scene.get_position` | Get Node Position | 是 | False | node:String | position:Vec2 | World position (x, y) of a node found by name. |
+| `scene.set_position` | Set Node Position | 否 | True | exec:Exec, node:String, position:Vec2 | then:Exec | Moves a node (found by name) to (x, y). |
+| `scene.set_active` | Set Node Active | 否 | True | exec:Exec, node:String, active:Bool | then:Exec | Activates or deactivates a node (found by name). |
+| `scene.is_active` | Is Node Active | 是 | False | node:String | result:Bool | Whether a node (found by name) is active in the hierarchy. |
+| `scene.instantiate` | Spawn Prefab | 否 | True | exec:Exec, prefab:String, position:Vec2 | then:Exec, spawned:String | Instantiates a .geprefab into the running scene at (x, y). |
 
 ## script
 
@@ -61,6 +92,12 @@ API version: 1.0
 | 类型 | 标题 | 纯函数 | Exec 输入 | 输入引脚 | 输出引脚 | 说明 |
 |---|---|---|---|---|---|---|
 | `string.concat` | Concat | 是 | False | a:String, b:String | result:String | Concatenates two strings. |
+
+## time
+
+| 类型 | 标题 | 纯函数 | Exec 输入 | 输入引脚 | 输出引脚 | 说明 |
+|---|---|---|---|---|---|---|
+| `time.elapsed` | Elapsed Time | 是 | False |  | seconds:Float | Seconds elapsed in the blueprint VM since it started ticking. |
 
 ## variable
 

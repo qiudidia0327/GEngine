@@ -9,6 +9,8 @@
 #include "core/ErrorCode.h"
 #include "editor/shell/EditorContext.h"
 #include "log/Logger.h"
+#include "platform/FileSystem.h"
+#include "platform/Paths.h"
 #include "scene/Node.h"
 #include "scene/Prefab.h"
 #include "scene/Scene.h"
@@ -448,6 +450,55 @@ private:
     Node* m_node = nullptr;
 };
 
+// Adds a node subtree deserialized from JSON (used by Duplicate and scene instantiation).
+class AddJsonNodeCommand : public ICommand {
+public:
+    AddJsonNodeCommand(SceneEditor* editor, Scene* scene, const Uid& parentUid, nlohmann::json json)
+        : m_editor(editor), m_scene(scene), m_parentUid(parentUid), m_json(std::move(json)) {}
+
+    void Execute() override {
+        Node* parent = ResolveNode(m_scene, m_parentUid);
+        if (parent == nullptr) return;
+        nlohmann::json j = m_json;
+        j.erase("uid");
+        std::unique_ptr<Node> owned = SceneSerializer::NodeFromJson(j);
+        if (!owned) return;
+        if (m_uid.IsValid()) owned->SetId(m_uid); // keep the Uid stable across undo/redo
+        Node* raw = parent->AddChild(std::move(owned));
+        if (raw != nullptr) {
+            if (!m_uid.IsValid()) m_uid = raw->Id();
+            m_node = raw;
+        }
+        if (m_editor != nullptr) m_editor->ValidateSelection();
+    }
+
+    void Undo() override {
+        Node* node = ResolveNode(m_scene, m_uid);
+        if (node != nullptr && node->Parent() != nullptr) node->Parent()->RemoveChild(node);
+        m_node = nullptr;
+        if (m_editor != nullptr) m_editor->ValidateSelection();
+    }
+
+    std::string Name() const override { return "Duplicate Node"; }
+    Node* CreatedNode() const { return m_node; }
+
+private:
+    SceneEditor* m_editor;
+    Scene* m_scene;
+    Uid m_parentUid;
+    nlohmann::json m_json;
+    Uid m_uid;
+    Node* m_node = nullptr;
+};
+
+void StripUidsRecursive(nlohmann::json& j) {
+    if (!j.is_object()) return;
+    j.erase("uid");
+    if (j.contains("children") && j["children"].is_array()) {
+        for (auto& child : j["children"]) StripUidsRecursive(child);
+    }
+}
+
 class PrefabSyncCommand : public ICommand {
 public:
     PrefabSyncCommand(Scene* scene, const Uid& uid, nlohmann::json before, nlohmann::json after)
@@ -712,6 +763,70 @@ Node* SceneEditor::InstantiatePrefab(const std::string& path, Node* parent) {
     Undo().Push(std::move(command));
     Node* created = raw->CreatedNode();
     if (created != nullptr) SelectSingle(created);
+    return created;
+}
+
+Node* SceneEditor::InstantiateSceneFile(const std::string& path, Node* parent) {
+    if (!IsEditable() || path.empty()) return nullptr;
+    Scene* scene = GetScene();
+    if (scene == nullptr || scene->Root() == nullptr) return nullptr;
+    std::string abs = path;
+    if (!fs::IsRegularFile(abs)) abs = fs::JoinPath(paths::ProjectRoot(), path);
+    std::string text;
+    if (!fs::ReadTextFile(abs, text)) return nullptr;
+    nlohmann::json doc = nlohmann::json::parse(text, nullptr, false);
+    if (doc.is_discarded() || !doc.is_object() || !doc.contains("root") ||
+        !doc["root"].is_object()) {
+        return nullptr;
+    }
+    nlohmann::json rootJson = doc["root"];
+    StripUidsRecursive(rootJson);
+    std::string name = fs::FileName(abs);
+    const size_t dot = name.find_last_of('.');
+    if (dot != std::string::npos) name = name.substr(0, dot);
+    if (name.empty()) name = "Scene";
+    rootJson["name"] = name;
+    Node* target = parent != nullptr ? parent : scene->Root();
+    if (target->GetScene() != scene) return nullptr;
+    auto command = std::make_unique<AddJsonNodeCommand>(this, scene, target->Id(),
+                                                       std::move(rootJson));
+    AddJsonNodeCommand* raw = command.get();
+    Undo().Push(std::move(command));
+    Node* created = raw->CreatedNode();
+    if (created != nullptr) SelectSingle(created);
+    return created;
+}
+
+std::vector<Node*> SceneEditor::DuplicateSelected() {
+    std::vector<Node*> created;
+    if (!IsEditable()) return created;
+    Scene* scene = GetScene();
+    if (scene == nullptr || scene->Root() == nullptr) return created;
+    const std::vector<Node*> selected = SelectedNodes();
+    for (Node* node : selected) {
+        if (node == nullptr || node == scene->Root() || node->Parent() == nullptr) continue;
+        Node* parent = node->Parent();
+        nlohmann::json j = SceneSerializer::NodeToJson(*node);
+        StripUidsRecursive(j);
+        j["name"] = UniqueChildName(parent, node->Name());
+        // Offset the copy slightly so it does not hide behind the original.
+        if (j.contains("transform") && j["transform"].is_object()) {
+            nlohmann::json& tj = j["transform"];
+            if (tj.contains("position") && tj["position"].is_array() && tj["position"].size() >= 2) {
+                if (tj["position"][0].is_number()) {
+                    tj["position"][0] = tj["position"][0].get<float>() + 0.5f;
+                }
+                if (tj["position"][1].is_number()) {
+                    tj["position"][1] = tj["position"][1].get<float>() + 0.5f;
+                }
+            }
+        }
+        auto command = std::make_unique<AddJsonNodeCommand>(this, scene, parent->Id(), std::move(j));
+        AddJsonNodeCommand* raw = command.get();
+        Undo().Push(std::move(command));
+        if (Node* copy = raw->CreatedNode()) created.push_back(copy);
+    }
+    if (!created.empty()) SelectMultiple(created);
     return created;
 }
 

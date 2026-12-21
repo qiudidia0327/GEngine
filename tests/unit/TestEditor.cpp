@@ -8,6 +8,7 @@
 #include "editor/undo/UndoStack.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
+#include "platform/Process.h"
 #include "scene/SceneModule.h"
 #include "scripting/ScriptModule.h"
 
@@ -233,4 +234,88 @@ GE_TEST(editor, play_state_transitions) {
     GE_CHECK(ctx.workspace == Workspace::Blueprint);
     ctx.SetWorkspace(static_cast<Workspace>(99)); // out-of-range ignored
     GE_CHECK(ctx.workspace == Workspace::Blueprint);
+}
+
+GE_TEST(editor, separate_game_window_play) {
+    AppOptions opts;
+    opts.headless = true;
+    Application app(opts);
+    RegisterDefaultEngineModules(app);
+    RegisterScriptingModule(app);
+    GE_CHECK(app.Initialize("GEEditor"));
+
+    SceneModule* sceneModule = app.FindModule<SceneModule>();
+    ScriptModule* scriptModule = app.FindModule<ScriptModule>();
+    GE_CHECK_NOT_NULL(sceneModule);
+    GE_CHECK_NOT_NULL(scriptModule);
+
+    EditorContext ctx;
+    ctx.app = &app;
+    ctx.sceneModule = sceneModule;
+    ctx.scriptModule = scriptModule;
+    sceneModule->SetSimulationEnabled(false);
+    ctx.playState = PlayState::Stopped;
+
+    int launches = 0;
+    int closes = 0;
+    bool running = false;
+    ctx.launchGameWindow = [&]() {
+        ++launches;
+        running = true;
+        return true;
+    };
+    ctx.closeGameWindow = [&]() {
+        ++closes;
+        running = false;
+    };
+    ctx.isGameWindowRunning = [&]() { return running; };
+
+    // Play opens the separate game window; editor-side simulation stays off.
+    ctx.Play();
+    GE_CHECK(ctx.playState == PlayState::Playing);
+    GE_CHECK(ctx.gameWindowActive);
+    GE_CHECK_EQ(launches, 1);
+    GE_CHECK_FALSE(sceneModule->IsSimulationEnabled());
+
+    // Pause does not disturb in-editor simulation while the external window owns the session.
+    ctx.PauseResume();
+    GE_CHECK(ctx.playState == PlayState::Playing);
+    GE_CHECK_FALSE(sceneModule->IsSimulationPaused());
+    ctx.PollPlayState(); // still running -> stays Playing
+    GE_CHECK(ctx.playState == PlayState::Playing);
+
+    // Stop terminates the game window and returns to Stopped.
+    ctx.Stop();
+    GE_CHECK(ctx.playState == PlayState::Stopped);
+    GE_CHECK_FALSE(ctx.gameWindowActive);
+    GE_CHECK_EQ(closes, 1);
+
+    // Closing the game window by hand (Alt+F4 / X) resets the editor to Stopped on poll.
+    ctx.Play();
+    GE_CHECK_EQ(launches, 2);
+    running = false;
+    ctx.PollPlayState();
+    GE_CHECK(ctx.playState == PlayState::Stopped);
+    GE_CHECK_FALSE(ctx.gameWindowActive);
+    GE_CHECK_EQ(closes, 1); // already gone: no extra terminate
+
+    // Launch failure falls back to the legacy in-editor simulation.
+    ctx.launchGameWindow = [&]() {
+        ++launches;
+        return false;
+    };
+    ctx.Play();
+    GE_CHECK(ctx.playState == PlayState::Playing);
+    GE_CHECK_FALSE(ctx.gameWindowActive);
+    GE_CHECK(sceneModule->IsSimulationEnabled());
+    ctx.Stop();
+    GE_CHECK(ctx.playState == PlayState::Stopped);
+
+    // Visible-process API rejects invalid inputs safely.
+    std::string err;
+    GE_CHECK_EQ(platform::LaunchVisibleProcess("", {}, "", &err),
+                static_cast<platform::VisibleProcessHandle>(0));
+    GE_CHECK_FALSE(err.empty());
+    GE_CHECK_FALSE(platform::IsVisibleProcessRunning(0));
+    platform::TerminateVisibleProcess(0); // no-op
 }

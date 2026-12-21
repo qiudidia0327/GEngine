@@ -300,3 +300,46 @@ GE_TEST(scene, serialization_errors_and_migrations) {
     GE_CHECK_NOT_NULL(scene.Root());
     GE_CHECK_EQ(scene.Root()->Name(), std::string("R"));
 }
+
+GE_TEST(scene, malformed_field_types_do_not_throw) {
+    Scene scene("Main");
+    ErrorCode err = ErrorCode::Ok;
+
+    // Top-level / node fields with the wrong JSON type used to throw nlohmann::json::type_error
+    // out of LoadFromString (uncaught -> std::terminate). It must fail cleanly instead.
+    GE_CHECK_FALSE(SceneSerializer::LoadFromString(
+        scene, "{\"format_version\": 1, \"name\": 123, \"root\": {\"name\": 42}}", &err));
+    GE_CHECK_EQ(ToInt(err), ToInt(ErrorCode::SceneParseFailed));
+    GE_CHECK_NOT_NULL(scene.Root()); // the previous scene is left untouched
+
+    // A component with a wrong-typed field is skipped; the rest of the scene still loads.
+    GE_CHECK(SceneSerializer::LoadFromString(
+        scene,
+        "{\"format_version\": 1, \"name\": \"T\", \"root\": {\"name\": \"R\", \"components\": "
+        "[{\"type\": \"SpriteComponent\", \"texture\": 7, \"visible\": \"yes\"}]}}",
+        &err));
+    GE_CHECK_NOT_NULL(scene.Root());
+    GE_CHECK_EQ(scene.Root()->Name(), std::string("R"));
+    GE_CHECK_EQ(scene.Root()->Components().size(), static_cast<size_t>(0));
+}
+
+GE_TEST(scene, pending_destroy_survives_removed_node) {
+    Scene scene("Main");
+    Node* parent = scene.CreateNode("Parent");
+    Node* child = scene.CreateNode("Child", parent);
+    GE_CHECK(scene.DestroyNode(child));
+    // Deleting a queued node before ProcessPendingDestroy used to leave a dangling raw pointer.
+    GE_CHECK(parent->RemoveChild(child));
+    scene.ProcessPendingDestroy();
+    GE_CHECK_EQ(scene.NodeCount(), static_cast<size_t>(2)); // root + Parent
+
+    // Queued child + queued ancestor: the child is skipped, the ancestor subtree is removed once.
+    Node* a = scene.CreateNode("A");
+    Node* aChild = scene.CreateNode("AC", a);
+    GE_CHECK(scene.DestroyNode(aChild));
+    GE_CHECK(scene.DestroyNode(a));
+    scene.ProcessPendingDestroy();
+    GE_CHECK_EQ(scene.NodeCount(), static_cast<size_t>(2));
+    GE_CHECK_NULL(scene.FindNodeByName("A"));
+    GE_CHECK_NULL(scene.FindNodeByName("AC"));
+}

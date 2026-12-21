@@ -79,6 +79,13 @@ private:
     std::unique_ptr<Window> m_window;
     std::unique_ptr<IRenderer> m_renderer;
     float m_accumulator = 0.0f;
+
+    // --profile <n> phase timer accumulators (milliseconds)
+    int m_profCount = 0;
+    double m_profUpdateMs = 0.0;
+    double m_profRenderMs = 0.0;
+    double m_profPresentMs = 0.0;
+    double m_profMaxMs = 0.0;
 };
 
 } // namespace ge

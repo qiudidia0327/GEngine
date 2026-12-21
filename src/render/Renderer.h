@@ -2,6 +2,8 @@
 
 #include "platform/Window.h"
 
+#include <string>
+
 namespace ge {
 
 // Abstract renderer. Headless tests use NullRenderer; the editor uses GLRenderer.
@@ -16,6 +18,17 @@ public:
     virtual void EndFrame() = 0;
     virtual const char* Name() const = 0;
     virtual bool IsNull() const { return false; }
+
+    // Optional frame capture (--offscreen --capture-dir): when enabled, every `everyFrames`-th
+    // frame starting at `startFrame` is read back from the GPU and saved as
+    // <dir>/frame_NNNNN.png. Renderers that do not support capture keep the default no-op.
+    virtual void SetFrameCapture(bool enabled, const std::string& dir, int everyFrames,
+                                 int startFrame) {
+        (void)enabled;
+        (void)dir;
+        (void)everyFrames;
+        (void)startFrame;
+    }
 };
 
 } // namespace ge

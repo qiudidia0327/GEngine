@@ -1,6 +1,68 @@
 {
   "api_version": "1.0",
   "categories": {
+    "audio": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Plays an audio asset (.wav/.ogg); the handle can be passed to audio.stop.",
+        "inputs": [
+          {
+            "name": "exec",
+            "type": "Exec"
+          },
+          {
+            "name": "path",
+            "type": "String"
+          },
+          {
+            "name": "loop",
+            "type": "Bool"
+          },
+          {
+            "name": "volume",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "then",
+            "type": "Exec"
+          },
+          {
+            "name": "handle",
+            "type": "Int"
+          }
+        ],
+        "pure": false,
+        "title": "Play Sound",
+        "type": "audio.play"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Stops a playing sound by handle.",
+        "inputs": [
+          {
+            "name": "exec",
+            "type": "Exec"
+          },
+          {
+            "name": "handle",
+            "type": "Int"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "then",
+            "type": "Exec"
+          }
+        ],
+        "pure": false,
+        "title": "Stop Sound",
+        "type": "audio.stop"
+      }
+    ],
     "const": [
       {
         "api_version": "1.0",
@@ -198,6 +260,26 @@
       {
         "api_version": "1.0",
         "deprecated": false,
+        "description": "Fires every frame; use it for movement, input and timers.",
+        "inputs": [
+          {
+            "name": "exec",
+            "type": "Exec"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "then",
+            "type": "Exec"
+          }
+        ],
+        "pure": false,
+        "title": "Update (Every Frame)",
+        "type": "flow.update"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
         "description": "Branches the flow depending on a boolean condition.",
         "inputs": [
           {
@@ -246,6 +328,68 @@
         "pure": false,
         "title": "Delay",
         "type": "flow.delay"
+      }
+    ],
+    "input": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether a keyboard key is currently held (\"A\", \"Space\", \"Left\"...).",
+        "inputs": [
+          {
+            "name": "key",
+            "type": "String"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Bool"
+          }
+        ],
+        "pure": true,
+        "title": "Key Down",
+        "type": "input.key_down"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether a keyboard key was pressed this frame.",
+        "inputs": [
+          {
+            "name": "key",
+            "type": "String"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Bool"
+          }
+        ],
+        "pure": true,
+        "title": "Key Pressed",
+        "type": "input.key_pressed"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether a mouse button is held (\"left\"/\"right\"/\"middle\").",
+        "inputs": [
+          {
+            "name": "button",
+            "type": "String"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Bool"
+          }
+        ],
+        "pure": true,
+        "title": "Mouse Down",
+        "type": "input.mouse_down"
       }
     ],
     "logic": [
@@ -486,6 +630,364 @@
         "pure": true,
         "title": "Equal",
         "type": "math.equal"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "sin(a) in radians",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Float"
+          }
+        ],
+        "pure": true,
+        "title": "Sine",
+        "type": "math.sin"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "cos(a) in radians",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Float"
+          }
+        ],
+        "pure": true,
+        "title": "Cosine",
+        "type": "math.cos"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "sqrt(a); returns 0 for negative input",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Float"
+          }
+        ],
+        "pure": true,
+        "title": "Square Root",
+        "type": "math.sqrt"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "|a|",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Float"
+          }
+        ],
+        "pure": true,
+        "title": "Absolute",
+        "type": "math.abs"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Floating point remainder a mod b (0 when b == 0).",
+        "inputs": [
+          {
+            "name": "a",
+            "type": "Float"
+          },
+          {
+            "name": "b",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Float"
+          }
+        ],
+        "pure": true,
+        "title": "Modulo",
+        "type": "math.mod"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Clamps value into [min, max].",
+        "inputs": [
+          {
+            "name": "value",
+            "type": "Float"
+          },
+          {
+            "name": "min",
+            "type": "Float"
+          },
+          {
+            "name": "max",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Float"
+          }
+        ],
+        "pure": true,
+        "title": "Clamp",
+        "type": "math.clamp"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Builds a 2D vector from x and y.",
+        "inputs": [
+          {
+            "name": "x",
+            "type": "Float"
+          },
+          {
+            "name": "y",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "value",
+            "type": "Vec2"
+          }
+        ],
+        "pure": true,
+        "title": "Make Vec2",
+        "type": "vec2.make"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "X component of a 2D vector.",
+        "inputs": [
+          {
+            "name": "p",
+            "type": "Vec2"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Float"
+          }
+        ],
+        "pure": true,
+        "title": "Vec2 X",
+        "type": "vec2.x"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Y component of a 2D vector.",
+        "inputs": [
+          {
+            "name": "p",
+            "type": "Vec2"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Float"
+          }
+        ],
+        "pure": true,
+        "title": "Vec2 Y",
+        "type": "vec2.y"
+      }
+    ],
+    "scene": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "World position (x, y) of a node found by name.",
+        "inputs": [
+          {
+            "name": "node",
+            "type": "String"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "position",
+            "type": "Vec2"
+          }
+        ],
+        "pure": true,
+        "title": "Get Node Position",
+        "type": "scene.get_position"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Moves a node (found by name) to (x, y).",
+        "inputs": [
+          {
+            "name": "exec",
+            "type": "Exec"
+          },
+          {
+            "name": "node",
+            "type": "String"
+          },
+          {
+            "name": "position",
+            "type": "Vec2"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "then",
+            "type": "Exec"
+          }
+        ],
+        "pure": false,
+        "title": "Set Node Position",
+        "type": "scene.set_position"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Activates or deactivates a node (found by name).",
+        "inputs": [
+          {
+            "name": "exec",
+            "type": "Exec"
+          },
+          {
+            "name": "node",
+            "type": "String"
+          },
+          {
+            "name": "active",
+            "type": "Bool"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "then",
+            "type": "Exec"
+          }
+        ],
+        "pure": false,
+        "title": "Set Node Active",
+        "type": "scene.set_active"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Moves a node (found by name) by an (dx, dy) offset — handy with input.key_down.",
+        "inputs": [
+          {
+            "name": "exec",
+            "type": "Exec"
+          },
+          {
+            "name": "node",
+            "type": "String"
+          },
+          {
+            "name": "dx",
+            "type": "Float"
+          },
+          {
+            "name": "dy",
+            "type": "Float"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "then",
+            "type": "Exec"
+          }
+        ],
+        "pure": false,
+        "title": "Move Node By",
+        "type": "scene.translate_node"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether a node (found by name) is active in the hierarchy.",
+        "inputs": [
+          {
+            "name": "node",
+            "type": "String"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "type": "Bool"
+          }
+        ],
+        "pure": true,
+        "title": "Is Node Active",
+        "type": "scene.is_active"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Instantiates a .geprefab into the running scene at (x, y).",
+        "inputs": [
+          {
+            "name": "exec",
+            "type": "Exec"
+          },
+          {
+            "name": "prefab",
+            "type": "String"
+          },
+          {
+            "name": "position",
+            "type": "Vec2"
+          }
+        ],
+        "outputs": [
+          {
+            "name": "then",
+            "type": "Exec"
+          },
+          {
+            "name": "spawned",
+            "type": "String"
+          }
+        ],
+        "pure": false,
+        "title": "Spawn Prefab",
+        "type": "scene.instantiate"
       }
     ],
     "script": [
@@ -574,6 +1076,23 @@
         "pure": true,
         "title": "Concat",
         "type": "string.concat"
+      }
+    ],
+    "time": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Seconds elapsed in the blueprint VM since it started ticking.",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "seconds",
+            "type": "Float"
+          }
+        ],
+        "pure": true,
+        "title": "Elapsed Time",
+        "type": "time.elapsed"
       }
     ],
     "variable": [

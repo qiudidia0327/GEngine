@@ -1,0 +1,1431 @@
+-- ============================================================================================
+--  DEAD GRID  --  2D zombie roguelike (survivor-like) built on GEngine's immediate 2D batch API
+--
+--  Controls
+--    WASD / Arrow keys : move          (auto-aim & auto-fire at the nearest zombie)
+--    Space / LeftShift : dash (brief invulnerability, short cooldown)
+--    1 / 2 / 3         : pick a level-up upgrade card
+--    R                 : restart (on the game-over screen; also works anytime)
+--    P                 : pause / resume
+--  Attract mode: if no movement key is pressed for 2.5 s the built-in pilot takes over and
+--  plays a demo run (HUD shows AUTO DEMO); press a move key to take control back.
+--
+--  Bullet points of the performance design (why this scales to thousands of zombies):
+--    * All entities are drawn through ge.draw_sheet()/ge.draw_sprite()/ge.draw_quad()
+--      (WorldDrawList): zero Nodes/Nodes-components per zombie. 2000 zombies = 1 texture batch.
+--    * Zombies live in SoA (struct-of-arrays) number tables -> no per-zombie table allocation,
+--      no GC churn. Removal is a single in-place compaction pass per frame.
+--    * A flat uniform spatial hash (border-padded, no bounds checks) drives zombie separation
+--      and bullet-vs-zombie hit tests (O(n) instead of O(n^2)).
+--    * Enemy separation is capped (<= 2 checks per neighbour cell) and LOD-thinned when the
+--      horde is huge so simulation stays smooth at 3000+ bodies.
+--    * XP gems are capped; overflow is banked directly into the XP bar (no unbounded growth).
+--    * Draw order is grouped by texture (floor -> white fx -> gems -> zombies -> player -> gun
+--      -> bullets -> particles -> HUD) so SpriteBatchRenderer merges everything into ~7 GPU
+--      draw calls regardless of zombie count.
+--
+--  Environment overrides (handy for benchmarks / screenshots):
+--    GE_ZOMBIE_COUNT=<n>   stress test: keep <n> zombies alive (+ god mode), logs timings
+--    GE_ZOMBIE_AUTOPLAY=1  force the demo pilot
+--    GE_ZOMBIE_WAVE=<n>    start at wave <n> (boss waves included)
+--    GE_PARTICLES_ENGINE=1 use the C++ fixed-pool particle system for FX
+-- ============================================================================================
+
+local ARENA_HW, ARENA_HH = 11.9, 6.4     -- playable half extents (world units)
+local ORTHO = 7.0                        -- camera orthoSize (half height) in main.gescene
+local WAVE_LEN = 14.0                    -- seconds per wave
+local CELL = 0.9                         -- spatial hash cell size
+local GW = math.ceil((ARENA_HW * 2.0) / CELL) + 2   -- interior cells + 2 border columns
+local GH = math.ceil((ARENA_HH * 2.0) / CELL) + 2
+local GSTRIDE = GW
+local GTOTAL = GW * GH
+local GOFFS = {-GSTRIDE - 1, -GSTRIDE, -GSTRIDE + 1, -1, 0, 1, GSTRIDE - 1, GSTRIDE, GSTRIDE + 1}
+local MAX_PARTICLES = 260
+local MAX_DECALS = 130
+local MAX_GEMS = 320
+local MAX_BULLETS = 64
+
+local FONT_W = 0.857                     -- built-in 5x7 font advance / pixelHeight
+
+local KIND = {
+  [1] = {hp = 16,  spd = 1.05, r = 0.30, dmg = 7,  xp = 1,  size = 0.88, row = 0, name = "蹒跚者"},
+  [2] = {hp = 11,  spd = 2.05, r = 0.25, dmg = 5,  xp = 1,  size = 0.74, row = 1, name = "疾行者"},
+  [3] = {hp = 95,  spd = 0.74, r = 0.52, dmg = 15, xp = 4,  size = 1.24, row = 2, name = "重甲尸"},
+  [4] = {hp = 1250, spd = 0.62, r = 0.92, dmg = 26, xp = 45, size = 2.15, row = 3, name = "畸变母体"},
+}
+
+local UPGRADES = {
+  {id = "rapid",    name = "急速射击",       desc = "射击间隔 -15%",          col = {0.30, 0.82, 1.00}, letter = "速"},
+  {id = "caliber",  name = "高伤害弹头",     desc = "子弹伤害 +28%",          col = {1.00, 0.62, 0.22}, letter = "伤"},
+  {id = "split",    name = "分裂弹",         desc = "每次射击额外发射 1 发",  col = {1.00, 0.86, 0.25}, letter = "散"},
+  {id = "pierce",   name = "穿甲弹",         desc = "子弹额外穿透 1 只僵尸",  col = {0.72, 0.58, 1.00}, letter = "穿"},
+  {id = "boots",    name = "轻量战靴",       desc = "移动速度 +12%",          col = {0.42, 0.94, 0.56}, letter = "靴"},
+  {id = "vitality", name = "强健体魄",       desc = "最大生命 +30，并回复 45", col = {1.00, 0.36, 0.42}, letter = "生"},
+  {id = "magnet",   name = "拾取磁场",       desc = "经验拾取范围 +35%",      col = {0.36, 0.92, 0.86}, letter = "磁"},
+  {id = "velocity", name = "高速弹药",       desc = "子弹速度 +15%",          col = {0.52, 0.72, 1.00}, letter = "弹"},
+  {id = "regen",    name = "纳米修复",       desc = "每秒回复 0.9 点生命",    col = {0.92, 0.52, 0.78}, letter = "疗"},
+}
+
+-- Sprite handles (resolved once in OnStart).
+local TEX = {floor = -1, zombie = -1, player = -1, gun = -1, bullet = -1, gem = -1}
+
+-- Runtime tuning / environment overrides.
+local ENV = {stress = 0, autoplay = false, startWave = 1, log = false, particles = false}
+
+-- Persistent state tables (allocated once; reset() clears counts instead of reallocating).
+local Z = {
+  n = 0,
+  x = {}, y = {}, hp = {}, mhp = {}, typ = {}, id = {}, anim = {}, flip = {},
+  hit = {}, kx = {}, ky = {}, spd = {}, rad = {}, sid = {},
+}
+local GRID = {head = {}, nxt = {}}
+for i = 1, GTOTAL do GRID.head[i] = 0 end
+
+local B = {n = 0, x = {}, y = {}, vx = {}, vy = {}, life = {}, dmg = {}, pierce = {}, ignore = {}, ang = {}}
+local G = {n = 0, x = {}, y = {}, xp = {}, age = {}}
+local FX = {n = 0, x = {}, y = {}, vx = {}, vy = {}, life = {}, max = {}, size = {}, r = {}, g = {}, b = {}}
+local DECAL = {n = 0, x = {}, y = {}, size = {}, alpha = {}, rot = {}}
+
+local cam = nil
+local nextZid = 1
+
+-- Scratch argument table for ge.draw_sheet_batch (reused every frame). Each record is 12
+-- little-endian float32 values: x, y, w, h, frame, rot, r, g, b, a, flipX, flipY. The values
+-- are filled into ZARGS and packed with a single string.pack call per frame, so the whole
+-- horde costs one Lua->C++ crossing and a single temporary string (no per-zombie garbage).
+local ZARGS = {}
+local ZFMT = ""
+local ZFMT_N = -1
+local DBG = {zpack = 0.0, zbatch = 0.0} -- last-frame draw timings (GE_ZOMBIE_PROFILE=1)
+
+local atan2 = math.atan2 or math.atan
+
+local function clamp(v, lo, hi)
+  if v < lo then return lo end
+  if v > hi then return hi end
+  return v
+end
+
+local function rand(a, b) return a + math.random() * (b - a) end
+
+local function newState()
+  return {
+    state = "play",      -- play | levelup | gameover | paused
+    time = 0.0,
+    frame = 0,
+    intro = 3.0,         -- title card timer
+    wave = 1,
+    waveTime = 0.0,
+    kills = 0,
+    spawnAcc = 0.0,
+    -- player
+    px = 0.0, py = 0.0, pvx = 0.0, pvy = 0.0,
+    hp = 100.0, maxhp = 100.0,
+    speed = 4.4,
+    radius = 0.30,
+    damage = 12.0,
+    fireInterval = 0.22,
+    fireTimer = 0.0,
+    bulletSpeed = 11.5,
+    bulletCount = 1,
+    pierce = 0,
+    pickupRadius = 2.2,
+    regen = 0.0,
+    level = 1, xp = 0.0, xpNext = 10.0,
+    aim = 0.0, aimCos = 1.0,
+    invuln = 0.0, dashCd = 0.0, dashTime = 0.0, dashCdMax = 1.6,
+    -- feedback
+    flash = 0.0, shake = 0.0, shakeT = 0.0, camX = 0.0, camY = 0.0,
+    toast = "", toastT = 0.0,
+    -- attract mode / input
+    pilot = false, idle = 0.0, pilotAng = 0.4, pilotDir = 1.0, pilotSwitch = 0.0,
+    -- level-up
+    choices = {}, lvlTimer = 0.0,
+    -- stats
+    frameMsSum = 0.0, logicMsSum = 0.0, drawMsSum = 0.0, msCount = 0,
+    fpsSmooth = 60.0,
+    bossId = 0, bossMax = 1.0,
+    hurtCd = 0.0,
+  }
+end
+
+local S = newState()
+
+-- --------------------------------------------------------------------------- resets
+local function clearEntities()
+  Z.n = 0
+  B.n = 0
+  G.n = 0
+  FX.n = 0
+  if ENV.particles and ge.particle_clear then ge.particle_clear() end
+  DECAL.n = 0
+  for i = 1, GTOTAL do GRID.head[i] = 0 end
+end
+
+local function resetGame(keepPilot)
+  local pilotOld = keepPilot and S.pilot or ENV.autoplay
+  local wasPaused = false
+  S = newState()
+  S.pilot = pilotOld
+  S.state = "play"
+  S.wave = ENV.startWave or 1
+  S.xpNext = 10.0 + (S.wave - 1) * 4.0
+  clearEntities()
+  if ENV.stress > 0 then
+    S.hp = 1e9
+    S.maxhp = 1e9
+    S.damage = 400.0
+    S.fireInterval = 0.09
+    S.bulletSpeed = 16.0
+    S.pickupRadius = 4.0
+    S._god = true
+    S.pilot = true
+  end
+  if pilotOld or ENV.autoplay then S.pilot = true end
+  if ENV.startWave > 1 then
+    S.waveTime = 0.0
+    S.intro = 2.4
+  end
+  -- Give the player a readable opening wave even in the normal game.
+  if ENV.stress <= 0 then
+    for i = 1, 7 do
+      local a = (i / 7.0) * math.pi * 2.0
+      spawnZombie(1, math.cos(a) * 8.8, math.sin(a) * 5.2, 1.0)
+    end
+  end
+  if wasPaused then S.state = "paused" end
+end
+
+-- --------------------------------------------------------------------------- spawning
+function spawnZombie(kind, x, y, hpMul)
+  local n = Z.n + 1
+  Z.n = n
+  local k = KIND[kind]
+  local scale = hpMul or 1.0
+  if kind == 4 then
+    scale = scale * (1.0 + (S.wave - 1) * 0.35)
+    S.bossId = nextZid
+    S.bossMax = k.hp * scale
+  end
+  Z.x[n] = x
+  Z.y[n] = y
+  Z.hp[n] = k.hp * scale
+  Z.mhp[n] = k.hp * scale
+  Z.typ[n] = kind
+  Z.id[n] = nextZid
+  nextZid = nextZid + 1
+  Z.anim[n] = math.random() * 4.0
+  Z.flip[n] = x > S.px
+  Z.hit[n] = 0.0
+  Z.kx[n] = 0.0
+  Z.ky[n] = 0.0
+  Z.spd[n] = k.spd * (1.0 + math.min(0.35, (S.wave - 1) * 0.022))
+  Z.rad[n] = k.r
+  Z.sid[n] = kind -- scratch: kind during frame (keeps typ[] authoritative)
+  return n
+end
+
+local function randomSpawnPos()
+  local side = math.random(1, 4)
+  if side == 1 then return rand(-ARENA_HW + 0.4, ARENA_HW - 0.4), ARENA_HH - 0.25 end
+  if side == 2 then return rand(-ARENA_HW + 0.4, ARENA_HW - 0.4), -ARENA_HH + 0.25 end
+  if side == 3 then return -ARENA_HW + 0.25, rand(-ARENA_HH + 0.4, ARENA_HH - 0.4) end
+  return ARENA_HW - 0.25, rand(-ARENA_HH + 0.4, ARENA_HH - 0.4)
+end
+
+local function spawnRandomForWave()
+  local w = S.wave
+  local r = math.random()
+  local kind = 1
+  if w >= 3 and r < 0.13 then
+    kind = 3
+  elseif w >= 2 and r < 0.40 then
+    kind = 2
+  end
+  local x, y = randomSpawnPos()
+  local hpMul = 1.0 + (w - 1) * 0.15
+  spawnZombie(kind, x, y, hpMul)
+end
+
+local function spawnBoss()
+  local x, y = randomSpawnPos()
+  local idx = spawnZombie(4, x, y, 1.0)
+  S.toast = "畸变母体来袭！"
+  S.toastT = 2.4
+  S.shake = 0.35
+  S.shakeT = 0.5
+  return idx
+end
+
+-- --------------------------------------------------------------------------- FX helpers
+local function addParticle(x, y, vx, vy, life, size, r, g, b)
+  if ENV.particles and ge.particle_burst then
+    ge.particle_burst(x, y, {
+      count = 1, vx = vx, vy = vy, life = life, size = size, end_size = size * 0.25,
+      r = r, g = g, b = b, a = 1.0, end_r = r, end_g = g, end_b = b, end_a = 0.0,
+      damping = 2.4, additive = true,
+    })
+    return
+  end
+  if FX.n >= MAX_PARTICLES then return end
+  local n = FX.n + 1
+  FX.n = n
+  FX.x[n] = x; FX.y[n] = y; FX.vx[n] = vx; FX.vy[n] = vy
+  FX.life[n] = life; FX.max[n] = life; FX.size[n] = size
+  FX.r[n] = r; FX.g[n] = g; FX.b[n] = b
+end
+
+local function addBloodDecal(x, y, size)
+  if DECAL.n >= MAX_DECALS then
+    -- Ring-buffer style overwrite of a random older decal keeps decal cost bounded.
+    local idx = math.random(1, MAX_DECALS)
+    DECAL.x[idx] = x; DECAL.y[idx] = y; DECAL.size[idx] = size
+    DECAL.alpha[idx] = 0.55; DECAL.rot[idx] = rand(-0.4, 0.4)
+    return
+  end
+  local n = DECAL.n + 1
+  DECAL.n = n
+  DECAL.x[n] = x; DECAL.y[n] = y; DECAL.size[n] = size
+  DECAL.alpha[n] = 0.55; DECAL.rot[n] = rand(-0.4, 0.4)
+end
+
+local function spawnGem(x, y, xpValue)
+  if G.n >= MAX_GEMS then
+    -- Overflow: bank the XP directly instead of creating an unbounded gem list.
+    S.xp = S.xp + xpValue
+    return
+  end
+  local n = G.n + 1
+  G.n = n
+  G.x[n] = x + rand(-0.18, 0.18)
+  G.y[n] = y + rand(-0.18, 0.18)
+  G.xp[n] = xpValue
+  G.age[n] = 0.0
+end
+
+local function removeGem(idx)
+  local n = G.n
+  if idx ~= n then
+    G.x[idx] = G.x[n]; G.y[idx] = G.y[n]; G.xp[idx] = G.xp[n]; G.age[idx] = G.age[n]
+  end
+  G.n = n - 1
+end
+
+local function removeBullet(idx)
+  local n = B.n
+  if idx ~= n then
+    B.x[idx] = B.x[n]; B.y[idx] = B.y[n]; B.vx[idx] = B.vx[n]; B.vy[idx] = B.vy[n]
+    B.life[idx] = B.life[n]; B.dmg[idx] = B.dmg[n]; B.pierce[idx] = B.pierce[n]
+    B.ignore[idx] = B.ignore[n]; B.ang[idx] = B.ang[n]
+  end
+  B.n = n - 1
+end
+
+-- --------------------------------------------------------------------------- upgrades
+local function stackCost(u)
+  return u.id
+end
+
+local function rollUpgradeChoices()
+  local pool = {}
+  for i = 1, #UPGRADES do pool[i] = UPGRADES[i] end
+  local picks = {}
+  for k = 1, 3 do
+    local idx = math.random(1, #pool)
+    picks[k] = pool[idx]
+    table.remove(pool, idx)
+  end
+  S.choices = picks
+end
+
+local function applyUpgrade(id)
+  if id == "rapid" then
+    S.fireInterval = math.max(0.055, S.fireInterval * 0.85)
+  elseif id == "caliber" then
+    S.damage = S.damage * 1.28
+  elseif id == "split" then
+    S.bulletCount = math.min(5, S.bulletCount + 1)
+  elseif id == "pierce" then
+    S.pierce = math.min(4, S.pierce + 1)
+  elseif id == "boots" then
+    S.speed = math.min(7.4, S.speed * 1.12)
+  elseif id == "vitality" then
+    S.maxhp = S.maxhp + 30.0
+    S.hp = math.min(S.maxhp, S.hp + 45.0)
+  elseif id == "magnet" then
+    S.pickupRadius = math.min(8.5, S.pickupRadius * 1.35)
+  elseif id == "velocity" then
+    S.bulletSpeed = S.bulletSpeed * 1.15
+  elseif id == "regen" then
+    S.regen = S.regen + 0.9
+  end
+  local found = nil
+  for i = 1, #UPGRADES do
+    if UPGRADES[i].id == id then found = UPGRADES[i] end
+  end
+  if found ~= nil then
+    S.toast = found.name .. "!"
+    S.toastT = 1.4
+  end
+end
+
+local function chooseUpgrade(idx)
+  if S.state ~= "levelup" then return end
+  local choice = S.choices[idx]
+  if choice == nil then return end
+  applyUpgrade(choice.id)
+  S.state = "play"
+  S.choices = {}
+  S.lvlTimer = 0.0
+end
+
+-- --------------------------------------------------------------------------- simulation step
+local function hurtPlayer(dmg)
+  if S.state ~= "play" or S.invuln > 0 or S.dashTime > 0 then return end
+  if S._god then return end
+  S.hp = S.hp - dmg
+  S.invuln = 0.55
+  S.flash = 0.55
+  S.shake = 0.32
+  S.shakeT = 0.30
+  addParticle(S.px, S.py + 0.2, rand(-1.5, 1.5), rand(0.6, 2.0), 0.35, 0.12, 1.0, 0.25, 0.25)
+  if S.hp <= 0 then
+    S.hp = 0
+    S.state = "gameover"
+    S.lvlTimer = 0.0
+    S.shake = 0.6
+    S.shakeT = 0.6
+  end
+end
+
+local function rebuildGrid()
+  local head = GRID.head
+  for i = 1, GTOTAL do head[i] = 0 end
+  local nxt = GRID.nxt
+  local zx, zy = Z.x, Z.y
+  local floor = math.floor
+  local invCell = 1.0 / CELL
+  local gwMax, ghMax, stride = GW - 3, GH - 3, GSTRIDE
+  local hw, hh = ARENA_HW, ARENA_HH
+  local n = Z.n
+  -- Callers compact first, so every index 1..n is a live zombie (no hp test needed).
+  for i = 1, n do
+    local gx = floor((zx[i] + hw) * invCell)
+    local gy = floor((zy[i] + hh) * invCell)
+    if gx < 0 then gx = 0 elseif gx > gwMax then gx = gwMax end
+    if gy < 0 then gy = 0 elseif gy > ghMax then gy = ghMax end
+    local ci = (gy + 1) * stride + (gx + 1) + 1
+    nxt[i] = head[ci]
+    head[ci] = i
+  end
+end
+
+local function compactDead()
+  local n = Z.n
+  local zx, zy, zhp, zmhp, ztyp, zid, zanim, zflip = Z.x, Z.y, Z.hp, Z.mhp, Z.typ, Z.id, Z.anim, Z.flip
+  local zhit, zkx, zky, zspd, zrad = Z.hit, Z.kx, Z.ky, Z.spd, Z.rad
+  local w = 0
+  for i = 1, n do
+    if zhp[i] > 0 then
+      w = w + 1
+      if w ~= i then
+        zx[w] = zx[i]; zy[w] = zy[i]; zhp[w] = zhp[i]; zmhp[w] = zmhp[i]
+        ztyp[w] = ztyp[i]; zid[w] = zid[i]; zanim[w] = zanim[i]; zflip[w] = zflip[i]
+        zhit[w] = zhit[i]; zkx[w] = zkx[i]; zky[w] = zky[i]; zspd[w] = zspd[i]; zrad[w] = zrad[i]
+      end
+    end
+  end
+  Z.n = w
+  return n - w
+end
+
+local function killZombie(i)
+  local k = KIND[Z.typ[i]]
+  local x, y = Z.x[i], Z.y[i]
+  S.kills = S.kills + 1
+  if Z.id[i] == S.bossId then
+    S.bossId = 0
+    S.toast = "畸变母体已击杀！"
+    S.toastT = 2.2
+    S.shake = 0.5
+    S.shakeT = 0.5
+    for j = 1, 10 do
+      spawnGem(x + rand(-0.6, 0.6), y + rand(-0.5, 0.5), k.xp)
+    end
+    for j = 1, 26 do
+      addParticle(x, y, rand(-4.5, 4.5), rand(-4.5, 4.5), rand(0.3, 0.65), rand(0.08, 0.2),
+                  1.0, rand(0.35, 0.75), 0.25)
+    end
+  else
+    spawnGem(x, y, k.xp)
+    local pc = Z.typ[i] == 3 and 7 or 3
+    for j = 1, pc do
+      addParticle(x, y, rand(-2.6, 2.6), rand(-2.2, 2.6), rand(0.22, 0.5), rand(0.05, 0.12),
+                  0.62, 0.08, 0.12)
+    end
+  end
+  if math.random() < 0.30 then
+    addBloodDecal(x + rand(-0.2, 0.2), y - 0.2, k.r * rand(1.4, 2.4))
+  end
+end
+
+local function fireAt(tx, ty)
+  local dx, dy = tx - S.px, ty - S.py
+  local base = atan2(dy, dx)
+  S.aim = base
+  S.aimCos = math.cos(base)
+  local count = S.bulletCount
+  local spread = 0.115
+  local center = (count - 1) * 0.5
+  for k = 1, count do
+    if B.n >= MAX_BULLETS then break end
+    local ang = base + (k - 1 - center) * spread + rand(-0.018, 0.018)
+    local bx = S.px + math.cos(ang) * 0.55
+    local by = S.py + math.sin(ang) * 0.55
+    local n = B.n + 1
+    B.n = n
+    B.x[n] = bx; B.y[n] = by
+    B.vx[n] = math.cos(ang) * S.bulletSpeed
+    B.vy[n] = math.sin(ang) * S.bulletSpeed
+    B.life[n] = 1.35
+    B.dmg[n] = S.damage
+    B.pierce[n] = S.pierce
+    B.ignore[n] = 0
+    B.ang[n] = ang
+  end
+  -- muzzle flash particle
+  addParticle(S.px + math.cos(base) * 0.72, S.py + math.sin(base) * 0.72,
+              math.cos(base) * 2.0, math.sin(base) * 2.0, 0.07, 0.16, 1.0, 0.86, 0.5)
+end
+
+local function nearestZombieInRange(range)
+  local bx, by = S.px, S.py
+  local best, bestD2 = nil, range * range
+  local zx, zy, zhp = Z.x, Z.y, Z.hp
+  for i = 1, Z.n do
+    if zhp[i] > 0 then
+      local dx, dy = zx[i] - bx, zy[i] - by
+      local d2 = dx * dx + dy * dy
+      if d2 < bestD2 then
+        bestD2 = d2
+        best = i
+      end
+    end
+  end
+  return best
+end
+
+local function updateBullets(dt)
+  local zx, zy, zhp, zrad, zid, zkx, zky, zhit = Z.x, Z.y, Z.hp, Z.rad, Z.id, Z.kx, Z.ky, Z.hit
+  local head, nxt = GRID.head, GRID.nxt
+  local invCell = 1.0 / CELL
+  local i = 1
+  while i <= B.n do
+    local bx = B.x[i] + B.vx[i] * dt
+    local by = B.y[i] + B.vy[i] * dt
+    B.x[i] = bx
+    B.y[i] = by
+    B.life[i] = B.life[i] - dt
+    local dead = B.life[i] <= 0 or bx < -ARENA_HW - 0.3 or bx > ARENA_HW + 0.3
+      or by < -ARENA_HH - 0.3 or by > ARENA_HH + 0.3
+    if not dead then
+      local gx = math.floor((bx + ARENA_HW) * invCell)
+      local gy = math.floor((by + ARENA_HH) * invCell)
+      if gx < 0 then gx = 0 elseif gx > GW - 3 then gx = GW - 3 end
+      if gy < 0 then gy = 0 elseif gy > GH - 3 then gy = GH - 3 end
+      local baseCi = (gy + 1) * GSTRIDE + (gx + 1) + 1
+      local bestJ, bestD2 = 0, 9.0
+      local ignore = B.ignore[i]
+      for k = 1, 9 do
+        local j = head[baseCi + GOFFS[k]]
+        local hops = 0
+        while j ~= 0 and hops < 6 do
+          if zhp[j] > 0 and zid[j] ~= ignore then
+            local dx, dy = zx[j] - bx, zy[j] - by
+            local rr = zrad[j] + 0.16
+            local d2 = dx * dx + dy * dy
+            if d2 < rr * rr and d2 < bestD2 then
+              bestD2 = d2
+              bestJ = j
+            end
+          end
+          j = nxt[j]
+          hops = hops + 1
+        end
+      end
+      if bestJ ~= 0 then
+        local j = bestJ
+        local dmg = B.dmg[i]
+        zhp[j] = zhp[j] - dmg
+        zhit[j] = 0.14
+        local kb = 4.2 / (1.0 + zrad[j] * 3.0)
+        local inv = 1.0 / math.max(0.001, math.sqrt(B.vx[i] * B.vx[i] + B.vy[i] * B.vy[i]))
+        zkx[j] = zkx[j] + B.vx[i] * inv * kb
+        zky[j] = zky[j] + B.vy[i] * inv * kb
+        if zhp[j] <= 0 then
+          killZombie(j)
+        else
+          addParticle(bx, by, -B.vx[i] * 0.12 + rand(-1.0, 1.0), rand(-0.6, 1.4), 0.18, 0.07,
+                      0.55, 1.0, 1.0)
+        end
+        if B.pierce[i] <= 0 then
+          dead = true
+        else
+          B.pierce[i] = B.pierce[i] - 1
+          B.ignore[i] = zid[j]
+        end
+      end
+    end
+    if dead then
+      removeBullet(i)
+    else
+      i = i + 1
+    end
+  end
+end
+
+local function updateGems(dt)
+  local R = S.pickupRadius
+  local R2 = R * R
+  local px, py = S.px, S.py
+  local i = 1
+  while i <= G.n do
+    G.age[i] = G.age[i] + dt
+    local dx, dy = px - G.x[i], py - G.y[i]
+    local d2 = dx * dx + dy * dy
+    local collected = false
+    if d2 < R2 then
+      local d = math.sqrt(d2)
+      if d < 0.42 then
+        S.xp = S.xp + G.xp[i]
+        collected = true
+        addParticle(px, py, rand(-0.8, 0.8), rand(0.4, 1.4), 0.22, 0.06, 0.45, 1.0, 0.8)
+      elseif d > 0.0001 then
+        local pull = math.min(9.0, 3.2 + (R - d) * 3.5) * dt
+        G.x[i] = G.x[i] + dx / d * pull
+        G.y[i] = G.y[i] + dy / d * pull
+      end
+    end
+    if collected then
+      removeGem(i)
+    else
+      i = i + 1
+    end
+  end
+end
+
+local function updateParticles(dt)
+  if ENV.particles and ge.particle_update then
+    ge.particle_update(dt)
+    return
+  end
+  local i = 1
+  while i <= FX.n do
+    local l = FX.life[i] - dt
+    if l <= 0 then
+      local n = FX.n
+      if i ~= n then
+        FX.x[i] = FX.x[n]; FX.y[i] = FX.y[n]; FX.vx[i] = FX.vx[n]; FX.vy[i] = FX.vy[n]
+        FX.life[i] = FX.life[n]; FX.max[i] = FX.max[n]; FX.size[i] = FX.size[n]
+        FX.r[i] = FX.r[n]; FX.g[i] = FX.g[n]; FX.b[i] = FX.b[n]
+      end
+      FX.n = n - 1
+    else
+      FX.life[i] = l
+      FX.vx[i] = FX.vx[i] * (1.0 - 2.4 * dt)
+      FX.vy[i] = FX.vy[i] * (1.0 - 2.4 * dt)
+      FX.x[i] = FX.x[i] + FX.vx[i] * dt
+      FX.y[i] = FX.y[i] + FX.vy[i] * dt
+      i = i + 1
+    end
+  end
+end
+
+local function updateZombies(dt)
+  local n = Z.n
+  local px, py = S.px, S.py
+  local zx, zy, zhp, ztyp, zrad, zspd, zkx, zky, zhit = Z.x, Z.y, Z.hp, Z.typ, Z.rad, Z.spd, Z.kx, Z.ky, Z.hit
+  local head, nxt = GRID.head, GRID.nxt
+  local invCell = 1.0 / CELL
+  local hw, hh = ARENA_HW, ARENA_HH
+  local floor, sqrt = math.floor, math.sqrt
+  local goffs = GOFFS
+  local gwMax, ghMax = GW - 3, GH - 3
+  -- LOD: with a massive horde, only resolve separation for half the bodies each frame
+  -- (alternating parity) and cap per-cell hops. Cuts the dominant O(n*k) cost roughly in half.
+  local heavy = n > 700
+  local hopsCap = heavy and 2 or 3
+  local sepScale = 1.55 * 1.35
+  local damp = 1.0 - 9.0 * dt
+  local parity = S.frame & 1
+  for i = 1, n do
+    if zhp[i] > 0 then
+      local x, y = zx[i], zy[i]
+      local dx, dy = px - x, py - y
+      local d2 = dx * dx + dy * dy
+      local vx, vy = 0.0, 0.0
+      if d2 > 0.0004 then
+        local inv = zspd[i] / sqrt(d2)
+        vx = dx * inv
+        vy = dy * inv
+      end
+      if (not heavy) or ((i & 1) == parity) then
+        local gx = floor((x + hw) * invCell)
+        local gy = floor((y + hh) * invCell)
+        if gx < 0 then gx = 0 elseif gx > gwMax then gx = gwMax end
+        if gy < 0 then gy = 0 elseif gy > ghMax then gy = ghMax end
+        local baseCi = (gy + 1) * GSTRIDE + (gx + 1) + 1
+        local sx, sy = 0.0, 0.0
+        for k = 1, 9 do
+          local j = head[baseCi + goffs[k]]
+          local hops = 0
+          while j ~= 0 and hops < hopsCap do
+            -- Grid invariant: rebuilt after every compaction, so every entry is alive.
+            if j ~= i then
+              local ddx = x - zx[j]
+              local ddy = y - zy[j]
+              local dd = ddx * ddx + ddy * ddy
+              if dd < 0.36 and dd > 0.00001 then
+                local w = 0.022 / (dd + 0.015)
+                sx = sx + ddx * w
+                sy = sy + ddy * w
+              end
+            end
+            j = nxt[j]
+            hops = hops + 1
+          end
+        end
+        local sl = sqrt(sx * sx + sy * sy)
+        if sl > 1.7 then
+          local sc = 1.7 / sl
+          sx = sx * sc
+          sy = sy * sc
+        end
+        vx = vx + sx * sepScale
+        vy = vy + sy * sepScale
+      end
+      -- knock-back impulse
+      local kx = zkx[i] + vx
+      local ky = zky[i] + vy
+      local nx = x + kx * dt
+      local ny = y + ky * dt
+      local r = zrad[i]
+      local rw, rh = hw - r, hh - r
+      if nx < -rw then nx = -rw elseif nx > rw then nx = rw end
+      if ny < -rh then ny = -rh elseif ny > rh then ny = rh end
+      zx[i] = nx
+      zy[i] = ny
+      zkx[i] = zkx[i] * damp
+      zky[i] = zky[i] * damp
+      if zhit[i] > 0 then zhit[i] = zhit[i] - dt end
+      -- melee contact with the player
+      local pdx = px - nx
+      local pdy = py - ny
+      local rr = r + 0.26
+      if pdx * pdx + pdy * pdy < rr * rr then
+        if S.invuln <= 0 and S.dashTime <= 0 then
+          hurtPlayer(KIND[ztyp[i]].dmg)
+        end
+      end
+    end
+  end
+end
+
+local function updatePlayer(dt)
+  -- dt for animation of zombies is advanced in draw (zipped from S.time)
+  local mx, my = 0.0, 0.0
+  local manual = false
+  if ge.is_key_down("A") or ge.is_key_down("Left") then mx = mx - 1.0; manual = true end
+  if ge.is_key_down("D") or ge.is_key_down("Right") then mx = mx + 1.0; manual = true end
+  if ge.is_key_down("W") or ge.is_key_down("Up") then my = my + 1.0; manual = true end
+  if ge.is_key_down("S") or ge.is_key_down("Down") then my = my - 1.0; manual = true end
+  if manual then
+    S.idle = 0.0
+    if S.pilot and not ENV.autoplay and ENV.stress <= 0 then
+      S.pilot = false
+      S.toast = "控制"
+      S.toastT = 0.8
+    end
+  else
+    S.idle = S.idle + dt
+    if S.idle > 2.5 and ENV.stress <= 0 then S.pilot = true end
+  end
+
+  if S.pilot then
+    -- Attract-mode pilot: orbit the arena while steering away from the densest nearby zombies.
+    S.pilotSwitch = S.pilotSwitch - dt
+    if S.pilotSwitch <= 0 then
+      S.pilotSwitch = rand(4.5, 8.0)
+      if math.random() < 0.35 then S.pilotDir = -S.pilotDir end
+    end
+    S.pilotAng = S.pilotAng + dt * 0.62 * S.pilotDir
+    local tx = math.cos(S.pilotAng) * 7.4
+    local ty = math.sin(S.pilotAng) * 4.2
+    mx = tx - S.px
+    my = ty - S.py
+    local ml = math.sqrt(mx * mx + my * my)
+    if ml > 0.05 then mx, my = mx / ml, my / ml end
+    -- repulsion from nearby zombies via the spatial hash
+    local gx = math.floor((S.px + ARENA_HW) / CELL)
+    local gy = math.floor((S.py + ARENA_HH) / CELL)
+    gx = clamp(gx, 0, GW - 3); gy = clamp(gy, 0, GH - 3)
+    local baseCi = (gy + 1) * GSTRIDE + (gx + 1) + 1
+    local ax, ay = 0.0, 0.0
+    local head, nxt = GRID.head, GRID.nxt
+    local zx, zy, zhp = Z.x, Z.y, Z.hp
+    for k = 1, 9 do
+      local j = head[baseCi + GOFFS[k]]
+      local hops = 0
+      while j ~= 0 and hops < 8 do
+        if zhp[j] > 0 then
+          local dx, dy = S.px - zx[j], S.py - zy[j]
+          local dd = dx * dx + dy * dy
+          if dd < 4.4 and dd > 0.0001 then
+            local w = 0.55 / (dd + 0.25)
+            ax = ax + dx * w
+            ay = ay + dy * w
+          end
+        end
+        j = nxt[j]
+        hops = hops + 1
+      end
+    end
+    mx = mx + ax * 1.8
+    my = my + ay * 1.8
+    local ml2 = math.sqrt(mx * mx + my * my)
+    if ml2 > 0.01 then mx, my = mx / ml2, my / ml2 end
+    -- auto dash when crowded or low HP
+    if S.dashCd <= 0 and (ax * ax + ay * ay > 0.9 or S.hp < S.maxhp * 0.35) then
+      S.dashTime = 0.16
+      S.dashCd = S.dashCdMax
+      S.invuln = math.max(S.invuln, 0.30)
+      S.pvx = mx; S.pvy = my
+      for j = 1, 8 do
+        addParticle(S.px, S.py, rand(-2.0, 2.0), rand(-2.0, 2.0), 0.25, 0.09, 0.4, 0.86, 1.0)
+      end
+    end
+  end
+
+  -- manual dash
+  if (ge.is_key_pressed("Space") or ge.is_key_pressed("LeftShift") or ge.is_key_pressed("RightShift"))
+     and S.dashCd <= 0 and S.state == "play" then
+    local dx, dy = mx, my
+    if dx == 0 and dy == 0 then dx, dy = S.aimCos, math.sin(S.aim) end
+    local dl = math.sqrt(dx * dx + dy * dy)
+    if dl > 0.01 then dx, dy = dx / dl, dy / dl end
+    S.dashTime = 0.16
+    S.dashCd = S.dashCdMax
+    S.invuln = math.max(S.invuln, 0.30)
+    S.pvx = dx; S.pvy = dy
+    for j = 1, 8 do
+      addParticle(S.px, S.py, rand(-2.0, 2.0), rand(-2.0, 2.0), 0.25, 0.09, 0.4, 0.86, 1.0)
+    end
+  end
+
+  if S.dashCd > 0 then S.dashCd = math.max(0, S.dashCd - dt) end
+  if S.dashTime > 0 then
+    S.dashTime = math.max(0, S.dashTime - dt)
+    mx, my = S.pvx, S.pvy
+    local step = S.speed * 2.9 * dt
+    S.px = clamp(S.px + mx * step, -ARENA_HW + 0.3, ARENA_HW - 0.3)
+    S.py = clamp(S.py + my * step, -ARENA_HH + 0.3, ARENA_HH - 0.3)
+  else
+    local ml = math.sqrt(mx * mx + my * my)
+    if ml > 0.01 then mx, my = mx / ml, my / ml end
+    S.px = clamp(S.px + mx * S.speed * dt, -ARENA_HW + 0.3, ARENA_HW - 0.3)
+    S.py = clamp(S.py + my * S.speed * dt, -ARENA_HH + 0.3, ARENA_HH - 0.3)
+  end
+  if S.invuln > 0 then S.invuln = math.max(0, S.invuln - dt) end
+  if S.regen > 0 and S.state == "play" then
+    S.hp = math.min(S.maxhp, S.hp + S.regen * dt)
+  end
+
+  -- Auto-aim & auto-fire at the nearest living zombie.
+  S.fireTimer = S.fireTimer - dt
+  if S.fireTimer <= 0 and S.state == "play" then
+    local j = nearestZombieInRange(11.8)
+    if j ~= nil then
+      fireAt(Z.x[j], Z.y[j])
+      S.fireTimer = S.fireInterval
+    else
+      S.fireTimer = 0.05
+      -- slowly idle-sweep the gun when nothing is in range
+      S.aim = S.aim + dt * 0.4
+      S.aimCos = math.cos(S.aim)
+    end
+  end
+end
+
+local function advanceWaveAndSpawns(dt)
+  local before = Z.n
+  if ENV.stress > 0 then
+    -- Stress mode keeps a target population alive; spawn in a controlled burst per frame.
+    local deficit = ENV.stress - Z.n
+    if deficit > 0 then
+      local spawnNow = math.min(deficit > 200 and 90 or 40, deficit)
+      for k = 1, spawnNow do
+        local ang = rand(0, math.pi * 2.0)
+        local rr = rand(5.0, 10.2)
+        local x = clamp(math.cos(ang) * rr, -ARENA_HW + 0.4, ARENA_HW - 0.4)
+        local y = clamp(math.sin(ang) * rr * 0.58, -ARENA_HH + 0.4, ARENA_HH - 0.4)
+        local r = math.random()
+        local kind = 1
+        if r < 0.10 then kind = 2 elseif r < 0.15 then kind = 3 end
+        spawnZombie(kind, x, y, 1.0)
+      end
+    end
+  else
+    S.waveTime = S.waveTime + dt
+    if S.waveTime >= WAVE_LEN then
+      S.waveTime = S.waveTime - WAVE_LEN
+      S.wave = S.wave + 1
+      S.toast = "第 " .. string.format("%02d", S.wave) .. " 波"
+      S.toastT = 1.6
+      if S.wave % 3 == 0 then
+        spawnBoss()
+      end
+    end
+    local w = S.wave
+    local rate = 1.8 + w * 1.25 + w * w * 0.045
+    -- Soft population cap keeps lower-end machines responsive without hurting the early game.
+    local cap = 260 + w * 140
+    if Z.n < cap then
+      S.spawnAcc = S.spawnAcc + dt * rate
+      local guard = 0
+      while S.spawnAcc >= 1.0 and guard < 12 do
+        S.spawnAcc = S.spawnAcc - 1.0
+        spawnRandomForWave()
+        guard = guard + 1
+      end
+    else
+      S.spawnAcc = 0
+    end
+  end
+  return Z.n - before
+end
+
+local function startLevelUpIfNeeded()
+  if S.state == "play" and S.xp >= S.xpNext then
+    S.xp = S.xp - S.xpNext
+    S.level = S.level + 1
+    S.xpNext = math.floor(S.xpNext * 1.34 + 4.0)
+    if S.level > 1 and S.hp < S.maxhp then
+      S.hp = math.min(S.maxhp, S.hp + 12.0)
+    end
+    rollUpgradeChoices()
+    S.state = "levelup"
+    S.lvlTimer = 0.0
+  end
+end
+
+-- --------------------------------------------------------------------------- drawing helpers
+local function tw(text, size)
+  if ge.text_width then
+    return ge.text_width(text, size)
+  end
+  return #text * FONT_W * size
+end
+
+local function textCentered(text, cx, y, size, r, g, b, a)
+  ge.draw_text(text, cx - tw(text, size) * 0.5, y, size, r, g, b, a)
+end
+
+local function textRight(text, rx, y, size, r, g, b, a)
+  ge.draw_text(text, rx - tw(text, size), y, size, r, g, b, a)
+end
+
+local function drawFloorAndDecor(ox, oy)
+  local f = TEX.floor
+  local tile = 1.56
+  local startX = -14.04 + tile * 0.5
+  local startY = -7.02 + tile * 0.5
+  for gy = 0, 9 do
+    local wy = startY + gy * tile + oy
+    local ny = math.abs(wy / 8.2)
+    for gx = 0, 17 do
+      local wx = startX + gx * tile + ox
+      local nx = math.abs(wx / 14.4)
+      local edge = nx * nx + ny * ny
+      local br = 1.0 - 0.47 * math.min(1.0, edge)
+      ge.draw_sheet(f, wx, wy, tile + 0.02, tile + 0.02, 1, 1, 0, br * 0.96, br, br * 1.05, 1, 0, false, false)
+    end
+  end
+
+  -- Blood decals (white batch shares the tinted quads below).
+  local dx, dy, ds, da, dr = DECAL.x, DECAL.y, DECAL.size, DECAL.alpha, DECAL.rot
+  for i = 1, DECAL.n do
+    ge.draw_quad(dx[i] + ox, dy[i] + oy, ds[i], ds[i] * 0.62, 0.30, 0.035, 0.05, da[i], dr[i])
+  end
+
+  -- Spawn hazard border frame: alternating magenta / orange rail segments.
+  local hw, hh = ARENA_HW, ARENA_HH
+  local segW = (hw * 2.0) / 10.0
+  for s = 0, 9 do
+    local cx = -hw + segW * (s + 0.5) + ox
+    local warm = (s % 2 == 0)
+    local r, g, b = warm and 0.96 or 0.24, warm and 0.30 or 0.86, warm and 0.48 or 1.0
+    ge.draw_quad(cx, hh + 0.17 + oy, segW - 0.08, 0.16, r, g, b, 0.88, 0)
+    ge.draw_quad(cx, -hh - 0.17 + oy, segW - 0.08, 0.16, r, g, b, 0.88, 0)
+  end
+  local segH = (hh * 2.0) / 6.0
+  for s = 0, 5 do
+    local cy = -hh + segH * (s + 0.5) + oy
+    local warm = (s % 2 == 1)
+    local r, g, b = warm and 0.96 or 0.24, warm and 0.30 or 0.86, warm and 0.48 or 1.0
+    ge.draw_quad(-hw - 0.17 + ox, cy, 0.16, segH - 0.08, r, g, b, 0.88, 0)
+    ge.draw_quad(hw + 0.17 + ox, cy, 0.16, segH - 0.08, r, g, b, 0.88, 0)
+  end
+  -- Corner bolts
+  local cs = 0.42
+  for _, sx in ipairs({-hw - 0.17, hw + 0.17}) do
+    for _, sy in ipairs({-hh - 0.17, hh + 0.17}) do
+      ge.draw_quad(sx + ox, sy + oy, cs, cs, 0.96, 0.76, 0.28, 0.95, 0.785)
+      ge.draw_quad(sx + ox, sy + oy, cs * 0.45, cs * 0.45, 0.14, 0.12, 0.10, 0.95, 0.785)
+    end
+  end
+  -- Vignette corner slabs (subtle frame darkening, 4 alpha quads)
+  ge.draw_quad(-hw - 2.2 + ox, oy, 2.0, hh * 2.0 + 3.0, 0.0, 0.0, 0.0, 0.32, 0)
+  ge.draw_quad(hw + 2.2 + ox, oy, 2.0, hh * 2.0 + 3.0, 0.0, 0.0, 0.0, 0.32, 0)
+  ge.draw_quad(ox, hh + 2.3 + oy, hw * 2.0 + 6.0, 2.0, 0.0, 0.0, 0.0, 0.30, 0)
+  ge.draw_quad(ox, -hh - 2.3 + oy, hw * 2.0 + 6.0, 2.0, 0.0, 0.0, 0.0, 0.30, 0)
+end
+
+local function drawWorld(ox, oy)
+  drawFloorAndDecor(ox, oy)
+
+  -- XP gems (single texture batch).
+  local gemTex = TEX.gem
+  local gx, gy, ga = G.x, G.y, G.age
+  for i = 1, G.n do
+    local pop = ga[i] < 0.18 and (ga[i] / 0.18) or 1.0
+    local sc = (0.34 + 0.10 * math.sin(S.time * 5.0 + i * 0.7)) * pop * S.pickupRadius / 2.2
+    local s = math.min(0.62, sc)
+    ge.draw_sprite(gemTex, gx[i] + ox, gy[i] + oy, s, s, 1, 1, 1, 1, 0, false, false)
+  end
+
+  -- Zombie horde: ONE atlas, ONE draw call, ONE Lua->C++ crossing per frame. Every zombie is
+  -- filled into the ZARGS scratch table (12 floats), packed in one string.pack call and
+  -- submitted through ge.draw_sheet_batch, replacing thousands of per-sprite calls (each with
+  -- 14 boxed arguments) with a single bulk call.
+  local zTex = TEX.zombie
+  local zx, zy, ztyp, zanim, zflip, zhit, zspd = Z.x, Z.y, Z.typ, Z.anim, Z.flip, Z.hit, Z.spd
+  local t = S.time
+  local args = ZARGS
+  local zn = Z.n
+  local sin, floor = math.sin, math.floor
+  local zt0 = ge.clock_ms()
+  local ai = 0
+  for i = 1, zn do
+    local typ = ztyp[i]
+    local k = KIND[typ]
+    local f = floor(zanim[i] + t * (2.2 + zspd[i] * 2.1)) % 4
+    local w = k.size
+    if typ == 4 then w = w + 0.06 * sin(t * 6.0) end
+    local r, g, b = 1.0, 1.0, 1.0
+    if zhit[i] > 0 then r = 1.9; g = 1.7; b = 1.7 end
+    args[ai + 1] = zx[i] + ox
+    args[ai + 2] = zy[i] + oy
+    args[ai + 3] = w
+    args[ai + 4] = w
+    args[ai + 5] = k.row * 8 + f
+    args[ai + 6] = 0.0
+    args[ai + 7] = r
+    args[ai + 8] = g
+    args[ai + 9] = b
+    args[ai + 10] = 1.0
+    args[ai + 11] = zflip[i] and 1.0 or 0.0
+    args[ai + 12] = 0.0
+    ai = ai + 12
+  end
+  if zn > 0 then
+    if zn ~= ZFMT_N then
+      ZFMT_N = zn
+      ZFMT = "<" .. string.rep("f", zn * 12)
+    end
+    local packed = string.pack(ZFMT, table.unpack(args, 1, ai))
+    local zt1 = ge.clock_ms()
+    ge.draw_sheet_batch(zTex, 8, 4, packed)
+    DBG.zpack = zt1 - zt0
+    DBG.zbatch = ge.clock_ms() - zt1
+  else
+    DBG.zpack = 0.0
+    DBG.zbatch = 0.0
+  end
+
+  -- Player survivor.
+  local pa = 1.0
+  if S.invuln > 0 and S.flash > 0 then
+    pa = 0.55 + 0.45 * math.abs(math.sin(S.time * 42.0))
+  end
+  ge.draw_sprite(TEX.player, S.px + ox, S.py + oy, 1.04, 1.04, 1, 1, 1, pa, 0, S.aimCos < 0, false)
+  -- Rifle pointing at the aim angle (flipped vertically when aiming left).
+  local gx2 = S.px + math.cos(S.aim) * 0.42
+  local gy2 = S.py + math.sin(S.aim) * 0.42 + 0.02
+  ge.draw_sprite(TEX.gun, gx2 + ox, gy2 + oy, 0.80, 0.33, 1, 1, 1, pa, S.aim, false, S.aimCos < 0)
+
+  -- Bullets (single texture batch).
+  local bTex = TEX.bullet
+  for i = 1, B.n do
+    ge.draw_sprite(bTex, B.x[i] + ox, B.y[i] + oy, 0.62, 0.30, 1, 1, 1, 1, B.ang[i], false, false)
+  end
+
+  -- Particles + pickup ring (white batch after bullets).
+  if ENV.particles and ge.particle_draw then
+    ge.particle_draw(ox, oy)
+  else
+    local fx, fy, fl, fm, fs, fr, fg, fb = FX.x, FX.y, FX.life, FX.max, FX.size, FX.r, FX.g, FX.b
+    for i = 1, FX.n do
+      local a = math.min(1.0, fl[i] / fm[i])
+      local sz = fs[i] * (0.4 + 0.6 * a)
+      ge.draw_quad(fx[i] + ox, fy[i] + oy, sz, sz, fr[i], fg[i], fb[i], a, 0.0)
+    end
+  end
+  -- dash trail / aura ring around player when dashing
+  if S.dashTime > 0 then
+    ge.draw_quad(S.px + ox, S.py + oy, 1.35, 1.35, 0.35, 0.82, 1.0, 0.35, 0.785)
+  end
+end
+
+local function drawHud(W, H, k)
+  if S.state == "play" then
+    -- damage flash / low health border
+    if S.flash > 0 then
+      ge.draw_rect(0, 0, W, H, 0.9, 0.08, 0.12, S.flash * 0.5)
+    end
+    local hpRatio = clamp(S.hp / S.maxhp, 0, 1)
+    if hpRatio < 0.32 and S.state == "play" then
+      local pulse = 0.16 + 0.10 * math.sin(S.time * 8.0)
+      ge.draw_rect(0, 0, W, 16 * k, 0.9, 0.1, 0.15, pulse)
+      ge.draw_rect(0, H - 16 * k, W, 16 * k, 0.9, 0.1, 0.15, pulse)
+      ge.draw_rect(0, 0, 16 * k, H, 0.9, 0.1, 0.15, pulse)
+      ge.draw_rect(W - 16 * k, 0, 16 * k, H, 0.9, 0.1, 0.15, pulse)
+    end
+
+    local px0, py0 = 24 * k, 18 * k
+    local bw, bh = 300 * k, 22 * k
+    -- LV badge + bars
+    ge.draw_rect(px0, py0, 54 * k, 26 * k, 0.08, 0.10, 0.14, 0.82)
+    ge.draw_rect(px0, py0, 54 * k, 3 * k, 1.0, 0.80, 0.30, 1.0)
+    ge.draw_rect(px0, py0 + 34 * k, bw, bh, 0.05, 0.06, 0.09, 0.82)
+    ge.draw_rect(px0, py0 + 34 * k, bw * hpRatio, bh,
+                 hpRatio > 0.5 and 0.95 or 1.0, hpRatio > 0.5 and 0.28 or 0.20, 0.30, 0.95)
+    ge.draw_rect(px0, py0 + 34 * k, bw, 2 * k, 1.0, 0.62, 0.66, 0.75)
+    ge.draw_rect(px0, py0 + 62 * k, bw, 9 * k, 0.05, 0.06, 0.09, 0.82)
+    local xpRatio = clamp(S.xp / S.xpNext, 0, 1)
+    ge.draw_rect(px0, py0 + 62 * k, bw * xpRatio, 9 * k, 0.22, 0.86, 0.80, 0.95)
+
+    -- top center wave pill
+    local pw, ph = 228 * k, 56 * k
+    local pxWave = (W - pw) * 0.5
+    ge.draw_rect(pxWave, 14 * k, pw, ph, 0.05, 0.06, 0.09, 0.84)
+    ge.draw_rect(pxWave, 14 * k, pw, 3 * k, 0.96, 0.30, 0.48, 1.0)
+    -- boss bar
+    if S.bossId ~= 0 then
+      local bbw = 520 * k
+      local bx = (W - bbw) * 0.5
+      local by = 88 * k
+      ge.draw_rect(bx - 4 * k, by - 4 * k, bbw + 8 * k, 24 * k, 0.05, 0.04, 0.06, 0.86)
+      -- find boss hp ratio by id (boss is unique)
+      local ratio = 0.0
+      for i = 1, Z.n do
+        if Z.id[i] == S.bossId then ratio = clamp(Z.hp[i] / S.bossMax, 0, 1); break end
+      end
+      ge.draw_rect(bx, by, bbw * ratio, 16 * k, 0.92, 0.18, 0.26, 1.0)
+      ge.draw_rect(bx, by, bbw, 2 * k, 1.0, 0.66, 0.66, 0.8)
+    end
+    -- top right stats
+    local rx = W - 24 * k
+    ge.draw_rect(rx - 196 * k, 18 * k, 196 * k, 96 * k, 0.05, 0.06, 0.09, 0.78)
+    ge.draw_rect(rx - 196 * k, 18 * k, 3 * k, 96 * k, 0.24, 0.86, 1.0, 0.9)
+    -- bottom-left dash meter
+    local dx0, dy0 = 24 * k, H - 44 * k
+    ge.draw_rect(dx0, dy0, 190 * k, 18 * k, 0.05, 0.06, 0.09, 0.80)
+    local dashRatio = 1.0 - clamp(S.dashCd / S.dashCdMax, 0, 1)
+    ge.draw_rect(dx0, dy0, 190 * k * dashRatio, 18 * k, dashRatio >= 1 and 0.35 or 0.4, dashRatio >= 1 and 0.86 or 0.6, 1.0, 0.95)
+    -- bottom-right control hints strip
+    ge.draw_rect(W - 360 * k, H - 38 * k, 336 * k, 22 * k, 0.05, 0.06, 0.09, 0.62)
+
+    -- HUD text (all text after rects in the same batch)
+    local hpText = S._god and "生命 无限 / 无限" or string.format("生命 %d / %d", math.ceil(S.hp), math.ceil(S.maxhp))
+    ge.draw_text(hpText, px0 + 10 * k, py0 + 38 * k, 16 * k, 1, 1, 1, 0.95)
+    ge.draw_text(string.format("等级 %d", S.level), px0 + 9 * k, py0 + 4 * k, 16 * k, 1.0, 0.86, 0.38, 1)
+    ge.draw_text(string.format("经验 %d / %d", math.floor(S.xp), math.floor(S.xpNext)), px0 + 10 * k, py0 + 74 * k, 13 * k, 0.72, 1.0, 0.92, 0.9)
+
+    textCentered(string.format("第 %02d 波", S.wave), W * 0.5, 18 * k, 24 * k, 1, 1, 1, 0.98)
+    local mm = math.floor(S.time / 60)
+    local ss = math.floor(S.time % 60)
+    textCentered(string.format("%02d:%02d  %s", mm, ss, S.pilot and "自动演示" or "手动操作"), W * 0.5, 46 * k, 12 * k,
+                 0.75, 0.85, 0.95, 0.85)
+    if S.bossId ~= 0 then
+      textCentered("畸变母体", W * 0.5, 62 * k, 12 * k, 1.0, 0.62, 0.62, 0.95)
+    end
+    textRight("击杀", rx - 10 * k, 24 * k, 13 * k, 0.65, 0.75, 0.88, 0.9)
+    textRight(tostring(S.kills), rx - 10 * k, 40 * k, 26 * k, 1.0, 0.86, 0.35, 1)
+    textRight(string.format("僵尸 %d", Z.n), rx - 10 * k, 72 * k, 13 * k, 0.86, 0.94, 1.0, 0.88)
+    textRight(string.format("帧率 %d", math.floor(S.fpsSmooth + 0.5)), rx - 10 * k, 90 * k, 12 * k, 0.55, 0.72, 0.8, 0.82)
+
+    ge.draw_text("冲刺", dx0 + 8 * k, dy0 + 2 * k, 11 * k, 0.04, 0.08, 0.1, 0.9)
+    if S.dashCd <= 0 then
+      textRight("就绪", dx0 + 184 * k, dy0 + 2 * k, 11 * k, 0.04, 0.08, 0.1, 0.9)
+    end
+    textRight("WASD 移动　自动射击　空格冲刺　P 暂停", W - 32 * k, H - 34 * k, 11 * k, 0.68, 0.76, 0.86, 0.78)
+
+    -- Title card
+    if S.intro > 0 then
+      local a = clamp(S.intro / 0.8, 0, 1)
+      textCentered("死亡网格", W * 0.5, H * 0.30, 56 * k, 1.0, 0.86, 0.36, a)
+      textCentered("僵尸肉鸽", W * 0.5, H * 0.30 + 66 * k, 18 * k, 0.92, 0.36, 0.5, a)
+      textCentered("撑过尸潮　升级角色　选择强化", W * 0.5, H * 0.30 + 100 * k, 12 * k, 0.75, 0.85, 0.95, a * 0.9)
+    end
+    -- Toast
+    if S.toastT > 0 then
+      local a = clamp(S.toastT / 0.4, 0, 1)
+      textCentered(S.toast, W * 0.5, 152 * k, 26 * k, 1.0, 0.9, 0.5, a)
+    end
+    -- Paused overlay text
+    if S.state == "paused" then
+      textCentered("已暂停", W * 0.5, H * 0.45, 32 * k, 1, 1, 1, 1)
+    end
+  elseif S.state == "levelup" then
+    ge.draw_rect(0, 0, W, H, 0.02, 0.025, 0.04, 0.78)
+    local cardW, cardH, gap = 300 * k, 330 * k, 22 * k
+    local total = cardW * 3 + gap * 2
+    local x0 = (W - total) * 0.5
+    local y0 = (H - cardH) * 0.5 + 18 * k
+    local pul = 0.5 + 0.5 * math.sin(S.time * 6.0)
+    for i = 1, 3 do
+      local u = S.choices[i]
+      if u ~= nil then
+        local x = x0 + (i - 1) * (cardW + gap)
+        local sel = (S.pilot and i == 1)
+        ge.draw_rect(x, y0, cardW, cardH, 0.07, 0.085, 0.12, 0.96)
+        ge.draw_rect(x, y0, cardW, 6 * k, u.col[1], u.col[2], u.col[3], 1.0)
+        ge.draw_rect(x + cardW * 0.5 - 52 * k, y0 + 34 * k, 104 * k, 104 * k, u.col[1], u.col[2], u.col[3], 0.22)
+        ge.draw_rect(x + cardW * 0.5 - 36 * k, y0 + 50 * k, 72 * k, 72 * k, u.col[1], u.col[2], u.col[3], 0.95)
+        ge.draw_rect(x + 14 * k, y0 + cardH - 54 * k, cardW - 28 * k, 34 * k, u.col[1], u.col[2], u.col[3], sel and 0.30 or 0.16)
+      end
+    end
+    -- auto-pick countdown under cards
+    if S.pilot then
+      local bw = total
+      local ratio = clamp(1.0 - S.lvlTimer / 3.2, 0, 1)
+      ge.draw_rect(x0, y0 + cardH + 22 * k, bw, 6 * k, 0.1, 0.12, 0.16, 0.9)
+      ge.draw_rect(x0, y0 + cardH + 22 * k, bw * ratio, 6 * k, 0.36, 0.92, 0.86, 0.95)
+    end
+    -- texts
+    local pulse = 0.75 + 0.25 * math.sin(S.time * 5.0)
+    textCentered(string.format("升级！  等级 %d", S.level), W * 0.5, H * 0.13, 36 * k, 1.0, 0.86, 0.35, pulse)
+    textCentered("选择一项强化", W * 0.5, H * 0.13 + 46 * k, 14 * k, 0.78, 0.88, 0.98, 0.9)
+    for i = 1, 3 do
+      local u = S.choices[i]
+      if u ~= nil then
+        local x = x0 + (i - 1) * (cardW + gap)
+        textCentered(u.letter, x + cardW * 0.5, y0 + 62 * k, 38 * k, 0.04, 0.05, 0.08, 0.95)
+        textCentered(u.name, x + cardW * 0.5, y0 + 160 * k, 20 * k, 1, 1, 1, 0.98)
+        textCentered(u.desc, x + cardW * 0.5, y0 + 200 * k, 13 * k, 0.74, 0.84, 0.94, 0.95)
+        textCentered("按 " .. tostring(i) .. " 选择", x + cardW * 0.5, y0 + cardH - 44 * k, 14 * k, u.col[1], u.col[2], u.col[3], 1)
+      end
+    end
+    if S.pilot then
+      textCentered("自动选择中……", W * 0.5, y0 + cardH + 36 * k, 12 * k, 0.7, 0.8, 0.9, 0.9)
+    end
+  elseif S.state == "gameover" then
+    ge.draw_rect(0, 0, W, H, 0.03, 0.01, 0.02, 0.82)
+    ge.draw_rect(W * 0.5 - 260 * k, H * 0.30 + 62 * k, 520 * k, 2 * k, 0.96, 0.3, 0.48, 0.8)
+    textCentered("你已阵亡", W * 0.5, H * 0.28, 56 * k, 1.0, 0.28, 0.34, 1)
+    textCentered(string.format("存活 %02d:%02d　第 %d 波", math.floor(S.time / 60), math.floor(S.time % 60), S.wave),
+                 W * 0.5, H * 0.30 + 76 * k, 18 * k, 0.95, 0.9, 0.86, 0.95)
+    textCentered(string.format("击杀 %d　等级 %d", S.kills, S.level), W * 0.5, H * 0.30 + 112 * k, 18 * k,
+                 1.0, 0.86, 0.4, 0.95)
+    if S.pilot then
+      textCentered("即将自动重开……", W * 0.5, H * 0.30 + 162 * k, 14 * k, 0.7, 0.8, 0.9, 0.9)
+    else
+      local bl = 0.6 + 0.4 * math.sin(S.time * 5.0)
+      textCentered("按 R 重新开始", W * 0.5, H * 0.30 + 162 * k, 20 * k, 1, 1, 1, bl)
+    end
+  elseif S.state == "paused" then
+    ge.draw_rect(0, 0, W, H, 0.02, 0.025, 0.04, 0.55)
+    textCentered("已暂停", W * 0.5, H * 0.44, 36 * k, 1, 1, 1, 1)
+    textCentered("按 P 继续", W * 0.5, H * 0.44 + 52 * k, 14 * k, 0.8, 0.88, 0.96, 0.9)
+  end
+end
+
+-- --------------------------------------------------------------------------- lifecycle
+function OnStart(self)
+  math.randomseed(20261219)
+  local stress = tonumber(ge.getenv("GE_ZOMBIE_COUNT") or "") or 0
+  ENV.stress = math.max(0, math.floor(stress))
+  ENV.autoplay = (ge.getenv("GE_ZOMBIE_AUTOPLAY") == "1")
+  local sw = tonumber(ge.getenv("GE_ZOMBIE_WAVE") or "") or 1
+  ENV.startWave = math.max(1, math.floor(sw))
+  ENV.prof = (ge.getenv("GE_ZOMBIE_PROFILE") == "1")
+  ENV.particles = (ge.getenv("GE_PARTICLES_ENGINE") == "1") and ge.particle_burst ~= nil
+  if ENV.particles and ge.particle_clear then ge.particle_clear() end
+
+  TEX.floor = ge.load_sprite("assets/textures/floor.png")
+  TEX.zombie = ge.load_sprite("assets/textures/zombies.png")
+  TEX.player = ge.load_sprite("assets/textures/player.png")
+  TEX.gun = ge.load_sprite("assets/textures/gun.png")
+  TEX.bullet = ge.load_sprite("assets/textures/bullet.png")
+  TEX.gem = ge.load_sprite("assets/textures/gem.png")
+  if TEX.zombie < 0 or TEX.player < 0 then
+    ge.warn("Dead Grid: failed to load textures - run tools/gen_assets.py first")
+  end
+
+  cam = ge.find_node("Camera")
+  S = newState()
+  S.wave = ENV.startWave
+  if ENV.autoplay then S.pilot = true end
+  if ENV.stress > 0 then
+    S.hp = 1e9; S.maxhp = 1e9; S.damage = 380.0; S.fireInterval = 0.09
+    S.bulletSpeed = 16.0; S.pickupRadius = 4.0; S._god = true; S.pilot = true
+    S.intro = 2.6
+  end
+  S.waveTime = 0
+  S.level = 1
+  S.xpNext = 10.0 + (ENV.startWave - 1) * 4.0
+  nextZid = 1
+  clearEntities()
+  if ENV.stress > 0 then
+    -- full horde immediately for benchmarks
+    for i = 1, ENV.stress do
+      local ang = rand(0, math.pi * 2.0)
+      local rr = rand(3.2, 10.4)
+      local x = clamp(math.cos(ang) * rr, -ARENA_HW + 0.4, ARENA_HW - 0.4)
+      local y = clamp(math.sin(ang) * rr * 0.58, -ARENA_HH + 0.4, ARENA_HH - 0.4)
+      local r = math.random()
+      local kind = 1
+      if r < 0.10 then kind = 2 elseif r < 0.15 then kind = 3 end
+      spawnZombie(kind, x, y, 1.0)
+    end
+    rebuildGrid()
+    S.gridReady = true
+  else
+    for i = 1, 7 do
+      local a = (i / 7.0) * math.pi * 2.0
+      spawnZombie(1, math.cos(a) * 8.8, math.sin(a) * 5.2, 1.0)
+    end
+    rebuildGrid()
+    S.gridReady = true
+  end
+  ge.log(string.format("DEAD GRID ready: WASD move, auto-fire, Space dash, 1/2/3 upgrades, P pause, R restart (stress=%d)", ENV.stress))
+end
+
+function OnUpdate(self, dt)
+  local t0 = os.clock()
+  if dt > 0.05 then dt = 0.05 end -- clamp huge hitches so simulation never explodes
+  S.frame = S.frame + 1
+  S.fpsSmooth = S.fpsSmooth * 0.92 + (1.0 / math.max(dt, 0.0001)) * 0.08
+
+  -- global controls
+  if ge.is_key_pressed("P") then
+    if S.state == "play" then S.state = "paused"
+    elseif S.state == "paused" then S.state = "play" end
+  end
+  if ge.is_key_pressed("R") then
+    resetGame(true)
+    S.intro = 0.8
+  end
+  if S.state == "levelup" then
+    if ge.is_key_pressed("1") then chooseUpgrade(1)
+    elseif ge.is_key_pressed("2") then chooseUpgrade(2)
+    elseif ge.is_key_pressed("3") then chooseUpgrade(3) end
+    if S.pilot then
+      S.lvlTimer = S.lvlTimer + dt
+      if S.lvlTimer >= 3.2 then chooseUpgrade(math.random(1, 3)) end
+    end
+  end
+
+  local logicT0 = os.clock()
+  local pPlayer, pZombies, pGrid, pBullets, pCompact, pGems, pParticles, pSpawns = 0, 0, 0, 0, 0, 0, 0, 0
+  if S.state == "play" then
+    S.time = S.time + dt
+    if S.intro > 0 then S.intro = S.intro - dt end
+    if S.toastT > 0 then S.toastT = S.toastT - dt end
+    if S.flash > 0 then S.flash = math.max(0, S.flash - dt * 1.6) end
+    if S.shakeT > 0 then S.shakeT = math.max(0, S.shakeT - dt) end
+    if S.shake > 0 then S.shake = math.max(0, S.shake - dt * 1.8) end
+
+    -- Optional sub-phase timings (GE_ZOMBIE_PROFILE=1) to pinpoint logic hotspots.
+    --
+    -- Frame pipeline (single spatial-hash rebuild per frame):
+    --   updateZombies uses the grid built at the end of the previous frame (positions are at most
+    --   one frame stale for separation, which is far inside the 0.9 cell margin); bullets probe
+    --   the same grid; dead bodies are compacted at the end and the grid is only rebuilt when the
+    --   compaction actually moved indices or new zombies were spawned. Most frames therefore
+    --   rebuild the grid ZERO times instead of twice.
+    local tp = ge.clock_ms()
+    updatePlayer(dt)
+    local t1 = ge.clock_ms(); pPlayer = t1 - tp
+    updateZombies(dt)
+    local t2 = ge.clock_ms(); pZombies = t2 - t1
+    updateBullets(dt)
+    local t3 = ge.clock_ms(); pBullets = t3 - t2
+    updateGems(dt)
+    local t4 = ge.clock_ms(); pGems = t4 - t3
+    updateParticles(dt)
+    local t5 = ge.clock_ms(); pParticles = t5 - t4
+    local spawned = advanceWaveAndSpawns(dt)
+    local t6 = ge.clock_ms(); pSpawns = t6 - t5
+    local removed = compactDead()
+    local t7 = ge.clock_ms(); pCompact = t7 - t6
+    if removed > 0 or spawned > 0 or not S.gridReady then
+      rebuildGrid()
+      S.gridReady = true
+    end
+    local t8 = ge.clock_ms(); pGrid = t8 - t7
+    startLevelUpIfNeeded()
+    -- decays camera shake offset
+    if S.shakeT > 0 and S.shake > 0.001 then
+      S.shakeT = S.shakeT
+    else
+      S.shake = 0.0
+    end
+  elseif S.state == "levelup" then
+    S.time = S.time + dt * 0.25
+    S.flash = math.max(0, S.flash - dt * 1.6)
+  elseif S.state == "gameover" then
+    S.time = S.time + dt
+    if S.pilot then
+      S.lvlTimer = S.lvlTimer + dt
+      if S.lvlTimer >= 4.5 then
+        resetGame(true)
+        S.intro = 0.8
+      end
+    end
+    updateParticles(dt)
+  end
+  local logicMs = (os.clock() - logicT0) * 1000.0
+
+  -- camera shake (applied through the real Camera node so HUD stays rock-solid)
+  local ox, oy = 0.0, 0.0
+  if S.shake > 0.001 and S.state ~= "paused" then
+    ox = rand(-1, 1) * S.shake * 0.45
+    oy = rand(-1, 1) * S.shake * 0.45
+  end
+  if cam ~= nil then
+    if ox ~= S.camX or oy ~= S.camY then
+      S.camX = ox; S.camY = oy
+      cam:set_position(ox, oy, 10.0)
+    end
+  end
+
+  local drawT0 = os.clock()
+  local W, H = ge.viewport_size()
+  local k = H / 720.0
+  drawWorld(ox, oy)
+  drawHud(W, H, k)
+  local drawMs = (os.clock() - drawT0) * 1000.0
+
+  -- Perf log: every 2 s in stress mode, every 10 s in normal play.
+  local frameMs = (os.clock() - t0) * 1000.0
+  if (ENV.stress > 0 and S.frame % (ENV.prof and 60 or 120) == 0) or (S.frame % 600 == 0) then
+    ge.log(string.format("[DEAD GRID PERF] frame=%d zombies=%d kills=%d wave=%d | logic_ms=%.2f draw_lua_ms=%.2f frame_cpu_ms=%.2f cmds=%d",
+                         S.frame, Z.n, S.kills, S.wave, logicMs, drawMs, frameMs, ge.sprite_command_count()))
+    if ENV.prof then
+      ge.log(string.format("[DEAD GRID PROFILE] player=%.2f zombies=%.2f grid=%.2f bullets=%.2f compact=%.2f gems=%.2f particles=%.2f spawns=%.2f | draw=%.2f (zpack=%.2f zbatch=%.2f) | lua_mem_kb=%.0f",
+                           pPlayer, pZombies, pGrid, pBullets, pCompact, pGems, pParticles, pSpawns,
+                           drawMs, DBG.zpack, DBG.zbatch, collectgarbage("count")))
+    end
+  end
+end

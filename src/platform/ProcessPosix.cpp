@@ -12,6 +12,9 @@ namespace ge::platform {
 
 int CurrentProcessId() { return static_cast<int>(getpid()); }
 
+void ConvertCommandLineToUtf8(int&, char**&, std::vector<std::string>&,
+                              std::vector<char*>&) {}
+
 double PeakMemoryMb() {
 #if defined(__linux__) || defined(__APPLE__)
     struct rusage usage;

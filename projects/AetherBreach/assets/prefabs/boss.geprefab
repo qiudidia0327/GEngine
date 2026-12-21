@@ -1,0 +1,450 @@
+{
+  "format_version": 1,
+  "name": "PrismColossus",
+  "root": {
+    "name": "PrismColossus",
+    "kind": "Node",
+    "uid": "c1000000-0000-4000-8000-000000000167",
+    "active": true,
+    "transform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "components": [],
+    "children": [
+      {
+        "name": "Core",
+        "kind": "Node",
+        "uid": "c1000000-0000-4000-8000-000000000160",
+        "active": true,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            4.4,
+            4.4,
+            4.4
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/sphere.obj",
+            "color": [
+              0.86,
+              0.26,
+              0.78,
+              1
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "tiling": [
+              1,
+              1
+            ],
+            "uvOffset": [
+              0,
+              0
+            ],
+            "metallic": 0.55,
+            "roughness": 0.2,
+            "emissive": 1.8,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Eye",
+        "kind": "Node",
+        "uid": "c1000000-0000-4000-8000-000000000161",
+        "active": true,
+        "transform": {
+          "position": [
+            0,
+            0,
+            -1.95
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1.25,
+            1.25,
+            0.7
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/sphere.obj",
+            "color": [
+              1,
+              0.95,
+              0.72,
+              1
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "tiling": [
+              1,
+              1
+            ],
+            "uvOffset": [
+              0,
+              0
+            ],
+            "metallic": 0.25,
+            "roughness": 0.15,
+            "emissive": 4,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "FinN",
+        "kind": "Node",
+        "uid": "c1000000-0000-4000-8000-000000000162",
+        "active": true,
+        "transform": {
+          "position": [
+            0,
+            0,
+            -2.55
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.45,
+            0.4,
+            1.45
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1,
+              0.72,
+              0.22,
+              1
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "tiling": [
+              1,
+              1
+            ],
+            "uvOffset": [
+              0,
+              0
+            ],
+            "metallic": 0.25,
+            "roughness": 0.25,
+            "emissive": 2.8,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "FinS",
+        "kind": "Node",
+        "uid": "c1000000-0000-4000-8000-000000000163",
+        "active": true,
+        "transform": {
+          "position": [
+            0,
+            0,
+            2.55
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.45,
+            0.4,
+            1.45
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1,
+              0.72,
+              0.22,
+              1
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "tiling": [
+              1,
+              1
+            ],
+            "uvOffset": [
+              0,
+              0
+            ],
+            "metallic": 0.25,
+            "roughness": 0.25,
+            "emissive": 2.8,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "FinE",
+        "kind": "Node",
+        "uid": "c1000000-0000-4000-8000-000000000164",
+        "active": true,
+        "transform": {
+          "position": [
+            2.55,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1.45,
+            0.4,
+            0.45
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1,
+              0.72,
+              0.22,
+              1
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "tiling": [
+              1,
+              1
+            ],
+            "uvOffset": [
+              0,
+              0
+            ],
+            "metallic": 0.25,
+            "roughness": 0.25,
+            "emissive": 2.8,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "FinW",
+        "kind": "Node",
+        "uid": "c1000000-0000-4000-8000-000000000165",
+        "active": true,
+        "transform": {
+          "position": [
+            -2.55,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1.45,
+            0.4,
+            0.45
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1,
+              0.72,
+              0.22,
+              1
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "tiling": [
+              1,
+              1
+            ],
+            "uvOffset": [
+              0,
+              0
+            ],
+            "metallic": 0.25,
+            "roughness": 0.25,
+            "emissive": 2.8,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Crown",
+        "kind": "Node",
+        "uid": "c1000000-0000-4000-8000-000000000166",
+        "active": true,
+        "transform": {
+          "position": [
+            0,
+            2.45,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            2.1,
+            0.32,
+            2.1
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.2,
+              0.85,
+              1,
+              1
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "tiling": [
+              1,
+              1
+            ],
+            "uvOffset": [
+              0,
+              0
+            ],
+            "metallic": 0.25,
+            "roughness": 0.3,
+            "emissive": 2.6,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      }
+    ]
+  }
+}

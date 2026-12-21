@@ -1,5 +1,6 @@
 #include "editor/ui/Widgets.h"
 
+#include "editor/shell/EditorContext.h"
 #include "editor/theme/GodotTheme.h"
 
 #include <algorithm>
@@ -249,6 +250,50 @@ void DrawIcon(ImDrawList* dl, Icon icon, const ImVec2& c, float size, ImU32 col)
             dl->AddLine(P(0.0f, -0.1f), P(0.0f, 0.45f), col, t);
             break;
         case Icon::Dot:
+            dl->AddCircleFilled(c, r * 0.45f, col);
+            break;
+        case Icon::Pin:
+            // Push pin: round head, collar plate and needle. Readable at 14-16 px.
+            dl->AddCircleFilled(P(0.0f, -0.42f), r * 0.38f, col, 16);
+            dl->AddRectFilled(P(-0.5f, -0.12f), P(0.5f, 0.14f), col, r * 0.12f);
+            dl->AddLine(P(0.0f, 0.14f), P(0.0f, 0.92f), col, t * 1.25f);
+            break;
+        case Icon::More:
+            // Three horizontal dots (overflow menu).
+            for (int i = -1; i <= 1; ++i) {
+                dl->AddCircleFilled(P(static_cast<float>(i) * 0.52f, 0.0f), r * 0.16f, col, 16);
+            }
+            break;
+        case Icon::Film:
+            // Film strip: rounded frame, perforations and a play triangle.
+            dl->AddRect(P(-0.92f, -0.78f), P(0.92f, 0.78f), col, r * 0.14f, 0, t);
+            for (int i = -1; i <= 1; ++i) {
+                const float x = static_cast<float>(i) * 0.52f;
+                dl->AddRectFilled(P(x - 0.12f, -0.66f), P(x + 0.12f, -0.48f), col, r * 0.04f);
+                dl->AddRectFilled(P(x - 0.12f, 0.48f), P(x + 0.12f, 0.66f), col, r * 0.04f);
+            }
+            Triangle(dl, P(-0.18f, -0.30f), P(0.34f, 0.0f), P(-0.18f, 0.30f), col);
+            break;
+        case Icon::Wave: {
+            // Audio waveform: polyline across the middle.
+            const float pts[9][2] = {{-0.85f, 0.0f}, {-0.62f, -0.34f}, {-0.40f, 0.30f},
+                                     {-0.18f, -0.52f}, {0.04f, 0.46f},  {0.26f, -0.28f},
+                                     {0.48f, 0.22f},  {0.68f, -0.14f}, {0.85f, 0.0f}};
+            for (int i = 0; i < 8; ++i) {
+                dl->AddLine(P(pts[i][0], pts[i][1]), P(pts[i + 1][0], pts[i + 1][1]), col, t * 1.2f);
+            }
+            break;
+        }
+        case Icon::Grid:
+            // 3x3 tile grid.
+            for (int row = 0; row < 3; ++row) {
+                for (int col = 0; col < 3; ++col) {
+                    const float x0 = -0.82f + col * 0.58f;
+                    const float y0 = -0.82f + row * 0.58f;
+                    dl->AddRect(P(x0, y0), P(x0 + 0.42f, y0 + 0.42f), col, r * 0.08f, 0, t);
+                }
+            }
+            break;
         default:
             dl->AddCircleFilled(c, r * 0.45f, col);
             break;
@@ -264,11 +309,14 @@ bool IconTextButton(const char* id, Icon icon, const char* label, const ImVec2& 
     if (size.y <= 0.0f) size.y = ImGui::GetFrameHeight();
     const ImVec2 p = ImGui::GetCursorScreenPos();
     const bool clicked = ImGui::InvisibleButton("##btn", size);
-    const bool hovered = ImGui::IsItemHovered();
-    const bool held = ImGui::IsItemActive();
+    // BeginDisabled() only modulates ImGui's own style alpha; honor it for our raw draw-list
+    // painting too so disabled buttons visibly recede instead of looking clickable.
+    const float alphaMul = std::clamp(ImGui::GetStyle().Alpha, 0.0f, 1.0f);
+    const bool hovered = alphaMul > 0.99f && ImGui::IsItemHovered();
+    const bool held = alphaMul > 0.99f && ImGui::IsItemActive();
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 p2(p.x + size.x, p.y + size.y);
-    const float rounding = 6.0f * u;
+    const float rounding = 7.0f * u;
 
     ImVec4 fill = GodotTheme::PanelColor();
     ImVec4 text = GodotTheme::TextColor();
@@ -278,28 +326,35 @@ bool IconTextButton(const char* id, Icon icon, const char* label, const ImVec2& 
                                  : (hovered ? GodotTheme::AccentHover() : GodotTheme::AccentColor());
         fill = base;
         text = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
-        border = base;
+        border = ImVec4(base.x * 1.08f, base.y * 1.08f, base.z * 1.08f, 1.0f);
     } else if (danger) {
         const ImVec4 err = GodotTheme::ErrorColor();
-        fill = (hovered || held) ? err : ImVec4(err.x, err.y, err.z, 0.22f);
+        fill = (hovered || held) ? err : ImVec4(err.x, err.y, err.z, 0.16f);
         text = (hovered || held) ? ImVec4(1.0f, 1.0f, 1.0f, 1.0f) : err;
-        border = ImVec4(err.x, err.y, err.z, 0.75f);
+        border = ImVec4(err.x, err.y, err.z, hovered || held ? 0.95f : 0.55f);
     } else if (active) {
-        fill = ImVec4(GodotTheme::AccentColor().x, GodotTheme::AccentColor().y,
-                      GodotTheme::AccentColor().z, hovered ? 0.34f : 0.24f);
+        const ImVec4 ac = GodotTheme::AccentColor();
+        fill = ImVec4(ac.x, ac.y, ac.z, hovered ? 0.34f : 0.22f);
         text = GodotTheme::TextColor();
-        border = ImVec4(GodotTheme::AccentColor().x, GodotTheme::AccentColor().y,
-                        GodotTheme::AccentColor().z, 0.85f);
+        border = ImVec4(ac.x, ac.y, ac.z, hovered ? 1.0f : 0.85f);
     } else {
-        fill = (hovered || held) ? GodotTheme::PanelHeaderColor() : GodotTheme::PanelColor();
+        fill = (hovered || held) ? GodotTheme::HoverColor() : GodotTheme::PanelColor();
         text = GodotTheme::TextColor();
         border = (hovered || held)
                      ? ImVec4(GodotTheme::AccentHover().x, GodotTheme::AccentHover().y,
-                              GodotTheme::AccentHover().z, 0.8f)
+                              GodotTheme::AccentHover().z, 0.85f)
                      : ImVec4(GodotTheme::BorderColor().x, GodotTheme::BorderColor().y,
-                              GodotTheme::BorderColor().z, 0.9f);
+                              GodotTheme::BorderColor().z, 0.95f);
     }
+    fill.w *= alphaMul;
+    text.w *= alphaMul;
+    border.w *= alphaMul;
     dl->AddRectFilled(p, p2, ColorU32(fill), rounding);
+    if (primary && alphaMul > 0.99f) {
+        // Soft top gloss for a tactile, slightly raised primary button.
+        dl->AddLine(ImVec2(p.x + rounding, p.y + 1.0f * u), ImVec2(p2.x - rounding, p.y + 1.0f * u),
+                    IM_COL32(255, 255, 255, hovered ? 80 : 48), 1.2f * u);
+    }
     dl->AddRect(p, p2, ColorU32(border), rounding, 0, 1.0f * u);
 
     ImFont* font = ImGui::GetFont();
@@ -324,6 +379,238 @@ bool IconTextButton(const char* id, Icon icon, const char* label, const ImVec2& 
 bool IconOnlyButton(const char* id, Icon icon, const ImVec2& sizeIn, bool active,
                     const char* tooltip, bool primary) {
     return IconTextButton(id, icon, nullptr, sizeIn, active, primary, false, tooltip);
+}
+
+bool ToggleSwitch(const char* id, const char* label, bool* value, const char* tooltip) {
+    if (value == nullptr) return false;
+    ImGui::PushID(id);
+    const float u = UiUnit();
+    const float fs = ImGui::GetFontSize();
+    const float alphaMul = std::clamp(ImGui::GetStyle().Alpha, 0.0f, 1.0f);
+    const float trackW = 34.0f * u;
+    const float trackH = 18.0f * u;
+    const std::string labelText = label != nullptr ? std::string(label) : std::string();
+    const float labelW = labelText.empty() ? 0.0f : ImGui::CalcTextSize(labelText.c_str()).x;
+    const float gap = labelText.empty() ? 0.0f : 8.0f * u;
+    const float rowH = std::max(ImGui::GetFrameHeight(), trackH + 6.0f * u);
+    const ImVec2 size(trackW + gap + labelW, rowH);
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const bool clicked = ImGui::InvisibleButton("##toggle", size);
+    const bool hovered = alphaMul > 0.99f && ImGui::IsItemHovered();
+    if (clicked) *value = !*value;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float cy = p.y + rowH * 0.5f;
+    const ImVec2 tmin(p.x, cy - trackH * 0.5f);
+    const ImVec2 tmax(p.x + trackW, cy + trackH * 0.5f);
+    const float rounding = trackH * 0.5f;
+    const ImVec4 ac = GodotTheme::AccentColor();
+    ImVec4 track = *value ? (hovered ? GodotTheme::AccentHover() : ac)
+                          : (hovered ? GodotTheme::HoverColor() : GodotTheme::PanelAltColor());
+    track.w *= alphaMul;
+    ImVec4 trackBorder = *value ? ImVec4(ac.x, ac.y, ac.z, hovered ? 1.0f : 0.85f)
+                                : ImVec4(GodotTheme::SeparatorColor().x, GodotTheme::SeparatorColor().y,
+                                         GodotTheme::SeparatorColor().z, 1.0f);
+    trackBorder.w *= alphaMul;
+    dl->AddRectFilled(tmin, tmax, ColorU32(track), rounding);
+    dl->AddRect(tmin, tmax, ColorU32(trackBorder), rounding, 0, 1.0f * u);
+    const float knobR = trackH * 0.5f - 2.5f * u;
+    const float knobX = *value ? (tmax.x - trackH * 0.5f) : (tmin.x + trackH * 0.5f);
+    const ImVec2 kc(knobX, cy);
+    dl->AddCircleFilled(ImVec2(kc.x, kc.y + 1.0f * u), knobR, IM_COL32(0, 0, 0, static_cast<int>(70 * alphaMul)), 24);
+    const ImVec4 knob = *value ? ImVec4(1.0f, 1.0f, 1.0f, 1.0f) : GodotTheme::TextDimColor();
+    dl->AddCircleFilled(kc, knobR, ColorU32(knob, knob.w * alphaMul), 24);
+    if (!labelText.empty()) {
+        ImFont* font = ImGui::GetFont();
+        const ImVec4 textCol = *value ? GodotTheme::TextColor() : GodotTheme::TextDimColor();
+        dl->AddText(font, fs, ImVec2(tmax.x + gap, cy - fs * 0.5f),
+                    ColorU32(textCol, textCol.w * alphaMul), labelText.c_str());
+    }
+    if (tooltip != nullptr && hovered) ImGui::SetTooltip("%s", tooltip);
+    ImGui::PopID();
+    return clicked;
+}
+
+std::string EllipsizeText(const std::string& text, float maxWidth) {
+    if (text.empty() || maxWidth <= 0.0f) return text;
+    if (ImGui::CalcTextSize(text.c_str()).x <= maxWidth) return text;
+    const char* kEllipsis = "\xE2\x80\xA6"; // U+2026 horizontal ellipsis
+    std::string out;
+    size_t i = 0;
+    while (i < text.size()) {
+        const unsigned char c = static_cast<unsigned char>(text[i]);
+        size_t len = 1;
+        if ((c & 0xE0) == 0xC0) len = 2;
+        else if ((c & 0xF0) == 0xE0) len = 3;
+        else if ((c & 0xF8) == 0xF0) len = 4;
+        if (i + len > text.size()) break;
+        const std::string candidate = out + text.substr(i, len) + kEllipsis;
+        if (ImGui::CalcTextSize(candidate.c_str()).x > maxWidth) break;
+        out.append(text, i, len);
+        i += len;
+    }
+    return out + kEllipsis;
+}
+
+Icon WorkspaceIcon(int workspaceIndex) {
+    static const Icon kIcons[kWorkspaceIconCount] = {
+        Icon::Scene, Icon::Image, Icon::Cube, Icon::Blueprint, Icon::Script,
+        Icon::Sparkle, Icon::Check, Icon::Play, Icon::Audio, Icon::Grid};
+    static_assert(static_cast<int>(Workspace::Count) == kWorkspaceIconCount,
+                  "Workspace enum count must match the workspace icon table");
+    if (workspaceIndex < 0 || workspaceIndex >= kWorkspaceIconCount) return Icon::Dot;
+    return kIcons[workspaceIndex];
+}
+
+TabBarLayout ComputeTabBarLayout(float availWidth, int count, const float* fullTabW,
+                                 float compactTabW, float gap, float pad, float moreBtnW) {
+    TabBarLayout out;
+    out.visibleCount = count;
+    if (count <= 0 || availWidth <= 0.0f) {
+        out.mode = TabBarMode::Overflow;
+        out.blockW = 0.0f;
+        out.visibleCount = 0;
+        return out;
+    }
+    float fullW = 2.0f * pad;
+    for (int i = 0; i < count; ++i) {
+        const float w = fullTabW != nullptr ? fullTabW[i] : compactTabW;
+        fullW += w + (i > 0 ? gap : 0.0f);
+    }
+    if (fullW <= availWidth) {
+        out.mode = TabBarMode::FullLabels;
+        out.blockW = fullW;
+        return out;
+    }
+    const float compactW = 2.0f * pad + static_cast<float>(count) * compactTabW +
+                           static_cast<float>(count - 1) * gap;
+    if (compactW <= availWidth) {
+        out.mode = TabBarMode::CompactIcons;
+        out.blockW = compactW;
+        out.tabW = compactTabW;
+        return out;
+    }
+    // Overflow: fit as many icon tabs as possible alongside the "More" button.
+    out.mode = TabBarMode::Overflow;
+    out.tabW = compactTabW;
+    float used = 2.0f * pad + moreBtnW;
+    int visible = 0;
+    for (int i = 0; i < count; ++i) {
+        const float need = compactTabW + (visible > 0 ? gap : 0.0f);
+        if (used + need > availWidth) break;
+        used += need;
+        ++visible;
+    }
+    out.visibleCount = visible;
+    out.blockW = std::min(availWidth, used);
+    return out;
+}
+
+bool SectionHeader(const char* id, Icon icon, const char* title, const char* tooltip) {
+    if (title == nullptr) return false;
+    ImGui::PushID(id != nullptr ? id : "##section_header");
+    const float u = UiUnit();
+    const float fs = ImGui::GetFontSize();
+    const float rowH = fs + 8.0f * u;
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const float availW = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+    const bool clicked = ImGui::InvisibleButton("##section_row", ImVec2(availW, rowH));
+    const bool hovered = ImGui::IsItemHovered();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float cy = p.y + rowH * 0.5f;
+    const float iconSize = fs * 0.95f;
+    DrawIcon(dl, icon, ImVec2(p.x + iconSize * 0.5f, cy), iconSize,
+             ColorU32(GodotTheme::AccentColor()));
+    const float textX = p.x + iconSize + 8.0f * u;
+    dl->AddText(ImVec2(textX, cy - fs * 0.5f), ColorU32(GodotTheme::TextColor()), title);
+    // Subtle accent underline on hover so the row reads as interactive.
+    if (hovered) {
+        dl->AddLine(ImVec2(p.x, p.y + rowH - 1.0f * u), ImVec2(p.x + availW, p.y + rowH - 1.0f * u),
+                    ColorU32(GodotTheme::AccentColor(), 0.45f), 1.0f * u);
+        if (tooltip != nullptr) ImGui::SetTooltip("%s", tooltip);
+    }
+    ImGui::PopID();
+    return clicked;
+}
+
+bool EmptyState(Icon icon, const char* title, const char* hint, const char* buttonLabel,
+                const char* id) {
+    ImGui::PushID(id != nullptr ? id : "##empty_state");
+    const float u = UiUnit();
+    const ImVec2 avail = ImGui::GetContentRegionAvail();
+    const float fs = ImGui::GetFontSize();
+    const float iconSize = 42.0f * u;
+    const float titleH = fs * 1.2f;
+    const float hintH = (hint != nullptr && hint[0] != '\0') ? fs * 1.35f : 0.0f;
+    const float btnH = (buttonLabel != nullptr && buttonLabel[0] != '\0') ? 34.0f * u : 0.0f;
+    const float gapIconTitle = 10.0f * u;
+    const float gapTitleHint = 6.0f * u;
+    const float gapHintBtn = 14.0f * u;
+    const float totalH = iconSize + gapIconTitle + titleH +
+                        (hintH > 0.0f ? gapTitleHint + hintH : 0.0f) +
+                        (btnH > 0.0f ? gapHintBtn + btnH : 0.0f);
+    float y = ImGui::GetCursorPosY() + std::max(0.0f, (avail.y - totalH) * 0.5f);
+    const float cx = ImGui::GetCursorPosX() + avail.x * 0.5f;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    DrawIcon(dl, icon, ImVec2(cx, y + iconSize * 0.5f), iconSize,
+             ColorU32(GodotTheme::TextDimColor(), 0.85f));
+    y += iconSize + gapIconTitle;
+
+    const std::string titleStr = title != nullptr ? title : "";
+    const float titleW = ImGui::CalcTextSize(titleStr.c_str()).x;
+    ImGui::SetCursorPos(ImVec2(cx - titleW * 0.5f, y));
+    ImGui::TextColored(GodotTheme::TextColor(), "%s", titleStr.c_str());
+    y += titleH;
+
+    bool clicked = false;
+    if (hintH > 0.0f) {
+        const std::string hintStr = EllipsizeText(hint, std::max(80.0f, avail.x - 24.0f * u));
+        const float hintW = ImGui::CalcTextSize(hintStr.c_str()).x;
+        y += gapTitleHint;
+        ImGui::SetCursorPos(ImVec2(cx - hintW * 0.5f, y));
+        ImGui::TextColored(GodotTheme::TextDimColor(), "%s", hintStr.c_str());
+        y += hintH;
+    }
+    if (btnH > 0.0f) {
+        y += gapHintBtn;
+        const float labelW = ImGui::CalcTextSize(buttonLabel).x;
+        const float btnW = std::max(120.0f * u, labelW + 46.0f * u);
+        ImGui::SetCursorPos(ImVec2(cx - btnW * 0.5f, y));
+        clicked = IconTextButton("##empty_action", Icon::Plus, buttonLabel, ImVec2(btnW, btnH),
+                                 false, true);
+    }
+    ImGui::PopID();
+    return clicked;
+}
+
+bool ConfirmModal(const char* id, const char* title, const char* message,
+                  const char* confirmLabel, const char* cancelLabel, bool danger) {
+    bool confirmed = false;
+    if (ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        const float u = UiUnit();
+        ImGui::TextColored(GodotTheme::AccentColor(), "%s", title != nullptr ? title : "");
+        ImGui::Separator();
+        if (message != nullptr && message[0] != '\0') {
+            ImGui::PushTextWrapPos(420.0f * u);
+            ImGui::TextUnformatted(message);
+            ImGui::PopTextWrapPos();
+        }
+        ImGui::Spacing();
+        const float btnW = 132.0f * u;
+        const float btnH = 30.0f * u;
+        if (IconTextButton("##confirm_ok", danger ? Icon::Trash : Icon::Check,
+                           confirmLabel != nullptr ? confirmLabel : "OK", ImVec2(btnW, btnH),
+                           false, !danger, danger)) {
+            confirmed = true;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine(0.0f, 10.0f * u);
+        if (IconTextButton("##confirm_cancel", Icon::Close,
+                           cancelLabel != nullptr ? cancelLabel : "Cancel", ImVec2(btnW, btnH))) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    return confirmed;
 }
 
 } // namespace ge::editor::ui

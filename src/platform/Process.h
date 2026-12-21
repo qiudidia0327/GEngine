@@ -8,6 +8,12 @@ namespace ge::platform {
 // Process id of the current process (platform abstraction; core never includes <windows.h>).
 int CurrentProcessId();
 
+// Converts process argv to UTF-8 in-place. On Windows argv is ANSI/GBK while engine paths are
+// UTF-8, so re-reads GetCommandLineW() and stores the converted strings/pointers in the vectors.
+// No-op on POSIX platforms (argv is already UTF-8).
+void ConvertCommandLineToUtf8(int& argc, char**& argv, std::vector<std::string>& storage,
+                              std::vector<char*>& pointers);
+
 // Peak working-set memory of the current process in MiB (0 when unavailable).
 double PeakMemoryMb();
 
@@ -27,5 +33,21 @@ struct ProcessResult {
 ProcessResult RunProcessHidden(const std::string& executable, const std::vector<std::string>& args,
                                const std::string& workingDir, int timeoutMs,
                                bool captureOutput = true);
+
+// ---- Visible child process (separate game window, Godot-style "Play in new window") ----
+// Launches a normally-prioritised child with its own OS window on the desktop (no hidden
+// console, no idle priority). The child is placed in a Job Object with KILL_ON_JOB_CLOSE so
+// it is terminated when the handle is released or the parent editor exits.
+// Returns a non-zero handle on success; 0 on failure with *error filled in.
+using VisibleProcessHandle = unsigned long long;
+
+VisibleProcessHandle LaunchVisibleProcess(const std::string& executable,
+                                          const std::vector<std::string>& args,
+                                          const std::string& workingDir,
+                                          std::string* error = nullptr);
+// True while the process is still alive (handle 0 or unknown handle -> false).
+bool IsVisibleProcessRunning(VisibleProcessHandle handle);
+// Terminates the process tree if still running and releases the handle. Safe on 0 / stale handles.
+void TerminateVisibleProcess(VisibleProcessHandle handle);
 
 } // namespace ge::platform

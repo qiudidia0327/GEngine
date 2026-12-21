@@ -4,8 +4,11 @@
 
 #include <windows.h>
 #include <psapi.h>
+#include <shellapi.h>
 
+#include <mutex>
 #include <thread>
+#include <unordered_map>
 
 namespace ge::platform {
 
@@ -81,6 +84,34 @@ std::wstring QuoteArgument(const std::wstring& arg) {
 } // namespace
 
 int CurrentProcessId() { return static_cast<int>(GetCurrentProcessId()); }
+
+void ConvertCommandLineToUtf8(int& argc, char**& argv, std::vector<std::string>& storage,
+                              std::vector<char*>& pointers) {
+    int wideCount = 0;
+    LPWSTR* wideArgs = CommandLineToArgvW(GetCommandLineW(), &wideCount);
+    if (wideArgs == nullptr || wideCount <= 0) return;
+    storage.clear();
+    storage.reserve(static_cast<size_t>(wideCount));
+    for (int i = 0; i < wideCount; ++i) {
+        const int bytes = WideCharToMultiByte(CP_UTF8, 0, wideArgs[i], -1, nullptr, 0, nullptr,
+                                              nullptr);
+        if (bytes <= 0) {
+            storage.emplace_back();
+            continue;
+        }
+        std::string utf8(static_cast<size_t>(bytes), '\0');
+        WideCharToMultiByte(CP_UTF8, 0, wideArgs[i], -1, utf8.data(), bytes, nullptr, nullptr);
+        utf8.resize(static_cast<size_t>(bytes - 1));
+        storage.push_back(std::move(utf8));
+    }
+    LocalFree(wideArgs);
+    pointers.clear();
+    pointers.reserve(storage.size() + 1);
+    for (auto& s : storage) pointers.push_back(s.data());
+    pointers.push_back(nullptr);
+    argc = wideCount;
+    argv = pointers.data();
+}
 
 double PeakMemoryMb() {
     PROCESS_MEMORY_COUNTERS pmc{};
@@ -197,6 +228,101 @@ ProcessResult RunProcessHidden(const std::string& executable, const std::vector<
     return result;
 }
 
+// ---- Visible child process (separate game window) ----
+
+namespace {
+
+struct VisibleProcessEntry {
+    HANDLE process = nullptr;
+    HANDLE job = nullptr;
+};
+
+std::mutex g_visibleProcessMutex;
+std::unordered_map<VisibleProcessHandle, VisibleProcessEntry> g_visibleProcesses;
+VisibleProcessHandle g_nextVisibleProcessHandle = 1;
+
+} // namespace
+
+VisibleProcessHandle LaunchVisibleProcess(const std::string& executable,
+                                          const std::vector<std::string>& args,
+                                          const std::string& workingDir, std::string* error) {
+    auto fail = [&](const std::string& message) -> VisibleProcessHandle {
+        if (error != nullptr) *error = message;
+        return 0;
+    };
+    if (executable.empty()) return fail("empty executable path");
+
+    std::wstring commandLine = QuoteArgument(Utf8ToWide(executable));
+    for (const auto& arg : args) {
+        commandLine += L' ';
+        commandLine += QuoteArgument(Utf8ToWide(arg));
+    }
+    std::vector<wchar_t> cmdBuffer(commandLine.begin(), commandLine.end());
+    cmdBuffer.push_back(L'\0');
+    const std::wstring workingDirW = Utf8ToWide(workingDir);
+
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi{};
+    // Visible game window: normal priority, no CREATE_NO_WINDOW, no IDLE_PRIORITY_CLASS.
+    const BOOL created = CreateProcessW(nullptr, cmdBuffer.data(), nullptr, nullptr, FALSE,
+                                        CREATE_SUSPENDED, nullptr,
+                                        workingDirW.empty() ? nullptr : workingDirW.c_str(), &si,
+                                        &pi);
+    if (!created) return fail(LastErrorText("CreateProcess failed"));
+
+    // Kill-on-close job: closing the handle (Stop / editor exit) also kills the game window.
+    HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    if (job != nullptr) {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
+        AssignProcessToJobObject(job, pi.hProcess);
+    }
+    ResumeThread(pi.hThread);
+    CloseHandle(pi.hThread);
+
+    std::lock_guard<std::mutex> lock(g_visibleProcessMutex);
+    const VisibleProcessHandle handle = g_nextVisibleProcessHandle++;
+    VisibleProcessEntry entry;
+    entry.process = pi.hProcess;
+    entry.job = job;
+    g_visibleProcesses[handle] = entry;
+    return handle;
+}
+
+bool IsVisibleProcessRunning(VisibleProcessHandle handle) {
+    if (handle == 0) return false;
+    std::lock_guard<std::mutex> lock(g_visibleProcessMutex);
+    auto it = g_visibleProcesses.find(handle);
+    if (it == g_visibleProcesses.end() || it->second.process == nullptr) return false;
+    return WaitForSingleObject(it->second.process, 0) == WAIT_TIMEOUT;
+}
+
+void TerminateVisibleProcess(VisibleProcessHandle handle) {
+    if (handle == 0) return;
+    HANDLE process = nullptr;
+    HANDLE job = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_visibleProcessMutex);
+        auto it = g_visibleProcesses.find(handle);
+        if (it == g_visibleProcesses.end()) return;
+        process = it->second.process;
+        job = it->second.job;
+        g_visibleProcesses.erase(it);
+    }
+    if (job != nullptr) {
+        TerminateJobObject(job, 0);
+    } else if (process != nullptr) {
+        TerminateProcess(process, 0);
+    }
+    if (process != nullptr) {
+        WaitForSingleObject(process, 2000);
+        CloseHandle(process);
+    }
+    if (job != nullptr) CloseHandle(job);
+}
+
 } // namespace ge::platform
 
 #else
@@ -212,6 +338,14 @@ ProcessResult RunProcessHidden(const std::string&, const std::vector<std::string
     result.error = "RunProcessHidden is not implemented on this platform (reserved)";
     return result;
 }
+
+VisibleProcessHandle LaunchVisibleProcess(const std::string&, const std::vector<std::string>&,
+                                          const std::string&, std::string* error) {
+    if (error != nullptr) *error = "LaunchVisibleProcess is not implemented on this platform (reserved)";
+    return 0;
+}
+bool IsVisibleProcessRunning(VisibleProcessHandle) { return false; }
+void TerminateVisibleProcess(VisibleProcessHandle) {}
 
 } // namespace ge::platform
 

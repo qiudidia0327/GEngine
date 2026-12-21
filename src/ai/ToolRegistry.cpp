@@ -808,6 +808,109 @@ void ToolRegistry::RegisterBuiltins() {
                   return result;
               }});
 
+    // ---- write: scene.delete_node (high-risk proposal: deletion is always confirmed) ----
+    Register({"scene.delete_node",
+              "Propose deleting a scene node (with its children). High risk: always requires "
+              "explicit user confirmation. The scene root cannot be deleted.",
+              {{"type", "object"},
+               {"properties", {{"uid", {{"type", "string"}}}}},
+               {"required", nlohmann::json::array({"uid"})}},
+              AiToolRisk::HighRisk,
+              true,
+              true,
+              [](const nlohmann::json& args, ToolCallContext& ctx) -> ToolExecutionResult {
+                  if (ctx.scene == nullptr) return Fail(ErrorCode::AiToolFailed, "no scene loaded");
+                  ToolExecutionResult err;
+                  std::string uidStr;
+                  if (!RequireString(args, "uid", uidStr, err)) return err;
+                  Node* node = ctx.scene->FindNodeByUid(Uid(uidStr));
+                  if (node == nullptr) return Fail(ErrorCode::AiToolFailed, "node uid not found: " + uidStr);
+                  if (node == ctx.scene->Root() || node->Parent() == nullptr) {
+                      return Fail(ErrorCode::InvalidArgument, "the scene root node cannot be deleted");
+                  }
+
+                  AiProposal proposal;
+                  proposal.id = ProduceProposalId(ctx);
+                  proposal.tool = "scene.delete_node";
+                  proposal.target = uidStr;
+                  const std::string parentName =
+                      node->Parent() != nullptr ? node->Parent()->Name() : std::string("?");
+                  proposal.summary = "Delete node '" + node->Name() + "' under '" + parentName +
+                                     "' (and its children)";
+                  proposal.diff = "--- scene.delete_node\n- node: " + node->Name() + " [" + uidStr +
+                                  "]\n- children: " + std::to_string(node->Children().size()) + "\n";
+                  proposal.payload = {{"uid", uidStr}, {"name", node->Name()}};
+                  proposal.highRisk = true;
+                  proposal.status = "pending";
+
+                  ToolExecutionResult result;
+                  result.ok = true;
+                  result.producedProposal = true;
+                  result.proposal = std::move(proposal);
+                  result.output = {{"proposal_id", result.proposal.id},
+                                   {"status", "pending_confirmation"},
+                                   {"high_risk", true},
+                                   {"summary", result.proposal.summary}};
+                  result.text = "Proposal " + result.proposal.id + " created (" +
+                                result.proposal.summary + "). High risk: requires user confirmation.";
+                  return result;
+              }});
+
+    // ---- write: scene.remove_component (low-risk proposal) ----
+    Register({"scene.remove_component",
+              "Propose removing one component (by type name) from a node. Returns a proposal; "
+              "applied only after confirmation.",
+              {{"type", "object"},
+               {"properties",
+                {{"uid", {{"type", "string"}}}, {"component", {{"type", "string"}}}}},
+               {"required", nlohmann::json::array({"uid", "component"})}},
+              AiToolRisk::LowRisk,
+              true,
+              true,
+              [](const nlohmann::json& args, ToolCallContext& ctx) -> ToolExecutionResult {
+                  if (ctx.scene == nullptr) return Fail(ErrorCode::AiToolFailed, "no scene loaded");
+                  ToolExecutionResult err;
+                  std::string uidStr;
+                  std::string component;
+                  if (!RequireString(args, "uid", uidStr, err)) return err;
+                  if (!RequireString(args, "component", component, err)) return err;
+                  Node* node = ctx.scene->FindNodeByUid(Uid(uidStr));
+                  if (node == nullptr) return Fail(ErrorCode::AiToolFailed, "node uid not found: " + uidStr);
+                  bool hasComponent = false;
+                  for (const auto& comp : node->Components()) {
+                      if (comp != nullptr && comp->ClassName() == component) {
+                          hasComponent = true;
+                          break;
+                      }
+                  }
+                  if (!hasComponent) {
+                      return Fail(ErrorCode::InvalidArgument,
+                                  "node '" + node->Name() + "' has no " + component + " component");
+                  }
+
+                  AiProposal proposal;
+                  proposal.id = ProduceProposalId(ctx);
+                  proposal.tool = "scene.remove_component";
+                  proposal.target = uidStr;
+                  proposal.summary = "Remove " + component + " from '" + node->Name() + "'";
+                  proposal.diff = "--- scene.remove_component\n- node: " + node->Name() + " [" + uidStr +
+                                  "]\n- component: " + component + "\n";
+                  proposal.payload = {{"uid", uidStr}, {"component", component}};
+                  proposal.highRisk = false;
+                  proposal.status = "pending";
+
+                  ToolExecutionResult result;
+                  result.ok = true;
+                  result.producedProposal = true;
+                  result.proposal = std::move(proposal);
+                  result.output = {{"proposal_id", result.proposal.id},
+                                   {"status", "pending_confirmation"},
+                                   {"summary", result.proposal.summary}};
+                  result.text = "Proposal " + result.proposal.id + " created (" +
+                                result.proposal.summary + "). Status: pending user confirmation.";
+                  return result;
+              }});
+
     // ---- execute: editor.play / editor.stop ----
     auto registerEditorAction = [this](const std::string& name, const std::string& description,
                                        const std::string& action) {

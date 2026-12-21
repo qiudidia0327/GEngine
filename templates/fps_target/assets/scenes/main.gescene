@@ -7,28 +7,56 @@
     "uid": "b1000000-0000-4000-8000-000000000001",
     "active": true,
     "transform": {
-      "position": [0.0, 0.0, 0.0],
-      "rotation": [0.0, 0.0, 0.0],
-      "scale": [1.0, 1.0, 1.0]
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
     },
     "components": [],
     "children": [
       {
         "name": "SunLight",
         "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000010",
+        "uid": "b1000000-0000-4000-8000-000000000011",
         "active": true,
         "transform": {
-          "position": [0.0, 8.0, 0.0],
-          "rotation": [-50.0, -25.0, 0.0],
-          "scale": [1.0, 1.0, 1.0]
+          "position": [
+            0.0,
+            10.0,
+            0.0
+          ],
+          "rotation": [
+            -50.0,
+            -25.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
         },
         "components": [
           {
             "type": "LightComponent",
             "lightType": 0,
-            "color": [1.0, 0.96, 0.88],
-            "intensity": 1.15,
+            "color": [
+              1.0,
+              0.95,
+              0.88
+            ],
+            "intensity": 1.05,
             "radius": 0.0
           }
         ],
@@ -37,20 +65,36 @@
       {
         "name": "WarmLamp",
         "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000011",
+        "uid": "b1000000-0000-4000-8000-000000000012",
         "active": true,
         "transform": {
-          "position": [0.0, 4.5, -9.0],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [1.0, 1.0, 1.0]
+          "position": [
+            0.0,
+            4.6,
+            -10.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
         },
         "components": [
           {
             "type": "LightComponent",
             "lightType": 1,
-            "color": [1.0, 0.72, 0.4],
-            "intensity": 1.5,
-            "radius": 18.0
+            "color": [
+              1.0,
+              0.68,
+              0.4
+            ],
+            "intensity": 1.55,
+            "radius": 20.0
           }
         ],
         "children": []
@@ -58,19 +102,72 @@
       {
         "name": "CoolLamp",
         "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000012",
+        "uid": "b1000000-0000-4000-8000-000000000013",
         "active": true,
         "transform": {
-          "position": [-6.0, 3.5, 1.0],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [1.0, 1.0, 1.0]
+          "position": [
+            -7.4,
+            4.4,
+            -2.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
         },
         "components": [
           {
             "type": "LightComponent",
             "lightType": 1,
-            "color": [0.45, 0.65, 1.0],
-            "intensity": 1.1,
+            "color": [
+              0.25,
+              0.75,
+              1.0
+            ],
+            "intensity": 1.4,
+            "radius": 16.0
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "PinkLamp",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000014",
+        "active": true,
+        "transform": {
+          "position": [
+            7.4,
+            4.4,
+            -2.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "components": [
+          {
+            "type": "LightComponent",
+            "lightType": 1,
+            "color": [
+              1.0,
+              0.3,
+              0.72
+            ],
+            "intensity": 1.3,
             "radius": 16.0
           }
         ],
@@ -79,30 +176,59 @@
       {
         "name": "Ground",
         "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000013",
+        "uid": "b1000000-0000-4000-8000-000000000015",
         "active": true,
         "transform": {
-          "position": [0.0, 0.0, 0.0],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [40.0, 1.0, 40.0]
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            46.0,
+            1.0,
+            46.0
+          ]
         },
         "components": [
           {
             "type": "MeshComponent",
             "mesh": "assets/models/plane.obj",
-            "color": [0.17, 0.21, 0.27, 1.0],
+            "color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
             "visible": true
           },
           {
             "type": "MaterialComponent",
             "material": "",
             "shader": "",
-            "albedoTint": [1.0, 1.0, 1.0, 1.0],
-            "tiling": [1.0, 1.0],
-            "uvOffset": [0.0, 0.0],
-            "metallic": 0.0,
-            "roughness": 0.7,
-            "emissive": 0.0
+            "albedoTint": [
+              0.72,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              12.0,
+              12.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.42,
+            "roughness": 0.26,
+            "emissive": 0.0,
+            "albedoTexture": "assets/textures/arena_tile.png"
           }
         ],
         "children": []
@@ -110,19 +236,1439 @@
       {
         "name": "BackWall",
         "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000014",
+        "uid": "b1000000-0000-4000-8000-000000000016",
         "active": true,
         "transform": {
-          "position": [0.0, 2.5, -16.0],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [22.0, 5.0, 0.5]
+          "position": [
+            0.0,
+            3.2,
+            -18.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            28.0,
+            6.4,
+            0.6
+          ]
         },
         "components": [
           {
             "type": "MeshComponent",
             "mesh": "assets/models/cube.obj",
-            "color": [0.13, 0.17, 0.25, 1.0],
+            "color": [
+              0.24,
+              0.27,
+              0.4,
+              1.0
+            ],
             "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "BackBandUpper",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000017",
+        "active": true,
+        "transform": {
+          "position": [
+            0.0,
+            5.35,
+            -18.12
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            24.0,
+            0.1,
+            0.12
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 2.3,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "BackBandMid",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000018",
+        "active": true,
+        "transform": {
+          "position": [
+            0.0,
+            3.15,
+            -18.12
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            24.0,
+            0.06,
+            0.1
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.9,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "BackBandLower",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000019",
+        "active": true,
+        "transform": {
+          "position": [
+            0.0,
+            0.85,
+            -18.12
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            24.0,
+            0.07,
+            0.1
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.7,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "SideWallL",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000001a",
+        "active": true,
+        "transform": {
+          "position": [
+            -11.6,
+            1.7,
+            -5.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.5,
+            3.4,
+            25.0
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.22,
+              0.25,
+              0.38,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "SideWallR",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000001b",
+        "active": true,
+        "transform": {
+          "position": [
+            11.6,
+            1.7,
+            -5.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.5,
+            3.4,
+            25.0
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.22,
+              0.25,
+              0.38,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "SideGlowL",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000001c",
+        "active": true,
+        "transform": {
+          "position": [
+            -11.28,
+            3.42,
+            -5.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.1,
+            0.07,
+            23.5
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.9,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "SideGlowR",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000001d",
+        "active": true,
+        "transform": {
+          "position": [
+            11.28,
+            3.42,
+            -5.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.1,
+            0.07,
+            23.5
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.9,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "FinL1",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000001e",
+        "active": true,
+        "transform": {
+          "position": [
+            -11.3,
+            1.75,
+            -11.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.08,
+            2.6,
+            0.42
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.7,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "FinL2",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000001f",
+        "active": true,
+        "transform": {
+          "position": [
+            -11.3,
+            1.75,
+            -6.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.08,
+            2.6,
+            0.42
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.7,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "FinL3",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000020",
+        "active": true,
+        "transform": {
+          "position": [
+            -11.3,
+            1.75,
+            -0.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.08,
+            2.6,
+            0.42
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.7,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "FinL4",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000021",
+        "active": true,
+        "transform": {
+          "position": [
+            -11.3,
+            1.75,
+            5.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.08,
+            2.6,
+            0.42
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.7,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "FinR1",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000022",
+        "active": true,
+        "transform": {
+          "position": [
+            11.3,
+            1.75,
+            -11.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.08,
+            2.6,
+            0.42
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.7,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "FinR2",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000023",
+        "active": true,
+        "transform": {
+          "position": [
+            11.3,
+            1.75,
+            -6.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.08,
+            2.6,
+            0.42
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.7,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "FinR3",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000024",
+        "active": true,
+        "transform": {
+          "position": [
+            11.3,
+            1.75,
+            -0.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.08,
+            2.6,
+            0.42
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.7,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "FinR4",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000025",
+        "active": true,
+        "transform": {
+          "position": [
+            11.3,
+            1.75,
+            5.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.08,
+            2.6,
+            0.42
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.7,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Arch1Beam",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000026",
+        "active": true,
+        "transform": {
+          "position": [
+            0.0,
+            5.45,
+            -9.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            22.6,
+            0.26,
+            0.32
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.2,
+              0.23,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Arch1Strip",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000027",
+        "active": true,
+        "transform": {
+          "position": [
+            0.0,
+            5.29,
+            -9.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            21.8,
+            0.05,
+            0.12
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.8,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Arch1PostL",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000028",
+        "active": true,
+        "transform": {
+          "position": [
+            -10.85,
+            2.7,
+            -9.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.42,
+            5.4,
+            0.42
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.2,
+              0.23,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Arch1PostR",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000029",
+        "active": true,
+        "transform": {
+          "position": [
+            10.85,
+            2.7,
+            -9.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.42,
+            5.4,
+            0.42
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.2,
+              0.23,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Arch2Beam",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000002a",
+        "active": true,
+        "transform": {
+          "position": [
+            0.0,
+            5.45,
+            -1.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            22.6,
+            0.26,
+            0.32
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.2,
+              0.23,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Arch2Strip",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000002b",
+        "active": true,
+        "transform": {
+          "position": [
+            0.0,
+            5.29,
+            -1.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            21.8,
+            0.05,
+            0.12
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.8,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Arch2PostL",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000002c",
+        "active": true,
+        "transform": {
+          "position": [
+            -10.85,
+            2.7,
+            -1.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.42,
+            5.4,
+            0.42
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.2,
+              0.23,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Arch2PostR",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000002d",
+        "active": true,
+        "transform": {
+          "position": [
+            10.85,
+            2.7,
+            -1.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.42,
+            5.4,
+            0.42
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.2,
+              0.23,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
           }
         ],
         "children": []
@@ -130,19 +1676,59 @@
       {
         "name": "PillarLeft",
         "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000015",
+        "uid": "b1000000-0000-4000-8000-00000000002e",
         "active": true,
         "transform": {
-          "position": [-5.5, 1.5, -6.0],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [1.2, 3.0, 1.2]
+          "position": [
+            -5.8,
+            1.7,
+            -7.2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1.15,
+            3.4,
+            1.15
+          ]
         },
         "components": [
           {
             "type": "MeshComponent",
             "mesh": "assets/models/cube.obj",
-            "color": [0.22, 0.27, 0.35, 1.0],
+            "color": [
+              0.24,
+              0.27,
+              0.42,
+              1.0
+            ],
             "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
           }
         ],
         "children": []
@@ -150,19 +1736,179 @@
       {
         "name": "PillarRight",
         "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000016",
+        "uid": "b1000000-0000-4000-8000-00000000002f",
         "active": true,
         "transform": {
-          "position": [5.5, 1.5, -6.0],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [1.2, 3.0, 1.2]
+          "position": [
+            5.8,
+            1.7,
+            -7.2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1.15,
+            3.4,
+            1.15
+          ]
         },
         "components": [
           {
             "type": "MeshComponent",
             "mesh": "assets/models/cube.obj",
-            "color": [0.22, 0.27, 0.35, 1.0],
+            "color": [
+              0.24,
+              0.27,
+              0.42,
+              1.0
+            ],
             "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "PillarLeftGlow",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000030",
+        "active": true,
+        "transform": {
+          "position": [
+            -5.16,
+            1.7,
+            -7.2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.09,
+            2.9,
+            0.45
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 2.1,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "PillarRightGlow",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000031",
+        "active": true,
+        "transform": {
+          "position": [
+            5.16,
+            1.7,
+            -7.2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.09,
+            2.9,
+            0.45
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 2.1,
+            "albedoTexture": ""
           }
         ],
         "children": []
@@ -170,19 +1916,119 @@
       {
         "name": "PillarFar",
         "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000017",
+        "uid": "b1000000-0000-4000-8000-000000000032",
         "active": true,
         "transform": {
-          "position": [0.0, 2.0, -13.0],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [1.4, 4.0, 1.4]
+          "position": [
+            0.0,
+            2.3,
+            -15.2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1.6,
+            4.6,
+            1.4
+          ]
         },
         "components": [
           {
             "type": "MeshComponent",
             "mesh": "assets/models/cube.obj",
-            "color": [0.2, 0.25, 0.33, 1.0],
+            "color": [
+              0.22,
+              0.25,
+              0.39,
+              1.0
+            ],
             "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "PillarFarGlow",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000033",
+        "active": true,
+        "transform": {
+          "position": [
+            0.0,
+            2.3,
+            -14.44
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.36,
+            4.0,
+            0.08
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 2.0,
+            "albedoTexture": ""
           }
         ],
         "children": []
@@ -190,30 +2036,59 @@
       {
         "name": "NeonPylon",
         "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000018",
+        "uid": "b1000000-0000-4000-8000-000000000034",
         "active": true,
         "transform": {
-          "position": [-8.0, 2.2, -14.0],
-          "rotation": [0.0, 20.0, 0.0],
-          "scale": [0.7, 4.4, 0.7]
+          "position": [
+            -9.4,
+            2.5,
+            -13.8
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.72,
+            5.0,
+            0.72
+          ]
         },
         "components": [
           {
             "type": "MeshComponent",
             "mesh": "assets/models/cube.obj",
-            "color": [0.15, 0.65, 0.85, 1.0],
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
             "visible": true
           },
           {
             "type": "MaterialComponent",
             "material": "",
             "shader": "",
-            "albedoTint": [1.0, 1.0, 1.0, 1.0],
-            "tiling": [1.0, 1.0],
-            "uvOffset": [0.0, 0.0],
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
             "metallic": 0.0,
-            "roughness": 0.5,
-            "emissive": 0.8
+            "roughness": 0.4,
+            "emissive": 1.15,
+            "albedoTexture": ""
           }
         ],
         "children": []
@@ -221,106 +2096,1028 @@
       {
         "name": "NeonPylon2",
         "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000019",
+        "uid": "b1000000-0000-4000-8000-000000000035",
         "active": true,
         "transform": {
-          "position": [8.0, 2.2, -14.0],
-          "rotation": [0.0, -20.0, 0.0],
-          "scale": [0.7, 4.4, 0.7]
+          "position": [
+            9.4,
+            2.5,
+            -13.8
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.72,
+            5.0,
+            0.72
+          ]
         },
         "components": [
           {
             "type": "MeshComponent",
             "mesh": "assets/models/cube.obj",
-            "color": [0.85, 0.3, 0.55, 1.0],
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
             "visible": true
           },
           {
             "type": "MaterialComponent",
             "material": "",
             "shader": "",
-            "albedoTint": [1.0, 1.0, 1.0, 1.0],
-            "tiling": [1.0, 1.0],
-            "uvOffset": [0.0, 0.0],
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
             "metallic": 0.0,
-            "roughness": 0.5,
-            "emissive": 0.8
+            "roughness": 0.4,
+            "emissive": 1.15,
+            "albedoTexture": ""
           }
         ],
         "children": []
       },
       {
-        "name": "Player",
+        "name": "FloorStripL",
         "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000002",
+        "uid": "b1000000-0000-4000-8000-000000000036",
         "active": true,
         "transform": {
-          "position": [0.0, 0.0, 4.0],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [1.0, 1.0, 1.0]
-        },
-        "script": "assets/scripts/fps_controller.gelua",
-        "components": [],
-        "children": [
-          {
-            "name": "Camera3D",
-            "kind": "Node",
-            "uid": "b1000000-0000-4000-8000-000000000003",
-            "active": true,
-            "transform": {
-              "position": [0.0, 1.6, 0.0],
-              "rotation": [0.0, 0.0, 0.0],
-              "scale": [1.0, 1.0, 1.0]
-            },
-            "components": [
-              {
-                "type": "CameraComponent",
-                "orthographic": false,
-                "orthoSize": 6.0,
-                "fovY": 75.0,
-                "near": 0.1,
-                "far": 200.0,
-                "clearColor": [0.035, 0.05, 0.08, 1.0],
-                "primary": true
-              }
-            ],
-            "children": []
-          }
-        ]
-      },
-      {
-        "name": "Target1",
-        "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000005",
-        "active": true,
-        "prefab": "assets/prefabs/target.geprefab",
-        "transform": {
-          "position": [0.0, 2.4, -12.0],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [1.0, 1.0, 1.0]
+          "position": [
+            -5.2,
+            0.03,
+            -2.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.1,
+            0.03,
+            24.0
+          ]
         },
         "components": [
           {
             "type": "MeshComponent",
-            "mesh": "assets/models/sphere.obj",
-            "color": [0.95, 0.26, 0.22, 1.0],
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
             "visible": true
           },
           {
             "type": "MaterialComponent",
             "material": "",
             "shader": "",
-            "albedoTint": [1.0, 1.0, 1.0, 1.0],
-            "tiling": [1.0, 1.0],
-            "uvOffset": [0.0, 0.0],
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
             "metallic": 0.0,
             "roughness": 0.4,
-            "emissive": 0.35
+            "emissive": 2.3,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "FloorStripR",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000037",
+        "active": true,
+        "transform": {
+          "position": [
+            5.2,
+            0.03,
+            -2.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.1,
+            0.03,
+            24.0
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 2.3,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "OuterStripL",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000038",
+        "active": true,
+        "transform": {
+          "position": [
+            -9.3,
+            0.03,
+            -2.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.12,
+            0.03,
+            24.5
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.6,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "OuterStripR",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000039",
+        "active": true,
+        "transform": {
+          "position": [
+            9.3,
+            0.03,
+            -2.5
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.12,
+            0.03,
+            24.5
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.6,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "FrontStrip",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000003a",
+        "active": true,
+        "transform": {
+          "position": [
+            0.0,
+            0.03,
+            8.6
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            18.4,
+            0.03,
+            0.1
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.8,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "BackStrip",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000003b",
+        "active": true,
+        "transform": {
+          "position": [
+            0.0,
+            0.03,
+            -13.4
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            18.4,
+            0.03,
+            0.1
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.8,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Crate1",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000003c",
+        "active": true,
+        "transform": {
+          "position": [
+            -3.6,
+            0.55,
+            -4.8
+          ],
+          "rotation": [
+            0.0,
+            12,
+            0.0
+          ],
+          "scale": [
+            1.1,
+            1.1,
+            1.1
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.38,
+              0.25,
+              0.14,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.12,
+            "roughness": 0.7,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Crate2",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000003d",
+        "active": true,
+        "transform": {
+          "position": [
+            3.4,
+            0.45,
+            -3.2
+          ],
+          "rotation": [
+            0.0,
+            24,
+            0.0
+          ],
+          "scale": [
+            0.9,
+            0.9,
+            0.9
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.1,
+              0.28,
+              0.32,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.12,
+            "roughness": 0.55,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Crate3",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000003e",
+        "active": true,
+        "transform": {
+          "position": [
+            4.1,
+            0.5,
+            -5.6
+          ],
+          "rotation": [
+            0.0,
+            46,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.38,
+              0.25,
+              0.14,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.12,
+            "roughness": 0.7,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Crate4",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000003f",
+        "active": true,
+        "transform": {
+          "position": [
+            -7.6,
+            0.75,
+            -8.2
+          ],
+          "rotation": [
+            0.0,
+            9,
+            0.0
+          ],
+          "scale": [
+            1.5,
+            1.5,
+            1.5
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.15,
+              0.24,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.12,
+            "roughness": 0.5,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Crate5",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000040",
+        "active": true,
+        "transform": {
+          "position": [
+            8.2,
+            0.6,
+            -8.4
+          ],
+          "rotation": [
+            0.0,
+            32,
+            0.0
+          ],
+          "scale": [
+            1.2,
+            1.2,
+            1.2
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.38,
+              0.25,
+              0.14,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.12,
+            "roughness": 0.7,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Crate6",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000041",
+        "active": true,
+        "transform": {
+          "position": [
+            -2.2,
+            0.35,
+            -10.2
+          ],
+          "rotation": [
+            0.0,
+            55,
+            0.0
+          ],
+          "scale": [
+            0.7,
+            0.7,
+            0.7
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.1,
+              0.28,
+              0.32,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.12,
+            "roughness": 0.55,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Crate7",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000042",
+        "active": true,
+        "transform": {
+          "position": [
+            1.9,
+            0.45,
+            -13.2
+          ],
+          "rotation": [
+            0.0,
+            18,
+            0.0
+          ],
+          "scale": [
+            0.9,
+            0.9,
+            0.9
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.15,
+              0.24,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.12,
+            "roughness": 0.5,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Crate8",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000043",
+        "active": true,
+        "transform": {
+          "position": [
+            -9.6,
+            0.5,
+            -2.6
+          ],
+          "rotation": [
+            0.0,
+            41,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.38,
+              0.25,
+              0.14,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.12,
+            "roughness": 0.7,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Crate9",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000044",
+        "active": true,
+        "transform": {
+          "position": [
+            10.2,
+            0.6,
+            -2.2
+          ],
+          "rotation": [
+            0.0,
+            4,
+            0.0
+          ],
+          "scale": [
+            1.2,
+            1.2,
+            1.2
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.1,
+              0.28,
+              0.32,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.12,
+            "roughness": 0.55,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Target1",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000045",
+        "active": true,
+        "transform": {
+          "position": [
+            0.0,
+            1.8,
+            -12.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.2,
+            1.2,
+            1.2
+          ]
+        },
+        "prefab": "assets/prefabs/target.geprefab",
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/sphere.obj",
+            "color": [
+              1.0,
+              0.3,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.35,
+            "roughness": 0.22,
+            "emissive": 0.9,
+            "albedoTexture": ""
           },
           {
             "type": "CircleCollider2D",
             "radius": 0.5,
-            "offset": [0.0, 0.0],
+            "offset": [
+              0.0,
+              0.0
+            ],
             "trigger": true,
             "density": 1.0,
             "friction": 0.3,
@@ -332,36 +3129,68 @@
       {
         "name": "Target2",
         "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000006",
+        "uid": "b1000000-0000-4000-8000-000000000046",
         "active": true,
-        "prefab": "assets/prefabs/target.geprefab",
         "transform": {
-          "position": [4.5, 2.0, -10.0],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [1.0, 1.0, 1.0]
+          "position": [
+            4.8,
+            2.3,
+            -10.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.1,
+            1.1,
+            1.1
+          ]
         },
+        "prefab": "assets/prefabs/target.geprefab",
         "components": [
           {
             "type": "MeshComponent",
             "mesh": "assets/models/sphere.obj",
-            "color": [0.95, 0.26, 0.22, 1.0],
+            "color": [
+              1.0,
+              0.3,
+              0.34,
+              1.0
+            ],
             "visible": true
           },
           {
             "type": "MaterialComponent",
             "material": "",
             "shader": "",
-            "albedoTint": [1.0, 1.0, 1.0, 1.0],
-            "tiling": [1.0, 1.0],
-            "uvOffset": [0.0, 0.0],
-            "metallic": 0.0,
-            "roughness": 0.4,
-            "emissive": 0.35
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.35,
+            "roughness": 0.22,
+            "emissive": 0.9,
+            "albedoTexture": ""
           },
           {
             "type": "CircleCollider2D",
             "radius": 0.5,
-            "offset": [0.0, 0.0],
+            "offset": [
+              0.0,
+              0.0
+            ],
             "trigger": true,
             "density": 1.0,
             "friction": 0.3,
@@ -373,36 +3202,68 @@
       {
         "name": "Target3",
         "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000007",
+        "uid": "b1000000-0000-4000-8000-000000000047",
         "active": true,
-        "prefab": "assets/prefabs/target.geprefab",
         "transform": {
-          "position": [-4.5, 2.6, -10.0],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [1.0, 1.0, 1.0]
+          "position": [
+            -4.8,
+            2.9,
+            -10.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.15,
+            1.15,
+            1.15
+          ]
         },
+        "prefab": "assets/prefabs/target.geprefab",
         "components": [
           {
             "type": "MeshComponent",
             "mesh": "assets/models/sphere.obj",
-            "color": [0.95, 0.26, 0.22, 1.0],
+            "color": [
+              1.0,
+              0.3,
+              0.34,
+              1.0
+            ],
             "visible": true
           },
           {
             "type": "MaterialComponent",
             "material": "",
             "shader": "",
-            "albedoTint": [1.0, 1.0, 1.0, 1.0],
-            "tiling": [1.0, 1.0],
-            "uvOffset": [0.0, 0.0],
-            "metallic": 0.0,
-            "roughness": 0.4,
-            "emissive": 0.35
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.35,
+            "roughness": 0.22,
+            "emissive": 0.9,
+            "albedoTexture": ""
           },
           {
             "type": "CircleCollider2D",
             "radius": 0.5,
-            "offset": [0.0, 0.0],
+            "offset": [
+              0.0,
+              0.0
+            ],
             "trigger": true,
             "density": 1.0,
             "friction": 0.3,
@@ -414,36 +3275,68 @@
       {
         "name": "Target4",
         "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000020",
+        "uid": "b1000000-0000-4000-8000-000000000048",
         "active": true,
-        "prefab": "assets/prefabs/target.geprefab",
         "transform": {
-          "position": [7.5, 1.8, -6.0],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [1.0, 1.0, 1.0]
+          "position": [
+            7.2,
+            2.1,
+            -6.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.05,
+            1.05,
+            1.05
+          ]
         },
+        "prefab": "assets/prefabs/target.geprefab",
         "components": [
           {
             "type": "MeshComponent",
             "mesh": "assets/models/sphere.obj",
-            "color": [0.95, 0.26, 0.22, 1.0],
+            "color": [
+              1.0,
+              0.3,
+              0.34,
+              1.0
+            ],
             "visible": true
           },
           {
             "type": "MaterialComponent",
             "material": "",
             "shader": "",
-            "albedoTint": [1.0, 1.0, 1.0, 1.0],
-            "tiling": [1.0, 1.0],
-            "uvOffset": [0.0, 0.0],
-            "metallic": 0.0,
-            "roughness": 0.4,
-            "emissive": 0.35
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.35,
+            "roughness": 0.22,
+            "emissive": 0.9,
+            "albedoTexture": ""
           },
           {
             "type": "CircleCollider2D",
             "radius": 0.5,
-            "offset": [0.0, 0.0],
+            "offset": [
+              0.0,
+              0.0
+            ],
             "trigger": true,
             "density": 1.0,
             "friction": 0.3,
@@ -455,40 +3348,1962 @@
       {
         "name": "Target5",
         "kind": "Node",
-        "uid": "b1000000-0000-4000-8000-000000000021",
+        "uid": "b1000000-0000-4000-8000-000000000049",
         "active": true,
-        "prefab": "assets/prefabs/target.geprefab",
         "transform": {
-          "position": [-7.5, 3.0, -5.0],
-          "rotation": [0.0, 0.0, 0.0],
-          "scale": [1.0, 1.0, 1.0]
+          "position": [
+            -7.2,
+            2.6,
+            -6.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.1,
+            1.1,
+            1.1
+          ]
         },
+        "prefab": "assets/prefabs/target.geprefab",
         "components": [
           {
             "type": "MeshComponent",
             "mesh": "assets/models/sphere.obj",
-            "color": [0.95, 0.26, 0.22, 1.0],
+            "color": [
+              1.0,
+              0.3,
+              0.34,
+              1.0
+            ],
             "visible": true
           },
           {
             "type": "MaterialComponent",
             "material": "",
             "shader": "",
-            "albedoTint": [1.0, 1.0, 1.0, 1.0],
-            "tiling": [1.0, 1.0],
-            "uvOffset": [0.0, 0.0],
-            "metallic": 0.0,
-            "roughness": 0.4,
-            "emissive": 0.35
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.35,
+            "roughness": 0.22,
+            "emissive": 0.9,
+            "albedoTexture": ""
           },
           {
             "type": "CircleCollider2D",
             "radius": 0.5,
-            "offset": [0.0, 0.0],
+            "offset": [
+              0.0,
+              0.0
+            ],
             "trigger": true,
             "density": 1.0,
             "friction": 0.3,
             "restitution": 0.0
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Player",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000002",
+        "active": true,
+        "transform": {
+          "position": [
+            0.0,
+            0.0,
+            4.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "script": "assets/scripts/fps_controller.gelua",
+        "components": [],
+        "children": [
+          {
+            "name": "Camera3D",
+            "kind": "Node",
+            "uid": "b1000000-0000-4000-8000-000000000003",
+            "active": true,
+            "transform": {
+              "position": [
+                0.0,
+                1.6,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "components": [
+              {
+                "type": "CameraComponent",
+                "orthographic": false,
+                "orthoSize": 6.0,
+                "fovY": 75.0,
+                "near": 0.1,
+                "far": 200.0,
+                "clearColor": "0.030 0.045 0.075 1.0",
+                "primary": true
+              }
+            ],
+            "children": [
+              {
+                "name": "WeaponRig",
+                "kind": "Node",
+                "uid": "b1000000-0000-4000-8000-000000000050",
+                "active": true,
+                "transform": {
+                  "position": [
+                    0.32,
+                    -0.26,
+                    -0.66
+                  ],
+                  "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "scale": [
+                    0.58,
+                    0.58,
+                    0.58
+                  ]
+                },
+                "components": [],
+                "children": [
+                  {
+                    "name": "GunBody",
+                    "kind": "Node",
+                    "uid": "b1000000-0000-4000-8000-00000000004a",
+                    "active": true,
+                    "transform": {
+                      "position": [
+                        0.0,
+                        0.0,
+                        0.0
+                      ],
+                      "rotation": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "scale": [
+                        0.1,
+                        0.115,
+                        0.44
+                      ]
+                    },
+                    "components": [
+                      {
+                        "type": "MeshComponent",
+                        "mesh": "assets/models/cube.obj",
+                        "color": [
+                          0.1,
+                          0.12,
+                          0.17,
+                          1.0
+                        ],
+                        "visible": true
+                      },
+                      {
+                        "type": "MaterialComponent",
+                        "material": "",
+                        "shader": "",
+                        "albedoTint": [
+                          1.0,
+                          1.0,
+                          1.0,
+                          1.0
+                        ],
+                        "tiling": [
+                          1.0,
+                          1.0
+                        ],
+                        "uvOffset": [
+                          0.0,
+                          0.0
+                        ],
+                        "metallic": 0.85,
+                        "roughness": 0.3,
+                        "emissive": 0.0,
+                        "albedoTexture": ""
+                      }
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "GunBarrel",
+                    "kind": "Node",
+                    "uid": "b1000000-0000-4000-8000-00000000004b",
+                    "active": true,
+                    "transform": {
+                      "position": [
+                        0.0,
+                        0.035,
+                        -0.4
+                      ],
+                      "rotation": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "scale": [
+                        0.04,
+                        0.04,
+                        0.46
+                      ]
+                    },
+                    "components": [
+                      {
+                        "type": "MeshComponent",
+                        "mesh": "assets/models/cube.obj",
+                        "color": [
+                          0.065,
+                          0.08,
+                          0.115,
+                          1.0
+                        ],
+                        "visible": true
+                      },
+                      {
+                        "type": "MaterialComponent",
+                        "material": "",
+                        "shader": "",
+                        "albedoTint": [
+                          1.0,
+                          1.0,
+                          1.0,
+                          1.0
+                        ],
+                        "tiling": [
+                          1.0,
+                          1.0
+                        ],
+                        "uvOffset": [
+                          0.0,
+                          0.0
+                        ],
+                        "metallic": 0.9,
+                        "roughness": 0.22,
+                        "emissive": 0.0,
+                        "albedoTexture": ""
+                      }
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "GunRail",
+                    "kind": "Node",
+                    "uid": "b1000000-0000-4000-8000-00000000004c",
+                    "active": true,
+                    "transform": {
+                      "position": [
+                        0.0,
+                        0.082,
+                        -0.04
+                      ],
+                      "rotation": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "scale": [
+                        0.055,
+                        0.02,
+                        0.3
+                      ]
+                    },
+                    "components": [
+                      {
+                        "type": "MeshComponent",
+                        "mesh": "assets/models/cube.obj",
+                        "color": [
+                          0.12,
+                          0.82,
+                          1.0,
+                          1.0
+                        ],
+                        "visible": true
+                      },
+                      {
+                        "type": "MaterialComponent",
+                        "material": "",
+                        "shader": "",
+                        "albedoTint": [
+                          1.0,
+                          1.0,
+                          1.0,
+                          1.0
+                        ],
+                        "tiling": [
+                          1.0,
+                          1.0
+                        ],
+                        "uvOffset": [
+                          0.0,
+                          0.0
+                        ],
+                        "metallic": 0.2,
+                        "roughness": 0.3,
+                        "emissive": 2.0,
+                        "albedoTexture": ""
+                      }
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "GunAccent",
+                    "kind": "Node",
+                    "uid": "b1000000-0000-4000-8000-00000000004d",
+                    "active": true,
+                    "transform": {
+                      "position": [
+                        0.0,
+                        -0.015,
+                        0.075
+                      ],
+                      "rotation": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "scale": [
+                        0.104,
+                        0.03,
+                        0.1
+                      ]
+                    },
+                    "components": [
+                      {
+                        "type": "MeshComponent",
+                        "mesh": "assets/models/cube.obj",
+                        "color": [
+                          1.0,
+                          0.28,
+                          0.72,
+                          1.0
+                        ],
+                        "visible": true
+                      },
+                      {
+                        "type": "MaterialComponent",
+                        "material": "",
+                        "shader": "",
+                        "albedoTint": [
+                          1.0,
+                          1.0,
+                          1.0,
+                          1.0
+                        ],
+                        "tiling": [
+                          1.0,
+                          1.0
+                        ],
+                        "uvOffset": [
+                          0.0,
+                          0.0
+                        ],
+                        "metallic": 0.2,
+                        "roughness": 0.35,
+                        "emissive": 1.6,
+                        "albedoTexture": ""
+                      }
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "GunGrip",
+                    "kind": "Node",
+                    "uid": "b1000000-0000-4000-8000-00000000004e",
+                    "active": true,
+                    "transform": {
+                      "position": [
+                        0.0,
+                        -0.13,
+                        0.14
+                      ],
+                      "rotation": [
+                        16.0,
+                        0.0,
+                        0.0
+                      ],
+                      "scale": [
+                        0.075,
+                        0.17,
+                        0.1
+                      ]
+                    },
+                    "components": [
+                      {
+                        "type": "MeshComponent",
+                        "mesh": "assets/models/cube.obj",
+                        "color": [
+                          0.065,
+                          0.08,
+                          0.115,
+                          1.0
+                        ],
+                        "visible": true
+                      },
+                      {
+                        "type": "MaterialComponent",
+                        "material": "",
+                        "shader": "",
+                        "albedoTint": [
+                          1.0,
+                          1.0,
+                          1.0,
+                          1.0
+                        ],
+                        "tiling": [
+                          1.0,
+                          1.0
+                        ],
+                        "uvOffset": [
+                          0.0,
+                          0.0
+                        ],
+                        "metallic": 0.5,
+                        "roughness": 0.5,
+                        "emissive": 0.0,
+                        "albedoTexture": ""
+                      }
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "MuzzleFlash",
+                    "kind": "Node",
+                    "uid": "b1000000-0000-4000-8000-00000000004f",
+                    "active": false,
+                    "transform": {
+                      "position": [
+                        0.0,
+                        0.035,
+                        -0.66
+                      ],
+                      "rotation": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "scale": [
+                        0.16,
+                        0.16,
+                        0.05
+                      ]
+                    },
+                    "components": [
+                      {
+                        "type": "MeshComponent",
+                        "mesh": "assets/models/cube.obj",
+                        "color": [
+                          1.0,
+                          0.86,
+                          0.48,
+                          1.0
+                        ],
+                        "visible": true
+                      },
+                      {
+                        "type": "MaterialComponent",
+                        "material": "",
+                        "shader": "",
+                        "albedoTint": [
+                          1.0,
+                          1.0,
+                          1.0,
+                          1.0
+                        ],
+                        "tiling": [
+                          1.0,
+                          1.0
+                        ],
+                        "uvOffset": [
+                          0.0,
+                          0.0
+                        ],
+                        "metallic": 0.0,
+                        "roughness": 1.0,
+                        "emissive": 3.5,
+                        "albedoTexture": ""
+                      }
+                    ],
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Skyline1",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000051",
+        "active": true,
+        "transform": {
+          "position": [
+            -24.0,
+            6.5,
+            -38.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            4.2,
+            13.0,
+            4.2
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.18,
+              0.21,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline1Cap",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000052",
+        "active": true,
+        "transform": {
+          "position": [
+            -24.0,
+            13.16,
+            -38.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            3.8640000000000003,
+            0.28,
+            3.8640000000000003
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 2.4,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline2",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000053",
+        "active": true,
+        "transform": {
+          "position": [
+            -17.0,
+            9.5,
+            -42.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            3.4,
+            19.0,
+            3.4
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.18,
+              0.21,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline2Cap",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000054",
+        "active": true,
+        "transform": {
+          "position": [
+            -17.0,
+            19.16,
+            -42.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            3.128,
+            0.28,
+            3.128
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 2.4,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline3",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000055",
+        "active": true,
+        "transform": {
+          "position": [
+            -10.0,
+            12.0,
+            -44.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            4.6,
+            24.0,
+            4.6
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.18,
+              0.21,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline3Cap",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000056",
+        "active": true,
+        "transform": {
+          "position": [
+            -10.0,
+            24.16,
+            -44.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            4.232,
+            0.28,
+            4.232
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 2.4,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline4",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000057",
+        "active": true,
+        "transform": {
+          "position": [
+            -3.0,
+            8.0,
+            -36.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            3.8,
+            16.0,
+            3.8
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.18,
+              0.21,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline4Cap",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000058",
+        "active": true,
+        "transform": {
+          "position": [
+            -3.0,
+            16.16,
+            -36.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            3.496,
+            0.28,
+            3.496
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 2.4,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline5",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000059",
+        "active": true,
+        "transform": {
+          "position": [
+            3.5,
+            14.0,
+            -46.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            5.0,
+            28.0,
+            5.0
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.18,
+              0.21,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline5Cap",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000005a",
+        "active": true,
+        "transform": {
+          "position": [
+            3.5,
+            28.16,
+            -46.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            4.6000000000000005,
+            0.28,
+            4.6000000000000005
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 2.4,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline6",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000005b",
+        "active": true,
+        "transform": {
+          "position": [
+            10.0,
+            9.0,
+            -38.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            3.6,
+            18.0,
+            3.6
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.18,
+              0.21,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline6Cap",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000005c",
+        "active": true,
+        "transform": {
+          "position": [
+            10.0,
+            18.16,
+            -38.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            3.3120000000000003,
+            0.28,
+            3.3120000000000003
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 2.4,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline7",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000005d",
+        "active": true,
+        "transform": {
+          "position": [
+            16.5,
+            11.0,
+            -43.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            4.4,
+            22.0,
+            4.4
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.18,
+              0.21,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline7Cap",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000005e",
+        "active": true,
+        "transform": {
+          "position": [
+            16.5,
+            22.16,
+            -43.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            4.048000000000001,
+            0.28,
+            4.048000000000001
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 2.4,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline8",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-00000000005f",
+        "active": true,
+        "transform": {
+          "position": [
+            23.0,
+            6.0,
+            -36.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            3.4,
+            12.0,
+            3.4
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.18,
+              0.21,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline8Cap",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000060",
+        "active": true,
+        "transform": {
+          "position": [
+            23.0,
+            12.16,
+            -36.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            3.128,
+            0.28,
+            3.128
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 2.4,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline9",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000061",
+        "active": true,
+        "transform": {
+          "position": [
+            -30.0,
+            4.5,
+            -33.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            3.0,
+            9.0,
+            3.0
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.18,
+              0.21,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline9Cap",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000062",
+        "active": true,
+        "transform": {
+          "position": [
+            -30.0,
+            9.16,
+            -33.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            2.7600000000000002,
+            0.28,
+            2.7600000000000002
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 2.4,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline10",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000063",
+        "active": true,
+        "transform": {
+          "position": [
+            29.0,
+            7.5,
+            -40.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            4.0,
+            15.0,
+            4.0
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.18,
+              0.21,
+              0.34,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "emissive": 0.0,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline10Cap",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000064",
+        "active": true,
+        "transform": {
+          "position": [
+            29.0,
+            15.16,
+            -40.0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            3.68,
+            0.28,
+            3.68
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 2.4,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline3Seam",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000065",
+        "active": true,
+        "transform": {
+          "position": [
+            -11.656,
+            11.52,
+            -41.64
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.14,
+            13.919999999999998,
+            0.08
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.7,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline4Seam",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000066",
+        "active": true,
+        "transform": {
+          "position": [
+            -4.368,
+            7.68,
+            -34.04
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.14,
+            9.28,
+            0.08
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1.0,
+              0.28,
+              0.72,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.7,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline5Seam",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000067",
+        "active": true,
+        "transform": {
+          "position": [
+            1.7000000000000002,
+            13.44,
+            -43.44
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.14,
+            16.24,
+            0.08
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.7,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Skyline6Seam",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000068",
+        "active": true,
+        "transform": {
+          "position": [
+            8.704,
+            8.64,
+            -36.14
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.14,
+            10.44,
+            0.08
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.12,
+              0.82,
+              1.0,
+              1.0
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "tiling": [
+              1.0,
+              1.0
+            ],
+            "uvOffset": [
+              0.0,
+              0.0
+            ],
+            "metallic": 0.0,
+            "roughness": 0.4,
+            "emissive": 1.7,
+            "albedoTexture": ""
           }
         ],
         "children": []

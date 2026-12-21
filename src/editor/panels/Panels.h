@@ -1,6 +1,7 @@
 #pragma once
 
 #include "editor/shell/EditorContext.h"
+#include "math/Math.h"
 
 namespace ge::editor {
 
@@ -14,6 +15,16 @@ void DrawDebuggerPanel(EditorContext& ctx);
 void DrawResourcePanel(EditorContext& ctx);
 void DrawSearchPanel(EditorContext& ctx);
 void DrawScene3DViewport(EditorContext& ctx);
+
+// Starts inline renaming of the selected scene-tree node (bound to F2 / context menu).
+void BeginSceneTreeRename(EditorContext& ctx);
+// Instantiates a dropped .geprefab / .gescene asset under `parent` (nullptr = scene root).
+// When placeAtWorld is true the new node is moved to worldPos (2D viewport drop).
+Node* InstantiateDroppedAsset(EditorContext& ctx, const std::string& rel, Node* parent,
+                             bool placeAtWorld, const Vec2& worldPos);
+// Editor settings window (UI scale, light theme, shortcut rebinding) and crash recovery dialog.
+void DrawEditorSettingsWindow(EditorContext& ctx);
+void DrawRecoveryDialog(EditorContext& ctx);
 
 // Floating windows opened from the Help/File menus.
 void DrawShortcutsWindow(EditorContext& ctx);

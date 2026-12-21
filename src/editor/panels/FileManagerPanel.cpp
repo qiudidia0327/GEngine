@@ -1,11 +1,14 @@
 #include "editor/panels/Panels.h"
 
+#include "audio/AudioSystem.h"
 #include "editor/i18n/I18n.h"
 #include "editor/theme/GodotTheme.h"
 #include "editor/ui/Widgets.h"
 #include "platform/Desktop.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
+#include "resource/Resource.h"
+#include "resource/ResourceManager.h"
 
 #include "imgui.h"
 
@@ -243,6 +246,34 @@ const FileEntry* FindEntry(const FileManagerState& st, const std::string& rel) {
     return nullptr;
 }
 
+bool IsImageExt(const std::string& ext) {
+    return ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" || ext == ".tga";
+}
+
+bool IsAudioExt(const std::string& ext) {
+    return ext == ".ogg" || ext == ".wav" || ext == ".mp3" || ext == ".flac";
+}
+
+// Down-samples a decoded RGBA8 texture into a small grid of opaque colors for preview.
+void BuildThumb(const std::string& rel, std::vector<uint32_t>& out) {
+    out.clear();
+    constexpr int kSize = 28;
+    ResourceHandle<TextureData> tex = ResourceManager::Get().LoadOrNull<TextureData>(rel);
+    if (!tex || tex->width <= 0 || tex->height <= 0) return;
+    const size_t need = static_cast<size_t>(tex->width) * static_cast<size_t>(tex->height) * 4u;
+    if (tex->pixels.size() < need) return;
+    out.resize(static_cast<size_t>(kSize) * kSize);
+    for (int y = 0; y < kSize; ++y) {
+        const int sy = std::min(tex->height - 1, (y * tex->height) / kSize);
+        for (int x = 0; x < kSize; ++x) {
+            const int sx = std::min(tex->width - 1, (x * tex->width) / kSize);
+            const uint8_t* p = &tex->pixels[(static_cast<size_t>(sy) * tex->width + sx) * 4u];
+            out[static_cast<size_t>(y) * kSize + x] =
+                IM_COL32(p[0], p[1], p[2], 255);
+        }
+    }
+}
+
 } // namespace
 
 void DrawFileManagerPanel(EditorContext& ctx) {
@@ -377,6 +408,14 @@ void DrawFileManagerPanel(EditorContext& ctx) {
             const bool isSelected = (e.rel == st.selectedRel);
             const bool activated = ImGui::InvisibleButton("##fm_row", ImVec2(listW, rowH));
             const bool hovered = ImGui::IsItemHovered();
+            // Draggable source: scene / prefab assets can be dropped onto the scene tree or viewport.
+            if (!e.isDir && (e.ext == ".geprefab" || e.ext == ".gescene")) {
+                if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)) {
+                    ImGui::SetDragDropPayload("GE_ASSET_PATH", e.rel.c_str(), e.rel.size() + 1);
+                    ImGui::TextUnformatted(e.name.c_str());
+                    ImGui::EndDragDropSource();
+                }
+            }
             if (hovered) ImGui::SetTooltip("%s", e.rel.c_str());
             const ImVec2 p2(p.x + listW, p.y + rowH);
             if (isSelected) {
@@ -470,14 +509,42 @@ void DrawFileManagerPanel(EditorContext& ctx) {
             const Icon icon = IconForEntry(*sel, iconColor);
             ImDrawList* dl = ImGui::GetWindowDrawList();
             const ImVec2 p = ImGui::GetCursorScreenPos();
-            const float box = 44.0f * u;
+            const bool isImage = !sel->isDir && IsImageExt(sel->ext);
+            const bool isAudio = !sel->isDir && IsAudioExt(sel->ext);
+            const float box = isImage ? 104.0f * u : 44.0f * u;
             dl->AddRectFilled(p, ImVec2(p.x + box, p.y + box),
                               ColorU32(ImVec4(GodotTheme::PanelHeaderColor().x,
                                               GodotTheme::PanelHeaderColor().y,
                                               GodotTheme::PanelHeaderColor().z, 0.9f)),
                               10.0f * u);
-            DrawIcon(dl, icon, ImVec2(p.x + box * 0.5f, p.y + box * 0.5f), 24.0f * u,
-                     ColorU32(iconColor));
+            if (isImage) {
+                static std::string s_thumbKey;
+                static std::vector<uint32_t> s_thumb;
+                const std::string key = sel->rel + "|" + std::to_string(sel->modifiedMs);
+                if (key != s_thumbKey) {
+                    s_thumbKey = key;
+                    BuildThumb(sel->rel, s_thumb);
+                }
+                if (!s_thumb.empty()) {
+                    constexpr int kSize = 28;
+                    const float pad = 6.0f * u;
+                    const float inner = box - pad * 2.0f;
+                    const float cell = inner / static_cast<float>(kSize);
+                    for (int y = 0; y < kSize; ++y) {
+                        for (int x = 0; x < kSize; ++x) {
+                            const uint32_t col = s_thumb[static_cast<size_t>(y) * kSize + x];
+                            const ImVec2 a(p.x + pad + x * cell, p.y + pad + y * cell);
+                            dl->AddRectFilled(a, ImVec2(a.x + cell + 0.5f, a.y + cell + 0.5f), col);
+                        }
+                    }
+                } else {
+                    DrawIcon(dl, icon, ImVec2(p.x + box * 0.5f, p.y + box * 0.5f), 30.0f * u,
+                             ColorU32(iconColor));
+                }
+            } else {
+                DrawIcon(dl, icon, ImVec2(p.x + box * 0.5f, p.y + box * 0.5f), 24.0f * u,
+                         ColorU32(iconColor));
+            }
             ImGui::Dummy(ImVec2(box, box));
             ImGui::SameLine();
             ImGui::BeginGroup();
@@ -510,6 +577,38 @@ void DrawFileManagerPanel(EditorContext& ctx) {
                                    false, true)) {
                     if (ctx.openBlueprintFile(sel->rel)) {
                         st.message = std::string(tr("fm.opened_blueprint")) + ": " + sel->rel;
+                    }
+                }
+            }
+            if (isAudio) {
+                static uint64_t s_previewHandle = 0;
+                static std::string s_previewRel;
+                const bool previewing =
+                    s_previewHandle != 0 && s_previewRel == sel->rel &&
+                    AudioSystem::Get().IsPlaying(s_previewHandle);
+                if (IconTextButton("fm_preview_audio",
+                                   previewing ? Icon::Stop : Icon::Play,
+                                   tr(previewing ? "fm.stop_audio" : "fm.play_audio").c_str(),
+                                   ImVec2(fullW, 30.0f * u), false, !previewing)) {
+                    AudioSystem& audio = AudioSystem::Get();
+                    if (previewing) {
+                        audio.Stop(s_previewHandle);
+                        s_previewHandle = 0;
+                    } else {
+                        if (s_previewHandle != 0) audio.Stop(s_previewHandle);
+                        if (!audio.IsInitialized()) audio.Initialize(false);
+                        ResourceHandle<AudioData> clip =
+                            ResourceManager::Get().LoadOrNull<AudioData>(sel->rel);
+                        if (clip) {
+                            s_previewHandle = audio.Play(*clip, false, 1.0f);
+                            s_previewRel = sel->rel;
+                            if (s_previewHandle == 0) {
+                                st.message = tr("fm.preview_failed");
+                            }
+                        } else {
+                            s_previewHandle = 0;
+                            st.message = tr("fm.preview_failed");
+                        }
                     }
                 }
             }

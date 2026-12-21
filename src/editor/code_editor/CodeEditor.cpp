@@ -8,11 +8,17 @@
 #include "platform/FileSystem.h"
 #include "scripting/LuaVM.h"
 
+#if defined(GE_ENABLE_AI) && GE_ENABLE_AI
+#include "ai/AiRuntime.h"
+#include "editor/code_editor/InlineAi.h"
+#endif
+
 #include "imgui.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <cstdlib>
 
 namespace ge::editor {
 
@@ -332,6 +338,36 @@ void CodeEditor::SuppressInputThisFrame() {
     if (ImGui::GetCurrentContext() != nullptr) m_suppressInputFrame = ImGui::GetFrameCount();
 }
 
+void CodeEditor::ApplyAiReplacement(const std::string& newText) {
+    // Goes through ReplaceBufferText -> onProgrammaticEdit, so the shared undo stack
+    // records the change and Ctrl+Z restores the previous checkpoint.
+    ReplaceBufferText(newText, "Inline AI");
+}
+
+void CodeEditor::OpenInlineAi(bool demo) {
+#if defined(GE_ENABLE_AI) && GE_ENABLE_AI
+    SyncFromWidget();
+    InlineAiRequest request;
+    request.file = m_buffer.path;
+    request.language = m_buffer.isLua ? "lua" : "text";
+    const TextEditor::Coordinates cursor = m_editor.GetCursorPosition();
+    request.targetLine = cursor.mLine;
+    request.lineText = m_editor.GetCurrentLineText();
+    const std::string selected = m_editor.GetSelectedText();
+    request.hasSelection = !selected.empty();
+    request.selectionText = selected;
+    request.originalText = m_buffer.text;
+    request.beforeLines = ExtractContextLines(m_buffer.text, cursor.mLine, 3, true);
+    request.afterLines = ExtractContextLines(m_buffer.text, cursor.mLine, 3, false);
+    request.selectionOffset = LineColumnToOffset(m_buffer.text, cursor.mLine, cursor.mColumn);
+    if (!m_inlineAi) m_inlineAi = std::make_unique<InlineAiSession>();
+    if (demo) m_inlineAi->OpenDemo(request);
+    else m_inlineAi->Open(request);
+#else
+    (void)demo;
+#endif
+}
+
 bool CodeEditor::FindNext(const std::string& needle, bool caseSensitive) {
     if (needle.empty()) return false;
     const TextEditor::Coordinates cur = m_editor.GetCursorPosition();
@@ -519,9 +555,24 @@ void CodeEditor::DrawCompletionPopup(const ImVec2& editorOrigin) {
 }
 
 void CodeEditor::DrawContent(EditorContext& ctx) {
-    (void)ctx;
     const int frame = ImGui::GetFrameCount();
     bool swallowKeys = (m_suppressInputFrame == frame);
+
+#if defined(GE_ENABLE_AI) && GE_ENABLE_AI
+    // Ctrl+K / Ctrl+I opens the inline AI box (Ctrl+K is the documented shortcut).
+    const bool inlineIdle = !m_inlineAi || m_inlineAi->State() == InlineAiState::Idle;
+    if (inlineIdle && ImGui::GetIO().KeyCtrl &&
+        (ImGui::IsKeyPressed(ImGuiKey_K) || ImGui::IsKeyPressed(ImGuiKey_I))) {
+        OpenInlineAi(false);
+        swallowKeys = true;
+    }
+    // Screenshot/demo hook: GE_DEMO_INLINE_AI=1 shows a canned preview on first draw.
+    static bool s_demoTried = false;
+    if (!s_demoTried && std::getenv("GE_DEMO_INLINE_AI") != nullptr) {
+        s_demoTried = true;
+        OpenInlineAi(true);
+    }
+#endif
 
     if (m_completionOpen) {
         if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) {
@@ -561,6 +612,25 @@ void CodeEditor::DrawContent(EditorContext& ctx) {
     if (m_completionOpen && !m_completion.items.empty()) {
         DrawCompletionPopup(origin);
     }
+
+#if defined(GE_ENABLE_AI) && GE_ENABLE_AI
+    if (m_inlineAi) {
+        if (m_inlineAi->State() == InlineAiState::Idle) {
+            m_inlineAi.reset();
+        } else {
+            if (ctx.aiRuntime) {
+                ai::AiRuntime* runtime = ctx.aiRuntime;
+                m_inlineAi->SetRequester(
+                    [runtime](const std::string& instruction, const ai::InlineEditContext& context,
+                              std::function<void(const ai::InlineEditResult&)> done) {
+                        runtime->RequestInlineEdit(instruction, context, std::move(done));
+                    });
+                m_inlineAi->SetCanceller([runtime]() { runtime->CancelInlineEdit(); });
+            }
+            m_inlineAi->Draw(*this, ctx, origin);
+        }
+    }
+#endif
 
     ImGui::Separator();
     const TextEditor::Coordinates pos = m_editor.GetCursorPosition();

@@ -323,3 +323,36 @@ GE_TEST(resource, hot_reload_editor_only) {
     rm.Shutdown();
     GE_CHECK(fs::RemoveDirectoryRecursive(dir));
 }
+
+GE_TEST(resource, pixel_art_nearest_filter) {
+    const std::string dir = MakeResTempDir();
+    WritePng("pixel_atlas.png", 8, 8, 255, 0, 255);
+    WritePng("smooth_tex.png", 8, 8, 10, 20, 30);
+
+    ResourceManager& rm = ResourceManager::Get();
+    rm.Shutdown();
+    rm.Initialize(dir);
+
+    // Pixel-art naming convention selects nearest-neighbour sampling so hard pixel edges do not
+    // get blurred by bilinear filtering.
+    ResourceHandle<TextureData> pixel = rm.Load<TextureData>("pixel_atlas.png");
+    ResourceHandle<TextureData> smooth = rm.Load<TextureData>("smooth_tex.png");
+    GE_CHECK(pixel.IsValid());
+    GE_CHECK(smooth.IsValid());
+    GE_CHECK(pixel->nearestFilter);
+    GE_CHECK_FALSE(smooth->nearestFilter);
+
+    // Hot-reload / CopyDataFrom must preserve the sampling flag.
+    TextureData fresh("pixel_atlas.png");
+    fresh.nearestFilter = true;
+    fresh.width = 4;
+    fresh.height = 4;
+    fresh.pixels.assign(4 * 4 * 4, 255);
+    GE_CHECK(smooth->CopyDataFrom(fresh));
+    GE_CHECK(smooth->nearestFilter);
+
+    pixel.Reset();
+    smooth.Reset();
+    rm.Shutdown();
+    GE_CHECK(fs::RemoveDirectoryRecursive(dir));
+}

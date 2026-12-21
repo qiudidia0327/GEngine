@@ -56,6 +56,28 @@ GE_TEST(render3d, frustum_culling_and_camera_math) {
     GE_CHECK_NEAR(clip2.x / clip2.w, 0.0f, 1e-4f);
 }
 
+GE_TEST(render3d, orthographic_projection_detection) {
+    // Regression: 2D orthographic cameras must be distinguishable so the 3D gradient sky
+    // is not drawn over the camera clearColor.
+    const Mat4 persp = SceneRenderer::BuildPerspective(60.0f, 16.0f / 9.0f, 0.1f, 100.0f);
+    GE_CHECK_FALSE(SceneRenderer::IsOrthographicProjection(persp));
+    const Mat4 ortho = Mat4::Ortho(-6.3f, 6.3f, -3.55f, 3.55f, 0.1f, 100.0f);
+    GE_CHECK(SceneRenderer::IsOrthographicProjection(ortho));
+
+    Scene scene("OrthoCamScene");
+    Node* camNode = scene.CreateNode("Camera2D");
+    auto* cam = camNode->AddComponent(std::make_unique<CameraComponent>());
+    cam->orthographic = true;
+    cam->orthoSize = 3.55f;
+    cam->primary = true;
+    camNode->SetPosition(Vec3{0.0f, 0.0f, 10.0f});
+    Mat4 v;
+    Mat4 p;
+    Vec4 clear;
+    GE_CHECK(SceneRenderer::ComputeSceneCamera(scene, 16.0f / 9.0f, v, p, clear));
+    GE_CHECK(SceneRenderer::IsOrthographicProjection(p));
+}
+
 GE_TEST(render3d, light_and_material_components_json) {
     ComponentRegistry& reg = ComponentRegistry::Get();
     GE_CHECK(reg.Has("LightComponent"));

@@ -1,0 +1,16 @@
+{
+  "ui.menu.workspace": "Workspaces",
+  "ui.toolbar.more": "More workspaces",
+  "ui.placeholder.hint": "This workspace editor is not installed or still loading. Make sure its module is enabled.",
+  "ui.placeholder.sheet": "Event Sheet workspace",
+  "ui.placeholder.animation": "Animation editor",
+  "ui.placeholder.audio": "Audio Lab",
+  "ui.placeholder.tilemap": "TileMap editor",
+  "ui.welcome.quick_title": "Quick Start Workspaces",
+  "ui.welcome.quick_anim_desc": "Keyframes, timeline and sprite animation",
+  "ui.welcome.quick_audio_desc": "Wave synthesis, envelopes and WAV export",
+  "ui.welcome.quick_tilemap_desc": "Tiles, brushes, layers and collision",
+  "ui.reset_layout_confirm": "Reset the docking layout to defaults? Your current custom panel arrangement will be replaced.",
+  "ui.common.confirm": "Confirm",
+  "ui.common.cancel": "Cancel"
+}

@@ -4,6 +4,16 @@
 cmake-build-*/
 /out/
 /templates/*/dist/
+/dist/
+
+# ---- Example game sources only (built games / verification captures stay local) ----
+/projects/*
+!/projects/PixelRogue/
+!/projects/AetherBreach/
+/projects/*/dist/
+/projects/*/build_verify/
+/projects/*/tools/
+/projects/*/.mcp/
 
 # ---- Local portable toolchain (not part of repo) ----
 .toolchain/
@@ -23,10 +33,29 @@ agent_bridge_token
 imgui.ini
 user_settings.json
 *.user
-/projects/
 .vs/
 .vscode/
 .idea/
+.qoder/
+.autosave/
+.tools/
+.mcp.json
+editor_layout.ini
+
+# ---- Large local media / render scratch (scripts and web assets are tracked) ----
+/website/_check/
+/promo/audio/
+/promo/previews/
+/promo/segments/
+/promo/check/
+/promo/logs/
+/promo/frames/
+/promo/assets/
+/promo/*.mp4
+
+# ---- Python caches ----
+__pycache__/
+*.pyc
 
 # ---- OS / misc ----
 Thumbs.db

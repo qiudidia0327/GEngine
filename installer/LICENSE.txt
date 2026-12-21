@@ -1,0 +1,64 @@
+GEngine 4.0.0 - License & Installation Notes
+=============================================
+
+GEngine - "游戏引擎，难点消失"
+Copyright (c) 2026 GEngine contributors
+
+MIT License
+-----------
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+第三方组件 / Third-party components
+-----------------------------------
+
+GEngine 使用了以下开源组件，其版权与许可归各自作者所有（详见安装目录下
+THIRD_PARTY_NOTICES.md 以及各组件自带的许可文件）：
+
+- SDL2 2.30.12 (zlib)
+- Dear ImGui v1.91.5-docking (MIT)
+- ImGuiColorTextEdit (MIT)
+- Lua 5.4.7 (MIT) / sol2 v3.3.0 (MIT)
+- Box2D v2.4.1 (MIT)
+- nlohmann/json v3.11.3 (MIT)
+- stb_image / stb_image_write (Public Domain / MIT)
+- tinyobjloader v1.0.6 (MIT)
+- miniaudio 0.11.21 (Public Domain / MIT-0)
+- cpp-httplib v0.18.3 (MIT)
+- MinGW-w64 运行时 DLL：libgcc_s_seh-1.dll、libstdc++-6.dll、libwinpthread-1.dll
+  (GPL with GCC Runtime Library Exception / MIT)
+- 可选捆绑 Python 3.12.10 Embedded (PSF License；许可全文见安装目录
+  python\LICENSE.txt)
+
+
+安装说明
+--------
+
+1. 安装程序默认按当前用户安装到 %LOCALAPPDATA%\Programs\GEngine，无需管理员权限。
+2. 安装完成后可在开始菜单或桌面快捷方式启动 GEngine 编辑器。
+3. MCP 组件：安装向导会调用安装目录中的 scripts\install_mcp.ps1 生成 .mcp.json
+   （stdio MCP 配置）。如系统未安装 Python，安装程序会优先使用捆绑的 Python 3.12
+   Embedded（勾选“捆绑 Python”组件即可）；安装后也可随时双击安装目录中的
+   “安装MCP.bat”重新生成配置。
+4. “启动MCP服务.bat”会在 127.0.0.1:8765 启动 MCP HTTP 服务，浏览器访问
+   http://127.0.0.1:8765/health 可检查状态；“停止MCP服务.bat”用于停止服务。
+5. 引擎目录可整体移动到其他位置。移动后在新位置双击“安装MCP.bat”即可重新生成
+   指向新位置的 .mcp.json，无需手动改路径。
+6. 通过“设置 → 应用”或开始菜单中的卸载快捷方式可完整卸载 GEngine。

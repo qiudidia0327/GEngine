@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "ge-engine": {
+      "command": "python",
+      "args": [
+        "D:\\Path\\To\\GEngine\\tools\\mcp\\ge_mcp.py"
+      ]
+    }
+  }
+}

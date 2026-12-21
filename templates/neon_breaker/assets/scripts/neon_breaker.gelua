@@ -1,0 +1,625 @@
+-- ============================================================================================
+--  NEON BREAKER  --  3D neon brick breaker (GEngine sample game, Lua gameplay controller)
+--
+--  Controls
+--    A / D  or  Left / Right : move the paddle
+--    Space                   : launch the ball
+--    R                       : restart
+--  If no key is touched for 2.5 seconds the built-in autopilot takes over and plays a demo
+--  round by itself (HUD switches to "AUTO DEMO"); touch a key to take control back.
+--
+--  The playfield lies on the XZ plane at y = 1.1 (the camera looks at it from +Z / +Y).
+--  Every layout constant below matches tools/gen_scene.py which builds main.gescene.
+-- ============================================================================================
+
+local BRICK_ROWS = 4
+local BRICK_COLS = 9
+local ROW_Z = {-13.0, -11.0, -9.0, -7.0}
+local COL_X = {}
+for c = 0, BRICK_COLS - 1 do
+  COL_X[c + 1] = -10.4 + 2.6 * c
+end
+
+local WALL_X = 12.75          -- inner face of the left/right neon rails
+local BACK_Z = -15.95         -- inner face of the back rail
+local DANGER_Z = 11.0         -- past this line the ball is lost
+local PADDLE_Z = 9.0
+local PADDLE_HALF = 2.2
+local BALL_Y = 1.1
+local BALL_R = 0.3
+local BRICK_HW = 1.075 + BALL_R
+local BRICK_HD = 0.625 + BALL_R
+local TRAIL_N = 12
+local DEBRIS_N = 18
+local AUTOPILOT_DELAY = 1.4
+
+local CAM_X, CAM_Y, CAM_Z, CAM_PITCH = 0.0, 18.5, 22.5, -37.0
+
+local S = {}                  -- all mutable game state lives here
+local cam = nil
+local ballNode = nil
+local paddleNode = nil
+local bricks = {}             -- bricks[r][c] -> Node
+local trailNodes = {}
+local debrisNodes = {}
+local skyNodes = {}
+local skyBase = {}
+local audioOn = true
+
+local function clamp(v, lo, hi)
+  if v < lo then return lo end
+  if v > hi then return hi end
+  return v
+end
+
+-- Tiny deterministic PRNG (exact in doubles, no math.random needed).
+local function rnd()
+  S.seed = (S.seed * 75 + 74) % 65537
+  return S.seed / 65537.0
+end
+
+local function srnd()
+  return rnd() * 2.0 - 1.0
+end
+
+local function playSound(name, volume)
+  if not audioOn then return end
+  local h = ge.play_sound("assets/sounds/" .. name .. ".wav", false, volume or 1.0)
+  if h == 0 then audioOn = false end
+end
+
+local function baseSpeed(level)
+  return 14.6 + (level - 1) * 1.2
+end
+
+local function maxSpeed(level)
+  return math.min(24.0, 20.0 + (level - 1) * 0.8)
+end
+
+-- --------------------------------------------------------------------------- trail
+local function clearTrail()
+  for i = 1, TRAIL_N do
+    S.hx[i] = 0.0
+    S.hz[i] = 0.0
+    if trailNodes[i] ~= nil then trailNodes[i]:set_active(false) end
+  end
+  S.trailLen = 0
+end
+
+-- --------------------------------------------------------------------------- bricks
+local function reactivateBricks()
+  for r = 1, BRICK_ROWS do
+    for c = 1, BRICK_COLS do
+      if bricks[r][c] ~= nil then bricks[r][c]:set_active(true) end
+    end
+  end
+  S.bricksLeft = BRICK_ROWS * BRICK_COLS
+end
+
+-- --------------------------------------------------------------------------- ball / round
+local function resetBallOnPaddle()
+  S.bx = S.paddleX
+  S.bz = PADDLE_Z - 0.85
+  S.bvx = 0.0
+  S.bvz = 0.0
+  S.state = "ready"
+  S.readyTimer = 0.0
+  S.combo = 0
+  clearTrail()
+end
+
+local function startGame()
+  S.lives = 3
+  S.level = 1
+  S.score = 0
+  S.combo = 0
+  S.bestCombo = 0
+  S.launchCount = 0
+  S.paddleHits = 0
+  S.paddleX = 0.0
+  S.prevPaddleX = 0.0
+  S.flash = 0.0
+  S.shake = 0.0
+  S.speed = baseSpeed(1)
+  S.stateTimer = 0.0
+  reactivateBricks()
+  resetBallOnPaddle()
+  for i = 1, DEBRIS_N do
+    S.deb[i].life = 0.0
+    if debrisNodes[i] ~= nil then debrisNodes[i]:set_active(false) end
+  end
+  ge.log("NEON BREAKER round started")
+end
+
+local function launchBall()
+  local ang = (((S.launchCount * 37) % 23) - 11) * (math.pi / 180.0)
+  S.launchCount = S.launchCount + 1
+  S.bvx = math.sin(ang) * S.speed
+  S.bvz = -math.cos(ang) * S.speed
+  S.state = "playing"
+  playSound("launch", 0.55)
+end
+
+-- --------------------------------------------------------------------------- debris
+local function spawnDebris(x, z)
+  for k = 1, 3 do
+    local idx = (S.debCursor % DEBRIS_N) + 1
+    S.debCursor = S.debCursor + 1
+    local d = S.deb[idx]
+    local node = debrisNodes[idx]
+    if node ~= nil then
+      node:set_active(true)
+      local ox = srnd() * 0.7
+      local oz = srnd() * 0.5
+      node:set_position(x + ox, 1.05 + rnd() * 0.3, z + oz)
+      local sc = 0.22 + rnd() * 0.16
+      node:set_scale(sc, sc, sc)
+      d.life = 0.85 + rnd() * 0.35
+      d.vx = srnd() * 6.5 + S.bvx * 0.12
+      d.vy = 3.6 + rnd() * 4.2
+      d.vz = srnd() * 5.0 + S.bvz * 0.1
+      d.rx = srnd() * 360.0
+      d.ry = srnd() * 360.0
+      d.rz = srnd() * 360.0
+      d.sx = srnd() * 420.0
+      d.sy = srnd() * 420.0
+      d.sz = srnd() * 420.0
+    end
+  end
+end
+
+local function updateDebris(dt)
+  for i = 1, DEBRIS_N do
+    local d = S.deb[i]
+    if d.life > 0.0 then
+      d.life = d.life - dt
+      local node = debrisNodes[i]
+      if d.life <= 0.0 then
+        if node ~= nil then node:set_active(false) end
+      elseif node ~= nil then
+        local x, y, z = node:position()
+        local rx, ry, rz = node:rotation()
+        d.vy = d.vy - 17.0 * dt
+        x = x + d.vx * dt
+        y = y + d.vy * dt
+        z = z + d.vz * dt
+        if y < 0.16 and d.vy < 0.0 then
+          y = 0.16
+          d.vy = -d.vy * 0.42
+          d.vx = d.vx * 0.72
+          d.vz = d.vz * 0.72
+          d.sx = d.sx * 0.5
+          d.sy = d.sy * 0.5
+          d.sz = d.sz * 0.5
+        end
+        node:set_position(x, y, z)
+        node:set_rotation(rx + d.sx * dt, ry + d.sy * dt, rz + d.sz * dt)
+      end
+    end
+  end
+end
+
+-- --------------------------------------------------------------------------- collisions
+local function bounceFx(strength)
+  S.shake = math.min(0.45, S.shake + (strength or 0.03))
+  playSound("bounce", 0.3)
+end
+
+local function collideBricks()
+  for r = 1, BRICK_ROWS do
+    for c = 1, BRICK_COLS do
+      local br = bricks[r][c]
+      if br ~= nil and br:active() then
+        local dx = S.bx - COL_X[c]
+        local dz = S.bz - ROW_Z[r]
+        if math.abs(dx) < BRICK_HW and math.abs(dz) < BRICK_HD then
+          br:set_active(false)
+          S.bricksLeft = S.bricksLeft - 1
+          S.combo = S.combo + 1
+          if S.combo > S.bestCombo then S.bestCombo = S.combo end
+          local mult = math.min(6, 1 + math.floor((S.combo - 1) / 3))
+          S.score = S.score + 10 * mult
+          local ox = BRICK_HW - math.abs(dx)
+          local oz = BRICK_HD - math.abs(dz)
+          if ox < oz then
+            if dx < 0.0 then
+              S.bvx = -math.abs(S.bvx)
+              S.bx = COL_X[c] - BRICK_HW
+            else
+              S.bvx = math.abs(S.bvx)
+              S.bx = COL_X[c] + BRICK_HW
+            end
+          else
+            if dz < 0.0 then
+              S.bvz = -math.abs(S.bvz)
+              S.bz = ROW_Z[r] - BRICK_HD
+            else
+              S.bvz = math.abs(S.bvz)
+              S.bz = ROW_Z[r] + BRICK_HD
+            end
+          end
+          spawnDebris(COL_X[c], ROW_Z[r])
+          S.shake = math.min(0.55, S.shake + 0.1)
+          playSound("brick", 0.5)
+          if S.bricksLeft <= 0 then
+            S.state = "levelclear"
+            S.stateTimer = 0.0
+            clearTrail()
+            playSound("level", 0.7)
+          end
+          return
+        end
+      end
+    end
+  end
+end
+
+local function collidePaddle()
+  if S.bvz > 0.0 and S.bz + BALL_R >= PADDLE_Z - 0.55 and S.bz <= PADDLE_Z + 0.95 then
+    local dx = S.bx - S.paddleX
+    if math.abs(dx) <= PADDLE_HALF + 0.18 then
+      local off = clamp(dx / PADDLE_HALF, -1.0, 1.0)
+      S.speed = math.min(maxSpeed(S.level), S.speed * 1.035)
+      local pvel = (S.paddleX - S.prevPaddleX) / math.max(S.lastDt, 0.001)
+      local ang = off * 1.0  -- up to ~57 degrees away from straight
+      local vx = math.sin(ang) * S.speed + pvel * 0.14
+      local vz = -math.cos(ang) * S.speed
+      local sp = math.sqrt(vx * vx + vz * vz)
+      if sp > 0.001 then
+        vx = vx * (S.speed / sp)
+        vz = vz * (S.speed / sp)
+      end
+      -- Never let the rebound become too shallow to come back down.
+      if vz > -0.42 * S.speed then
+        vz = -0.42 * S.speed
+        local rem = S.speed * S.speed - vz * vz
+        if rem < 0.0 then rem = 0.0 end
+        local mag = math.sqrt(rem)
+        if vx < 0.0 then vx = -mag else vx = mag end
+      end
+      S.bvx = vx
+      S.bvz = vz
+      S.bz = PADDLE_Z - 0.55 - BALL_R
+      S.combo = 0
+      S.flash = 1.0
+      S.paddleHits = S.paddleHits + 1
+      S.shake = math.min(0.4, S.shake + 0.06)
+      playSound("paddle", 0.55)
+    end
+  end
+end
+
+local function ballLost()
+  S.lives = S.lives - 1
+  S.combo = 0
+  S.shake = 0.6
+  clearTrail()
+  playSound("lose", 0.6)
+  if S.lives <= 0 then
+    S.lives = 0
+    S.state = "gameover"
+    S.stateTimer = 0.0
+    ge.log("NEON BREAKER game over, final score=" .. tostring(S.score))
+  else
+    resetBallOnPaddle()
+  end
+end
+
+local function updateBall(dt)
+  if S.state ~= "playing" then return end
+  local steps = 2
+  local h = dt / steps
+  local wallX = WALL_X - BALL_R
+  local backZ = BACK_Z + BALL_R
+  for _ = 1, steps do
+    S.bx = S.bx + S.bvx * h
+    S.bz = S.bz + S.bvz * h
+    if S.bx < -wallX then
+      S.bx = -wallX
+      S.bvx = math.abs(S.bvx)
+      bounceFx(0.025)
+    elseif S.bx > wallX then
+      S.bx = wallX
+      S.bvx = -math.abs(S.bvx)
+      bounceFx(0.025)
+    end
+    if S.bz < backZ then
+      S.bz = backZ
+      S.bvz = math.abs(S.bvz)
+      bounceFx(0.04)
+    end
+    collideBricks()
+    if S.state ~= "playing" then return end
+    if S.bvz > 0.0 then collidePaddle() end
+  end
+  if S.bz > DANGER_Z then ballLost() end
+end
+
+-- --------------------------------------------------------------------------- autopilot
+local function paddleTarget()
+  if S.state == "ready" then
+    return clamp(S.bx, -WALL_X + 2.35, WALL_X - 2.35)
+  end
+  if S.bvz > 0.5 then
+    local tt = (PADDLE_Z - 0.6 - S.bz) / S.bvz
+    if tt < 0.0 then tt = 0.0 end
+    local tx = S.bx + S.bvx * tt
+    -- Reflect the predicted x position off both side walls (triangular wave).
+    local limit = WALL_X - BALL_R
+    local span = 2.0 * limit
+    local period = 2.0 * span
+    local rel = (tx + limit) % period
+    if rel < 0.0 then rel = rel + period end
+    if rel > span then rel = period - rel end
+    tx = rel - limit
+    return clamp(tx + math.sin(S.t * 3.1) * 0.32, -WALL_X + 2.35, WALL_X - 2.35)
+  end
+  -- Ball is flying away from the paddle: drift towards the middle / predicted lane.
+  return clamp(S.bx * 0.5 + math.sin(S.t * 0.8) * 1.8, -8.5, 8.5)
+end
+
+local function updatePaddle(dt)
+  local left = ge.is_key_down("A") or ge.is_key_down("Left")
+  local right = ge.is_key_down("D") or ge.is_key_down("Right")
+  local anyInput = left or right or ge.is_key_pressed("Space") or ge.is_key_pressed("R")
+  if anyInput then
+    S.manualTimer = 0.0
+  else
+    S.manualTimer = S.manualTimer + dt
+  end
+  S.pilot = S.manualTimer > AUTOPILOT_DELAY
+
+  local move = 0.0
+  if left and not right then move = -1.0 elseif right and not left then move = 1.0 end
+  if move ~= 0.0 then
+    S.paddleX = S.paddleX + move * 21.0 * dt
+  elseif S.pilot then
+    local target = paddleTarget()
+    local dx = target - S.paddleX
+    local maxStep = 19.5 * dt
+    if dx > maxStep then dx = maxStep elseif dx < -maxStep then dx = -maxStep end
+    S.paddleX = S.paddleX + dx
+  end
+  S.paddleX = clamp(S.paddleX, -WALL_X + 2.35, WALL_X - 2.35)
+  return anyInput
+end
+
+-- --------------------------------------------------------------------------- HUD
+local function ctext(str, cx, y, size, r, g, b, a)
+  local w = ge.text_width and ge.text_width(str, size) or (#str * 6 - 1) * (size / 8.0) * 0.97
+  ge.draw_text(str, cx - w * 0.5, y, size, r, g, b, a)
+end
+
+local function drawHud()
+  -- top bar --------------------------------------------------------------
+  ge.draw_rect(0, 0, 1280, 86, 0.015, 0.025, 0.055, 0.62)
+  ge.draw_rect(0, 86, 1280, 2, 0.25, 0.85, 1.0, 0.55)
+  ge.draw_rect(0, 88, 1280, 8, 0.25, 0.85, 1.0, 0.05)
+  ge.draw_text("霓虹打砖", 30, 14, 36, 0.35, 0.95, 1.0, 1.0)
+  ge.draw_text("3D 打砖块 / GENGINE", 33, 58, 13, 0.5, 0.62, 0.82, 0.9)
+
+  ge.draw_text("分数", 470, 12, 14, 0.55, 0.65, 0.85, 0.9)
+  ge.draw_text(string.format("%06d", S.score), 470, 28, 34, 1.0, 0.9, 0.5, 1.0)
+  if S.combo >= 2 then
+    local mult = math.min(6, 1 + math.floor((S.combo - 1) / 3))
+    ge.draw_text(string.format("连击 x%d  （得分 x%d）", S.combo, mult), 700, 54, 17, 1.0, 0.72, 0.3, 0.95)
+  end
+
+  ge.draw_text(string.format("第 %d 关", S.level), 700, 18, 26, 1.0, 0.5, 0.82, 1.0)
+
+  ge.draw_text("生命", 1000, 12, 14, 0.55, 0.65, 0.85, 0.9)
+  for i = 1, 3 do
+    local px = 1002 + (i - 1) * 30
+    if i <= S.lives then
+      ge.draw_rect(px, 36, 22, 22, 0.25, 0.9, 1.0, 0.95)
+      ge.draw_rect(px + 5, 41, 12, 12, 0.85, 0.98, 1.0, 0.95)
+    else
+      ge.draw_rect(px, 36, 22, 22, 0.12, 0.15, 0.25, 0.85)
+    end
+  end
+
+  -- decorative corner brackets ------------------------------------------
+  local cr, cg, cb, ca = 0.3, 0.86, 1.0, 0.45
+  ge.draw_rect(10, 98, 34, 2, cr, cg, cb, ca); ge.draw_rect(10, 98, 2, 34, cr, cg, cb, ca)
+  ge.draw_rect(1236, 98, 34, 2, cr, cg, cb, ca); ge.draw_rect(1268, 98, 2, 34, cr, cg, cb, ca)
+  ge.draw_rect(10, 640, 2, 34, cr, cg, cb, ca); ge.draw_rect(10, 672, 34, 2, cr, cg, cb, ca)
+  ge.draw_rect(1268, 640, 2, 34, cr, cg, cb, ca); ge.draw_rect(1236, 672, 34, 2, cr, cg, cb, ca)
+
+  -- clear progress bar ---------------------------------------------------
+  local total = BRICK_ROWS * BRICK_COLS
+  local cleared = total - S.bricksLeft
+  ge.draw_rect(390, 678, 500, 10, 0.07, 0.1, 0.18, 0.85)
+  local fill = 500.0 * cleared / total
+  if fill > 0.0 then ge.draw_rect(390, 678, fill, 10, 0.3, 0.88, 1.0, 0.95) end
+  ctext(string.format("清除 %02d / %d", cleared, total), 640, 654, 13, 0.62, 0.7, 0.85, 0.9)
+
+  -- bottom hint + pilot badge -------------------------------------------
+  ge.draw_text("A / D 或方向键：移动　空格：发射　R：重开", 30, 692, 14, 0.5, 0.58, 0.75, 0.9)
+  if S.pilot then
+    ge.draw_rect(1092, 688, 14, 14, 1.0, 0.62, 0.2, 0.95)
+    ge.draw_text("自动演示", 1114, 688, 14, 1.0, 0.66, 0.25, 0.95)
+  else
+    ge.draw_rect(1092, 688, 14, 14, 0.3, 0.85, 1.0, 0.95)
+    ge.draw_text("手动操作", 1114, 688, 14, 0.4, 0.88, 1.0, 0.95)
+  end
+
+  -- state overlays -------------------------------------------------------
+  if S.state == "levelclear" then
+    ge.draw_rect(0, 0, 1280, 720, 0.0, 0.0, 0.02, 0.32)
+    ctext("关卡完成！", 640, 280, 62, 1.0, 0.9, 0.4, 1.0)
+    ctext(string.format("第 %d 关即将开始……", S.level + 1), 640, 372, 22, 0.85, 0.9, 1.0, 0.95)
+  elseif S.state == "gameover" then
+    ge.draw_rect(0, 0, 1280, 720, 0.02, 0.0, 0.02, 0.45)
+    ctext("游戏结束", 640, 268, 68, 1.0, 0.32, 0.42, 1.0)
+    ctext(string.format("最终得分  %06d", S.score), 640, 370, 28, 1.0, 0.9, 0.55, 1.0)
+    ctext("按 R 重新开始", 640, 416, 18, 0.8, 0.86, 1.0, 0.9)
+  elseif S.state == "ready" then
+    if S.launchCount == 0 then
+      ctext("准备开始", 640, 296, 46, 0.4, 0.95, 1.0, 0.95)
+      ctext("按空格发射，或等待自动演示", 640, 360, 17, 0.75, 0.82, 0.95, 0.9)
+    else
+      ctext("小球已就绪", 640, 318, 26, 0.55, 0.9, 1.0, 0.9)
+    end
+  end
+end
+
+-- --------------------------------------------------------------------------- lifecycle
+function OnStart(self)
+  cam = ge.find_node("MainCamera")
+  ballNode = ge.find_node("Ball")
+  paddleNode = ge.find_node("Paddle")
+
+  bricks = {}
+  for r = 1, BRICK_ROWS do
+    bricks[r] = {}
+    for c = 1, BRICK_COLS do
+      bricks[r][c] = ge.find_node(string.format("Brick_%d_%d", r - 1, c - 1))
+    end
+  end
+
+  trailNodes = {}
+  for i = 1, TRAIL_N do trailNodes[i] = ge.find_node("Trail" .. i) end
+  debrisNodes = {}
+  for i = 1, DEBRIS_N do debrisNodes[i] = ge.find_node("Debris" .. i) end
+  skyNodes = {}
+  skyBase = {}
+  for i = 1, 6 do
+    local n = ge.find_node("SkyCube" .. i)
+    skyNodes[i] = n
+    if n ~= nil then skyBase[i] = {n:position()} end
+  end
+
+  S.t = 0.0
+  S.seed = 1337
+  S.lastDt = 1.0 / 60.0
+  S.manualTimer = 999.0
+  S.pilot = true
+  S.debCursor = 0
+  S.hx = {}
+  S.hz = {}
+  S.trailLen = 0
+  S.deb = {}
+  for i = 1, DEBRIS_N do
+    S.deb[i] = {life = 0.0, vx = 0.0, vy = 0.0, vz = 0.0, rx = 0.0, ry = 0.0, rz = 0.0,
+                sx = 0.0, sy = 0.0, sz = 0.0}
+    if debrisNodes[i] ~= nil then debrisNodes[i]:set_active(false) end
+  end
+  clearTrail()
+  startGame()
+  ge.log("NEON BREAKER ready: A/D move, SPACE launch, R restart (autopilot after "
+         .. tostring(AUTOPILOT_DELAY) .. "s idle)")
+end
+
+function OnUpdate(self, dt)
+  if dt <= 0.0 then dt = 1.0 / 60.0 end
+  S.lastDt = dt
+  S.t = S.t + dt
+  S.prevPaddleX = S.paddleX
+
+  local anyInput = updatePaddle(dt)
+
+  -- global restart key
+  if ge.is_key_pressed("R") then
+    startGame()
+  end
+
+  if S.state == "ready" then
+    S.bx = S.paddleX
+    S.bz = PADDLE_Z - 0.85
+    S.readyTimer = S.readyTimer + dt
+    if ge.is_key_pressed("Space") or (S.pilot and S.readyTimer > 0.9) then
+      launchBall()
+    end
+  elseif S.state == "playing" then
+    updateBall(dt)
+  elseif S.state == "levelclear" then
+    S.stateTimer = S.stateTimer + dt
+    if S.stateTimer > 1.75 then
+      S.level = S.level + 1
+      S.speed = baseSpeed(S.level)
+      reactivateBricks()
+      resetBallOnPaddle()
+      S.readyTimer = -0.35
+      ge.log("NEON BREAKER wave " .. tostring(S.level) .. " started")
+    end
+  elseif S.state == "gameover" then
+    S.stateTimer = S.stateTimer + dt
+    if S.stateTimer > 3.4 then
+      startGame()
+    end
+  end
+
+  -- ------------------------------------------------------------------ ball node + trail
+  if ballNode ~= nil then
+    local pulse = 1.0 + 0.06 * math.sin(S.t * 11.0)
+    if S.state == "playing" then
+      ballNode:set_position(S.bx, BALL_Y, S.bz)
+      ballNode:set_scale(0.68 * pulse, 0.68 * pulse, 0.68 * pulse)
+    elseif S.state == "ready" then
+      ballNode:set_position(S.bx, BALL_Y, S.bz)
+      ballNode:set_scale(0.68, 0.68, 0.68)
+    end
+  end
+
+  if S.state == "playing" then
+    for i = TRAIL_N, 2, -1 do
+      S.hx[i] = S.hx[i - 1]
+      S.hz[i] = S.hz[i - 1]
+    end
+    S.hx[1] = S.bx
+    S.hz[1] = S.bz
+    if S.trailLen < TRAIL_N then S.trailLen = S.trailLen + 1 end
+    for i = 1, TRAIL_N do
+      local node = trailNodes[i]
+      if node ~= nil then
+        if i <= S.trailLen and i > 1 then
+          node:set_active(true)
+          node:set_position(S.hx[i], BALL_Y + math.sin(S.t * 10.0 - i * 0.55) * 0.03, S.hz[i])
+          local sc = 0.52 * (1.0 - (i - 1) / TRAIL_N * 0.9)
+          node:set_scale(sc, sc, sc)
+        else
+          node:set_active(false)
+        end
+      end
+    end
+  elseif S.trailLen > 0 then
+    clearTrail()
+  end
+
+  -- ------------------------------------------------------------------ paddle node
+  S.flash = S.flash * math.exp(-7.0 * dt)
+  if S.flash < 0.01 then S.flash = 0.0 end
+  if paddleNode ~= nil then
+    paddleNode:set_position(S.paddleX, 0.7, PADDLE_Z)
+    paddleNode:set_scale(4.4 + 0.7 * S.flash, 0.7 + 0.2 * S.flash, 1.0)
+  end
+
+  -- ------------------------------------------------------------------ debris, sky, camera
+  updateDebris(dt)
+
+  for i = 1, #skyNodes do
+    local n = skyNodes[i]
+    if n ~= nil and skyBase[i] ~= nil then
+      n:set_rotation(S.t * 16.0 + i * 37.0, S.t * 28.0 + i * 53.0, 15.0 * i)
+      n:set_position(skyBase[i][1], skyBase[i][2] + math.sin(S.t * 0.9 + i) * 0.35, skyBase[i][3])
+    end
+  end
+
+  S.shake = S.shake * math.exp(-5.5 * dt)
+  if S.shake < 0.002 then S.shake = 0.0 end
+  if cam ~= nil then
+    local swayX = math.sin(S.t * 0.42) * 0.85 + math.sin(S.t * 61.0) * S.shake * 0.32
+    local swayY = CAM_Y + math.sin(S.t * 0.75) * 0.18
+    local pitch = CAM_PITCH + math.sin(S.t * 0.55) * 0.35 + math.sin(S.t * 47.0) * S.shake * 0.85
+    local yaw = math.sin(S.t * 0.33) * 1.35
+    cam:set_position(CAM_X + swayX, swayY, CAM_Z)
+    cam:set_rotation(pitch, yaw, 0.0)
+  end
+
+  drawHud()
+end
+
+function OnDestroy(self)
+  ge.log("NEON BREAKER stopped (score=" .. tostring(S.score) .. ", level=" .. tostring(S.level)
+         .. ", best combo=" .. tostring(S.bestCombo) .. ")")
+end

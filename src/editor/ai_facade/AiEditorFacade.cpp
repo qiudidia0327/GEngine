@@ -183,6 +183,8 @@ bool AiEditorFacade::ApplyProposal(const ge::ai::AiProposal& proposal, std::stri
     if (proposal.tool == "scene.create_node") return ApplyCreateNode(proposal, outMessage);
     if (proposal.tool == "scene.set_property") return ApplySetProperty(proposal, outMessage);
     if (proposal.tool == "scene.add_component") return ApplyAddComponent(proposal, outMessage);
+    if (proposal.tool == "scene.delete_node") return ApplyDeleteNode(proposal, outMessage);
+    if (proposal.tool == "scene.remove_component") return ApplyRemoveComponent(proposal, outMessage);
     if (outMessage != nullptr) *outMessage = "unsupported proposal tool: " + proposal.tool;
     return false;
 }
@@ -391,6 +393,84 @@ bool AiEditorFacade::ApplyAddComponent(const ge::ai::AiProposal& proposal, std::
     }
     if (outMessage != nullptr) {
         *outMessage = "Added " + componentName + " to '" + node->Name() + "'";
+    }
+    return true;
+}
+
+bool AiEditorFacade::ApplyDeleteNode(const ge::ai::AiProposal& proposal, std::string* outMessage) {
+    if (m_sceneEditor == nullptr || m_sceneEditor->GetScene() == nullptr) {
+        if (outMessage != nullptr) *outMessage = "scene editor is not available";
+        return false;
+    }
+    if (!m_sceneEditor->IsEditable()) {
+        if (outMessage != nullptr) *outMessage = "Play mode: scene editing is locked";
+        return false;
+    }
+    const auto& payload = proposal.payload;
+    if (!payload.is_object() || !payload.contains("uid") || !payload["uid"].is_string()) {
+        if (outMessage != nullptr) *outMessage = "invalid scene.delete_node payload";
+        return false;
+    }
+    Scene* scene = m_sceneEditor->GetScene();
+    Node* node = scene->FindNodeByUid(Uid(payload["uid"].get<std::string>()));
+    if (node == nullptr) {
+        if (outMessage != nullptr) *outMessage = "node no longer exists";
+        return false;
+    }
+    if (node == scene->Root() || node->Parent() == nullptr) {
+        if (outMessage != nullptr) *outMessage = "the scene root node cannot be deleted";
+        return false;
+    }
+    const std::string name = node->Name();
+    if (!m_sceneEditor->RemoveNode(node)) {
+        if (outMessage != nullptr) *outMessage = "failed to delete node '" + name + "'";
+        return false;
+    }
+    if (outMessage != nullptr) *outMessage = "Deleted node '" + name + "' (undo with Ctrl+Z)";
+    return true;
+}
+
+bool AiEditorFacade::ApplyRemoveComponent(const ge::ai::AiProposal& proposal,
+                                          std::string* outMessage) {
+    if (m_sceneEditor == nullptr || m_sceneEditor->GetScene() == nullptr) {
+        if (outMessage != nullptr) *outMessage = "scene editor is not available";
+        return false;
+    }
+    if (!m_sceneEditor->IsEditable()) {
+        if (outMessage != nullptr) *outMessage = "Play mode: scene editing is locked";
+        return false;
+    }
+    const auto& payload = proposal.payload;
+    if (!payload.is_object() || !payload.contains("uid") || !payload["uid"].is_string() ||
+        !payload.contains("component") || !payload["component"].is_string()) {
+        if (outMessage != nullptr) *outMessage = "invalid scene.remove_component payload";
+        return false;
+    }
+    Scene* scene = m_sceneEditor->GetScene();
+    Node* node = scene->FindNodeByUid(Uid(payload["uid"].get<std::string>()));
+    if (node == nullptr) {
+        if (outMessage != nullptr) *outMessage = "node no longer exists";
+        return false;
+    }
+    const std::string componentName = payload["component"].get<std::string>();
+    Component* target = nullptr;
+    for (auto it = node->Components().rbegin(); it != node->Components().rend(); ++it) {
+        if (it->get() != nullptr && (*it)->ClassName() == componentName) {
+            target = it->get();
+            break;
+        }
+    }
+    if (target == nullptr) {
+        if (outMessage != nullptr) *outMessage = "node '" + node->Name() + "' has no " + componentName;
+        return false;
+    }
+    const std::string nodeName = node->Name();
+    if (!m_sceneEditor->RemoveComponent(node, target)) {
+        if (outMessage != nullptr) *outMessage = "failed to remove component " + componentName;
+        return false;
+    }
+    if (outMessage != nullptr) {
+        *outMessage = "Removed " + componentName + " from '" + nodeName + "' (undo with Ctrl+Z)";
     }
     return true;
 }

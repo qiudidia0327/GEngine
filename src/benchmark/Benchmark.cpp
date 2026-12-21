@@ -13,6 +13,7 @@
 #include "scene/Scene.h"
 
 #include "platform/Process.h"
+#include "profiler/Profiler.h"
 
 #include <chrono>
 #include <cstdio>
@@ -123,6 +124,7 @@ BenchmarkReport RunBenchmark(double startupMsOverride, const BenchmarkThresholds
 
     // ---- scenario 1: 1000 nodes (9 groups x 110 children + root + 9 groups = 1000) ----
     {
+        GE_PROFILE_SCOPE_CAT("bench.nodes_1000", "bench");
         Scene scene("Bench1000");
         for (int g = 0; g < 9; ++g) {
             Node* group = scene.CreateNode("Group" + std::to_string(g), scene.Root());
@@ -139,12 +141,17 @@ BenchmarkReport RunBenchmark(double startupMsOverride, const BenchmarkThresholds
         double totalMs = 0.0;
         double maxMs = 0.0;
         for (int f = 0; f < frames; ++f) {
+            Profiler::Get().BeginFrame();
             const Clock::time_point t0 = Clock::now();
-            scene.Update(1.0f / 60.0f);
-            scene.Render();
+            {
+                GE_PROFILE_SCOPE_CAT("bench.nodes_frame", "bench");
+                scene.Update(1.0f / 60.0f);
+                scene.Render();
+            }
             const double dt = ElapsedMs(t0, Clock::now());
             totalMs += dt;
             if (dt > maxMs) maxMs = dt;
+            Profiler::Get().EndFrame();
         }
         report.nodeCount = static_cast<int>(scene.NodeCount());
         report.frame1000NodesAvgMs = totalMs / frames;
@@ -153,6 +160,7 @@ BenchmarkReport RunBenchmark(double startupMsOverride, const BenchmarkThresholds
 
     // ---- scenario 2: 100 sprites ----
     {
+        GE_PROFILE_SCOPE_CAT("bench.sprites_100", "bench");
         Scene scene("BenchSprites");
         for (int i = 0; i < 100; ++i) {
             Node* node = scene.CreateNode("Sprite" + std::to_string(i));
@@ -174,6 +182,7 @@ BenchmarkReport RunBenchmark(double startupMsOverride, const BenchmarkThresholds
 
     // ---- scenario 3: 200 rigid bodies (fixed-step Box2D world) ----
     {
+        GE_PROFILE_SCOPE_CAT("bench.physics_200", "bench");
         Scene scene("BenchPhysics");
         Node* ground = scene.CreateNode("Ground");
         ground->SetPosition(Vec3{0.0f, -5.0f, 0.0f});
@@ -205,6 +214,7 @@ BenchmarkReport RunBenchmark(double startupMsOverride, const BenchmarkThresholds
 
     // ---- scenario 4: ~2 MB texture load ----
     {
+        GE_PROFILE_SCOPE_CAT("bench.texture_2mb", "bench");
         const std::string path =
             fs::JoinPath(paths::BuildTmpDir(), "benchmark/bench_2mb.bmp");
         if (WriteBenchmarkBmp(path, 1024, 690)) {
@@ -252,6 +262,12 @@ BenchmarkReport RunBenchmark(double startupMsOverride, const BenchmarkThresholds
              report.frame1000NodesAvgMs, report.frame1000NodesMaxMs, report.sprites100FrameMs,
              report.physics200BodiesAvgMs, report.textureLoadMs, report.startupMs,
              report.memoryPeakMb);
+
+    // When GE_PROFILE=1 is set for the benchmark run, dump the profiler artifacts next to the
+    // benchmark report so the headless run can be inspected with chrome://tracing.
+    if (Profiler::Get().IsEnabled()) {
+        Profiler::Get().ExportAllDefault();
+    }
     return report;
 }
 

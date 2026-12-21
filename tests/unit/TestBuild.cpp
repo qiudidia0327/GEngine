@@ -124,6 +124,28 @@ GE_TEST(packaging, gebuild_config_roundtrip_and_validation) {
     GE_CHECK_EQ(parsed.outputDir, def.outputDir);
     GE_CHECK_EQ(parsed.executableName, def.executableName);
     GE_CHECK_EQ(parsed.verifyRun, def.verifyRun);
+    GE_CHECK_EQ(parsed.compressPak, def.compressPak);
+    GE_CHECK_EQ(parsed.hideConsole, def.hideConsole);
+
+    // New export toggles round-trip through .gebuild JSON (including hide_console).
+    BuildConfig toggles = def;
+    toggles.compressPak = false;
+    toggles.hideConsole = true;
+    const std::string toggleText = BuildConfig::SaveToString(toggles);
+    GE_CHECK(toggleText.find("\"compress_pak\": false") != std::string::npos);
+    GE_CHECK(toggleText.find("\"hide_console\": true") != std::string::npos);
+    BuildConfig parsedToggles;
+    GE_CHECK(BuildConfig::LoadFromString(toggleText, parsedToggles, &err, &message));
+    GE_CHECK_FALSE(parsedToggles.compressPak);
+    GE_CHECK_TRUE(parsedToggles.hideConsole);
+
+    // Const live validation must not mutate fields and must reject empty required input.
+    BuildConfig empty;
+    empty.name.clear();
+    std::string liveMsg;
+    GE_CHECK_FALSE(empty.Validate(&liveMsg));
+    GE_CHECK_TRUE(empty.name.empty());
+    GE_CHECK_FALSE(liveMsg.empty());
 
     BuildConfig bad;
     GE_CHECK_FALSE(BuildConfig::LoadFromString("{not json", bad, &err, &message));
@@ -237,6 +259,18 @@ GE_TEST(packaging, pak_archive_roundtrip_extract_and_safety) {
     GE_CHECK(PakArchive::WriteFromDirectory(pak2, fs::JoinPath(dir, "src"), {"assets/hello.txt"}, &err));
     GE_CHECK(PakArchive::ReadFile(pak2, "assets/hello.txt", data, &err));
     GE_CHECK_EQ(data, std::string("hello pak"));
+
+    // Non-ASCII (Chinese) output paths must work for write/read/extract (Windows UTF-8 path bug).
+    const std::string unicodeDir = fs::JoinPath(paths::BuildTmpDir(), "unit_build_pak_霓虹");
+    fs::RemoveDirectoryRecursive(unicodeDir);
+    const std::string unicodePak = fs::JoinPath(unicodeDir, "霓虹守卫.gepak");
+    GE_CHECK(PakArchive::Write(unicodePak, files, &err));
+    GE_CHECK(PakArchive::ReadFile(unicodePak, "assets/scripts/a.gelua", data, &err));
+    GE_CHECK_EQ(data, std::string("local a = 1\n"));
+    size_t unicodeCount = 0;
+    GE_CHECK(PakArchive::ExtractAll(unicodePak, fs::JoinPath(unicodeDir, "解包"), &unicodeCount, &err));
+    GE_CHECK_EQ(unicodeCount, static_cast<size_t>(3));
+    fs::RemoveDirectoryRecursive(unicodeDir);
     fs::RemoveDirectoryRecursive(dir);
 }
 

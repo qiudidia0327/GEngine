@@ -39,6 +39,8 @@ private:
     bool ApplyCreateNode(const ge::ai::AiProposal& proposal, std::string* outMessage);
     bool ApplySetProperty(const ge::ai::AiProposal& proposal, std::string* outMessage);
     bool ApplyAddComponent(const ge::ai::AiProposal& proposal, std::string* outMessage);
+    bool ApplyDeleteNode(const ge::ai::AiProposal& proposal, std::string* outMessage);
+    bool ApplyRemoveComponent(const ge::ai::AiProposal& proposal, std::string* outMessage);
 
     EditorContext* m_ctx = nullptr;
     SceneEditor* m_sceneEditor = nullptr;

@@ -56,6 +56,36 @@ void WriteTestWav(const std::string& absPath, int sampleRate, int sampleCount) {
 
 } // namespace
 
+GE_TEST(lua, math_54_compat_shims) {
+    LuaVM vm;
+    GE_CHECK(vm.Initialize());
+    GE_CHECK(vm.RunString(R"(
+        assert(math.atan2 and math.pow and math.log10 and math.ldexp and math.mod)
+        assert(math.cosh and math.sinh and math.tanh)
+        assert(math.abs(math.atan2(1, 1) - math.pi / 4) < 1e-9)
+        assert(math.abs(math.atan2(-1, -1) + 3 * math.pi / 4) < 1e-9)
+        assert(math.abs(math.pow(2, 10) - 1024) < 1e-9)
+        assert(math.abs(math.log10(1000) - 3) < 1e-9)
+        assert(math.abs(math.ldexp(1.5, 3) - 12) < 1e-9)
+        assert(math.abs(math.cosh(0) - 1) < 1e-9)
+        assert(math.abs(math.sinh(0)) < 1e-9)
+        assert(math.abs(math.tanh(0)) < 1e-9)
+        assert(math.abs(math.mod(7.5, 2.0) - 1.5) < 1e-9)
+        local a, b, c = unpack({4, 5, 6})
+        assert(a == 4 and b == 5 and c == 6)
+    )"));
+}
+
+GE_TEST(lua, utf8_bom_is_tolerated) {
+    LuaVM vm;
+    GE_CHECK(vm.Initialize());
+    GE_CHECK(vm.RunString("\xEF\xBB\xBF" "bomValue = 7", "=bom"));
+    GE_CHECK(vm.RunString("assert(bomValue == 7)"));
+    int line = 0;
+    std::string err;
+    GE_CHECK(vm.CheckSyntax("\xEF\xBB\xBF" "return 1", "=bom_check", line, err));
+}
+
 GE_TEST(lua, error_isolation_and_registry) {
     LuaVM vm;
     GE_CHECK(vm.Initialize());
@@ -326,6 +356,50 @@ GE_TEST(lua, node_script_lifecycle_and_error_resilience) {
     lost->SetScriptPath("missing_script.gelua");
     GE_CHECK_FALSE(vm.RunNodeScript(lost));
     GE_CHECK(vm.LastError().find("not found") != std::string::npos);
+
+    vm.Shutdown();
+    rm.Clear();
+    scene.Clear();
+    fs::RemoveDirectoryRecursive(dir);
+}
+
+GE_TEST(lua, spawning_siblings_from_update_is_safe) {
+    // Regression: TraverseActive used to range-for over node->Children(). A script hook on a
+    // child that calls ge.create_node(..., root) pushes into the root's vector while the root's
+    // loop is still iterating it -> reallocation invalidated the loop iterators (UB / crash).
+    const std::string dir = fs::JoinPath(paths::BuildTmpDir(), "unit_lua_spawn");
+    fs::RemoveDirectoryRecursive(dir);
+    fs::CreateDirectories(dir);
+    GE_CHECK(fs::WriteTextFile(
+        fs::JoinPath(dir, "spawner.gelua"),
+        "spawned = 0\n"
+        "function OnUpdate(self, dt)\n"
+        "  if spawned < 32 then\n"
+        "    spawned = spawned + 1\n"
+        "    local n = ge.create_node('Spawn' .. spawned, ge.get_root())\n"
+        "    n:set_position(spawned, 0, 0)\n"
+        "  end\n"
+        "end\n"));
+
+    ResourceManager& rm = ResourceManager::Get();
+    rm.Shutdown();
+    rm.Initialize(dir);
+
+    Scene scene("Main");
+    Node* spawner = scene.CreateNode("Spawner");
+    spawner->SetScriptPath("spawner.gelua");
+
+    LuaVM vm;
+    GE_CHECK(vm.Initialize());
+    vm.SetScene(&scene);
+    scene.Start();
+    vm.StartScene(scene);
+    for (int i = 0; i < 40; ++i) {
+        scene.Update(0.016f);
+        vm.UpdateScene(scene, 0.016f);
+    }
+    GE_CHECK_NOT_NULL(scene.FindNodeByName("Spawn32"));
+    GE_CHECK_NOT_NULL(scene.FindNodeByName("Spawn1"));
 
     vm.Shutdown();
     rm.Clear();

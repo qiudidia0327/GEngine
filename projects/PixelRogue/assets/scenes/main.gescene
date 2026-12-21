@@ -1,0 +1,44 @@
+{
+  "format_version": 1,
+  "name": "PixelCrypt",
+  "root": {
+    "name": "PixelCrypt",
+    "kind": "Node",
+    "uid": "c0de0000-0000-4000-8000-000000000001",
+    "active": true,
+    "transform": { "position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+    "components": [],
+    "children": [
+      {
+        "name": "MainCamera",
+        "kind": "Node",
+        "uid": "c0de0000-0000-4000-8000-000000000002",
+        "active": true,
+        "transform": { "position": [0.0, 0.0, 10.0], "rotation": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+        "components": [
+          {
+            "type": "CameraComponent",
+            "orthographic": true,
+            "orthoSize": 5.0,
+            "fovY": 60.0,
+            "near": 0.1,
+            "far": 100.0,
+            "clearColor": [0.022, 0.018, 0.038, 1.0],
+            "primary": true
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "GameRoot",
+        "kind": "Node",
+        "uid": "c0de0000-0000-4000-8000-000000000003",
+        "active": true,
+        "transform": { "position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+        "script": "assets/scripts/pixel_rogue.gelua",
+        "components": [],
+        "children": []
+      }
+    ]
+  }
+}

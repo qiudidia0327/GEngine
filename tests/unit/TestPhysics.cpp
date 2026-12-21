@@ -166,6 +166,46 @@ GE_TEST(physics, trigger_sensor_callbacks) {
     physics.Shutdown();
 }
 
+GE_TEST(physics, contact_events_dropped_when_body_destroyed) {
+    Physics2D& physics = Physics2D::Get();
+    physics.Initialize({0.0f, -9.81f});
+
+    Scene scene("Main");
+    Node* ground = scene.CreateNode("Ground");
+    ground->SetPosition({0.0f, 0.0f, 0.0f});
+    auto* groundCol = ground->AddComponent(std::make_unique<BoxCollider2D>());
+    groundCol->size = {10.0f, 1.0f};
+    int groundCallbacks = 0;
+    groundCol->onCollisionExit = [&](Node*) { ++groundCallbacks; };
+
+    Node* box = scene.CreateNode("Box");
+    box->SetPosition({0.0f, 1.2f, 0.0f});
+    auto* rb = box->AddComponent(std::make_unique<RigidBody2DComponent>());
+    rb->bodyType = BodyType2D::Dynamic;
+    auto* boxCol = box->AddComponent(std::make_unique<BoxCollider2D>());
+    boxCol->size = {0.6f, 0.6f};
+    int boxCallbacks = 0;
+    boxCol->onCollisionEnter = [&](Node*) { ++boxCallbacks; };
+    boxCol->onCollisionStay = [&](Node*) { ++boxCallbacks; };
+    boxCol->onCollisionExit = [&](Node*) { ++boxCallbacks; };
+
+    scene.Start();
+    for (int i = 0; i < 60; ++i) physics.Step(1.0f / 50.0f);
+    GE_CHECK_GT(boxCallbacks, 0);
+
+    // Deferred-destroy the box while it is touching the ground. Box2D fires EndContact inside
+    // DestroyBody; the queued Exit event must not hold a pointer to the freed collider.
+    GE_CHECK(scene.DestroyNode(box));
+    scene.Update(1.0f / 60.0f); // runs ProcessPendingDestroy -> component detach -> DestroyBody
+    boxCallbacks = 0;
+    for (int i = 0; i < 20; ++i) physics.Step(1.0f / 50.0f);
+    GE_CHECK_EQ(boxCallbacks, 0);
+    (void)groundCallbacks;
+
+    scene.Clear();
+    physics.Shutdown();
+}
+
 GE_TEST(physics, kinematic_and_static_bodies) {
     Physics2D& physics = Physics2D::Get();
     physics.Initialize({0.0f, -9.81f});

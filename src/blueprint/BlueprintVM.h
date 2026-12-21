@@ -81,6 +81,7 @@ public:
     const std::string& LastError() const { return m_lastError; }
     uint64_t ExecutionSteps() const { return m_steps; }
     int PendingDelayCount() const { return static_cast<int>(m_pending.size()); }
+    int UpdateNodeCount() const { return static_cast<int>(m_updateNodes.size()); }
 
 private:
     friend class BlueprintExecContext;
@@ -98,6 +99,9 @@ private:
     void ExecuteNodeImpl(BlueprintGraph& graph, BlueprintNode& node, int depth);
 
     std::vector<PendingDelay> m_pending;
+    // Event nodes fired every tick (flow.update) and the graph they belong to.
+    BlueprintGraph* m_tickGraph = nullptr;
+    std::vector<std::string> m_updateNodes;
     std::unordered_map<std::string, BlueprintValue> m_variables;
     std::vector<std::string> m_printLog;
     std::string m_lastError;

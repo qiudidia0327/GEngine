@@ -4,9 +4,11 @@
 #include "ai/AiConfig.h"
 #include "ai/AiSafety.h"
 #include "ai/ContextBuilder.h"
+#include "ai/McpMonitor.h"
 #include "ai/ToolRegistry.h"
 #include "core/ErrorCode.h"
 
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -22,6 +24,26 @@ class AgentBridgeServer;
 
 // Asynchronous "Test connection" result for the AI connection wizard (stage 18).
 enum class AiConnectionTestState { Idle, Running, Success, Failed };
+
+// Context for a code-editor inline edit (Ctrl+K). All strings are UTF-8.
+struct InlineEditContext {
+    std::string file;
+    std::string language;
+    int line = 0; // 0-based target line
+    std::string lineText;
+    std::string selectionText;
+    std::string beforeLines;
+    std::string afterLines;
+};
+
+struct InlineEditResult {
+    bool ok = false;
+    bool cancelled = false;
+    std::string reply;         // raw provider output (code block extracted by the editor)
+    std::string errorMessage;
+};
+
+using InlineEditCallback = std::function<void(const InlineEditResult&)>;
 
 // Facade of the stage-15 AI subsystem used by the editor: owns config, tool registry, token
 // budget, audit log, agent core and the optional local bridge server. Everything except the
@@ -82,6 +104,20 @@ public:
     const std::string& ConfigPath() const { return m_configPath; }
     bool IsInitialized() const { return m_initialized; }
 
+    // ---- MCP status / activity monitor (reads logs/mcp_status + jsonl) ----
+    McpMonitor& Monitor() { return *m_mcpMonitor; }
+    const McpMonitor& Monitor() const { return *m_mcpMonitor; }
+
+    // ---- inline code edit (Ctrl+K) ----
+    // Runs the active provider on a worker thread; the callback is invoked on the main
+    // thread from Update(). Returns false when another inline request is running.
+    bool RequestInlineEdit(const std::string& instruction, const InlineEditContext& context,
+                           InlineEditCallback callback);
+    void CancelInlineEdit();
+    bool IsInlineEditRunning() const;
+    // Queues a deterministic reply for the local mock provider (headless tests / demos).
+    void EnqueueInlineMockReply(const std::string& reply);
+
 private:
     AiConfig m_config;
     std::string m_configPath;
@@ -91,6 +127,9 @@ private:
     AgentCore m_core;
     std::shared_ptr<AIProvider> m_mock;
     std::unique_ptr<AgentBridgeServer> m_bridge;
+    std::unique_ptr<McpMonitor> m_mcpMonitor;
+    struct InlineJob;
+    std::unique_ptr<InlineJob> m_inlineJob;
     EditorFacade* m_facade = nullptr;
     Scene* m_scene = nullptr;
     bool m_initialized = false;

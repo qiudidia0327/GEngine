@@ -200,6 +200,38 @@ int main(int argc, char** argv) {
     if (opts.benchmark) {
         return RunBenchmarkMode(opts, argv0);
     }
+    if (!opts.runLuaPath.empty()) {
+        // Headless Lua eval used by the MCP server / AI tooling: initialize modules, run the
+        // requested chunk in the global environment, print a machine-readable result marker
+        // and exit without entering the render loop.
+        ge::Application app(opts);
+        ge::RegisterDefaultEngineModules(app);
+        ge::RegisterScriptingModule(app);
+        if (!app.Initialize(argv0)) {
+            std::printf("GE_LUA_RESULT ok=0\nGE_LUA_ERROR application initialization failed\n");
+            ge::log::Logger::Get().Shutdown();
+            return 1;
+        }
+        bool ok = false;
+        std::string err;
+        // Scene-aware Lua eval: step one deterministic frame so SceneModule loads the project
+        // start scene and ScriptModule attaches it to LuaVM (ge.get_root / ge.spawn_prefab work).
+        const bool sceneWarmup = opts.runLuaWithScene || opts.runLuaFrames > 0;
+        if (sceneWarmup) app.StepFrame(0.0f);
+        if (auto* scripts = app.FindModule<ge::ScriptModule>()) {
+            ok = scripts->GetVM().RunFile(opts.runLuaPath);
+            err = scripts->GetVM().LastError();
+        } else {
+            err = "ScriptModule unavailable";
+        }
+        // Optional post-script frames: lets timers, node scripts and physics advance so a single
+        // MCP lua_eval call can drive and observe real gameplay state without QA hooks.
+        for (int i = 0; ok && i < opts.runLuaFrames; ++i) app.StepFrame(0.0f);
+        std::printf("GE_LUA_RESULT ok=%d\n", ok ? 1 : 0);
+        if (!ok && !err.empty()) std::printf("GE_LUA_ERROR %s\n", err.c_str());
+        ge::log::Logger::Get().Shutdown();
+        return ok ? 0 : 1;
+    }
 #if defined(GE_ENABLE_TESTS) && GE_ENABLE_TESTS
     if (opts.runTests) {
         return RunTestsMode(opts, argv0);

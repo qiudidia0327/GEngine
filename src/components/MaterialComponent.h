@@ -15,6 +15,7 @@ public:
 
     std::string materialPath;            // optional .gemat reference (MaterialLibrary reuse)
     std::string shaderPath;              // empty = engine default shader
+    std::string albedoTexture;           // optional albedo texture (.png/.jpg/... via ResourceManager)
     Vec4 albedoTint{1.0f, 1.0f, 1.0f, 1.0f};
     Vec2 tiling{1.0f, 1.0f};
     Vec2 uvOffset{0.0f, 0.0f};

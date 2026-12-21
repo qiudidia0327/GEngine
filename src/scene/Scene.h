@@ -63,7 +63,10 @@ private:
 
     std::string m_name;
     std::unique_ptr<Node> m_root;
-    std::vector<Node*> m_pendingDestroy;
+    // Pending destroys are tracked by Uid rather than raw Node*: a node queued here can still be
+    // detached, reparented or deleted before ProcessPendingDestroy() runs (prefab sync clears
+    // children, remove_child, scene reload); a raw pointer would dangle.
+    std::vector<Uid> m_pendingDestroy;
     bool m_started = false;
     uint64_t m_frameCount = 0;
 };

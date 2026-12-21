@@ -99,3 +99,14 @@ Structure::ClearMigrations(); // 测试/插件卸载清理
 - `material.params_binding_library_reuse_and_migration`
 - `versioning.prefab_migration_chain`
 - `versioning.blueprint_migration_and_api_versions`（蓝图节点注册表与 Lua API 的 `api_version` / `deprecated` 元数据，蓝图 v0→v1 迁移）
+
+## 5. Vulkan 后端着色器（v0.19.0）
+
+Vulkan 后端不使用 `.geshader` 的 GLSL 330 文本，而是在构建期把 GLSL 450 着色器编译为 SPIR-V 并内嵌为 C++ 数组：
+
+- 源文件：`src/render/vulkan/shaders/{lit,depth,line,sprite}.{vert,frag}`（`#version 450`，UBO/push constants 使用 `layout(push_constant)`；顶点输入与 GL 版 `MeshVertex`/`SpriteVertex` 布局一致）。
+- 生成：`python scripts/gen_vulkan_shaders.py` 调用 `.toolchain/mingw64/bin/glslang.exe -V --target-env vulkan1.0` 编译，输出 `src/render/vulkan/SpirvShaders.h`（`namespace ge::vkshader`，含每个模块的 `k*Spv[]` 与 `k*SpvWords` 字数常量）。修改着色器后必须重新生成并提交头文件。
+- 坐标：Vulkan 后端把 GL 裁剪空间经 `ToVkClip = S · M`（y 取反、z 变成 `0.5z + 0.5`）送入着色器，并统一 `VK_FRONT_FACE_CLOCKWISE`，因此 GLSL 中的模型/视图/投影矩阵与 GL 版完全相同；阴影深度 `[0,1]` 可直接用于 PCF 比较。
+- 描述符：`SceneRenderer` 的 set 0 = binding 0 albedo 采样器（`COMBINED_IMAGE_SAMPLER`）、binding 1 阴影贴图采样器、binding 2 `FrameUbo`（std140，持久映射）；每物体参数走 push constants（lit 112B / depth 64B / line 32B）。`SpriteBatchRenderer` 每纹理一个 set（仅 1 个采样器），顶点/投影经 64B push constants 传入。
+- `.gemat` / `.geshader` 自定义 GLSL 在 Vulkan 下不编译：`SceneRenderer` 记录一次 WARN 并回退内置 lit 管线，但继续读取 `.gemat` 的 `albedoTexture/albedoTex/texture/albedo` 与 `albedoTint` 参数。
+- 测试：`tests/unit/TestVulkan.cpp` 校验 8 个 SPIR-V 模块的魔数 `0x07230203`、glslang 生成器字 `0x0008000B`、版本 1.0 头及数组长度与 `*SpvWords` 一致。

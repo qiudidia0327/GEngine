@@ -17,12 +17,14 @@ enum class ResourceType : int {
     Shader = 4,
     Text = 5,
     Prefab = 6,
+    Font = 7,
 };
 
 class Resource {
 public:
     Resource(std::string path, ResourceType type, bool placeholder = false)
-        : m_path(std::move(path)), m_type(type), m_placeholder(placeholder) {}
+        : m_path(std::move(path)), m_type(type), m_placeholder(placeholder),
+          m_instanceId(s_nextInstanceId.fetch_add(1, std::memory_order_relaxed)) {}
 
     virtual ~Resource() = default;
 
@@ -40,6 +42,9 @@ public:
 
     uint64_t LoadCount() const { return m_loadCount; }
     void SetLoadCount(uint64_t n) { m_loadCount = n; }
+    // Unique per Resource object instance (never reused) so GPU caches keyed by raw pointer can
+    // tell a recycled address apart from the original resource.
+    uint64_t InstanceId() const { return m_instanceId; }
 
     // Approximate memory footprint in bytes (for stats / benchmarks).
     virtual size_t MemoryBytes() const { return 0; }
@@ -58,6 +63,8 @@ private:
     bool m_pinned = false;
     uint64_t m_loadCount = 1;
     std::atomic<int> m_refCount{0};
+    uint64_t m_instanceId = 0;
+    static inline std::atomic<uint64_t> s_nextInstanceId{1};
 };
 
 // ---- Texture ----
@@ -69,6 +76,9 @@ struct TextureData : Resource {
     int height = 0;
     int channels = 0;             // source channel count (decoded pixels are always RGBA8)
     std::vector<uint8_t> pixels;  // RGBA8, size = width * height * 4
+    // True for pixel-art assets (path contains "pixel_" or ".pixel."): nearest-neighbour
+    // sampling keeps hard pixel edges instead of blurring them with bilinear filtering.
+    bool nearestFilter = false;
 
     size_t MemoryBytes() const override { return pixels.size(); }
     bool CopyDataFrom(const Resource& fresh) override {
@@ -78,6 +88,7 @@ struct TextureData : Resource {
         height = t.height;
         channels = t.channels;
         pixels = t.pixels;
+        nearestFilter = t.nearestFilter;
         return true;
     }
 };
@@ -132,6 +143,22 @@ struct AudioData : Resource {
         samples = a.samples;
         channels = a.channels;
         sampleRate = a.sampleRate;
+        return true;
+    }
+};
+
+// ---- Font (TTF/OTF raw bytes; magic-validated, glyph rasterization stays in the editor) ----
+struct FontData : Resource {
+    FontData(std::string path, bool placeholder = false)
+        : Resource(std::move(path), ResourceType::Font, placeholder) {}
+
+    std::vector<uint8_t> bytes; // raw TTF/OTF file bytes
+
+    size_t MemoryBytes() const override { return bytes.size(); }
+    bool CopyDataFrom(const Resource& fresh) override {
+        if (fresh.Type() != ResourceType::Font) return false;
+        const auto& f = static_cast<const FontData&>(fresh);
+        bytes = f.bytes;
         return true;
     }
 };

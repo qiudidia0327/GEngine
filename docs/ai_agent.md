@@ -186,7 +186,16 @@ Invoke-RestMethod -Uri "http://127.0.0.1:<port>/mcp/tools/call" -Method Post -He
   3. 「测试连接」（异步，不阻塞 UI）、「保存并启用」（写入 `ai_config.local.json`、切换 active provider 并重建 Provider）、「取消」；本地校验：Base URL 必须 `http(s)://`、模型非空、需要 Key 的预设必须提供 Key 或有效环境变量。
 - **外部 IDE Bridge 引导**：开启后显示 `Endpoint: http://127.0.0.1:<port>/mcp`、Bearer Token，可复制 Endpoint / Token / 完整连接信息，并说明本服务提供 `POST /mcp`（JSON-RPC：initialize / tools/list / tools/call），只监听 127.0.0.1。
 
-## 10. 测试（`tests/unit/TestAiAgent.cpp`，共 12 个，全部无头）
+## 9.2 MCP 状态/活动监控与代码编辑器行内 AI（Ctrl+K）
+
+- **McpMonitor（`src/ai/McpMonitor.h/.cpp`）**：读取 `logs/mcp_status/<pid>.json`（`McpServerInfo`：pid/transport/port/client/projectRoot/version/心跳/最近调用/调用计数，`stale`=心跳超 30s）与 `logs/mcp_activity.jsonl`（`McpActivityEvent`：kind/tool/ok/durationMs/summary）。活动流按 offset 增量读取（单帧限量、文件轮转后重置、环形保留 200 条）；`Tick()` 由 AI 面板每帧调用（状态 1s、活动 0.5s 节流）。日志目录解析顺序：`GE_MCP_LOG_DIR` → `paths::EngineRoot()/logs` → `ProjectRoot()/logs` → 可执行文件 `../../logs`。`StartHttp/StopHttp/InstallClients` 以隐藏进程调用 `scripts/start_mcp_http.ps1` / `install_mcp.ps1`。
+- **AI 面板「MCP 状态 / 活动流」区**（`AiPanel.cpp` 的 `DrawMcpSection`）：server 卡片（存活/过期、传输、PID、端口、客户端、工程、版本、心跳、最近调用）、活动流（`ai_request`/`ai_response` 渲染为对话气泡，其余为紧凑行）、空状态提示与刷新/启动/停止/安装按钮。
+- **行内 AI（Ctrl+K）**：`CodeEditor`（`src/editor/code_editor/CodeEditor.*`）在编辑区按 Ctrl+K（Ctrl+I 可选）弹出单行输入框（`InlineAiSession`，`src/editor/code_editor/InlineAi.*`），状态机 `Input → Generating → Preview → Accept/Reject/Regenerate/Cancel/Error`；提交后经 `AiRuntime::RequestInlineEdit(instruction, InlineEditContext, callback)` 在工作线程调用当前 Provider（Mock 离线可用，`EnqueueInlineMockReply` 供测试/演示注入），回调在 `AiRuntime::Update()` 主线程触发。
+- **替换与撤销**：无选区替换鼠标所在整行，有选区替换选区文本；`BuildInlineReplacement` 从回复提取代码块并生成 `ai::UnifiedDiff` 预览；接受时走 `CodeEditor::ApplyAiReplacement → ReplaceBufferText → onProgrammaticEdit`，进入共享撤销栈，可 Ctrl+Z 撤销。
+- **演示钩子**：环境变量 `GE_DEMO_INLINE_AI=1` 时，`MultiTabCodeEditor` 自动打开示例脚本，`CodeEditor` 首次绘制直接展示离线 Mock 预览（截图用，不联网）。
+- 快捷键帮助/快捷键列表位于共享文件 `src/editor/panels/Panels.cpp`（本模块不拥有），需协调者在帮助面板补充 Ctrl+K 说明；`docs/shortcuts.md` 由协调者更新。
+
+## 10. 测试（`tests/unit/TestAiAgent.cpp` 及新增 `TestAiInline.cpp` / `TestMcpMonitor.cpp`，全部无头）
 
 | 测试 | 覆盖 |
 |---|---|
@@ -202,6 +211,9 @@ Invoke-RestMethod -Uri "http://127.0.0.1:<port>/mcp/tools/call" -Method Post -He
 | `ai.runtime_async_turn_bridge_toggle_and_budget` | AiRuntime Initialize/异步回合/权限与上下文切换/Bridge 开关/配置保存/紧预算配置拦截 |
 | `ai.editor_facade_applies_scene_proposals_and_actions` | 选中描述、活动脚本、set_property/create_node/add_component 提案应用与逐步撤销、未知动作/工具安全失败 |
 | `ai.presets_and_async_connection_test` | 8 个服务商预设字段/Key 需求/本地 Ollama 地址；`MakeProviderFromPreset`/`UpsertProvider` 顺序与去重；`AiRuntime::StartConnectionTest` 异步测试与状态轮询/重置 |
+| `ai.inline_edit_mock_request`（TestAiInline） | `RequestInlineEdit` 注入 Mock 回复、`Update()` 回调、取消与错误路径 |
+| `inline.session_state_machine_and_diff`（TestAiInline） | 输入→生成→预览→接受/拒绝/重新生成/取消/错误；整行替换、选区替换、代码块提取与 diff 构造；接受后经 CodeEditor 撤销栈可 Ctrl+Z |
+| `mcp.status_parse_activity_incremental_cli`（TestMcpMonitor） | 状态 JSON 解析/stale 判定、活动行解析、增量读取与轮转重置、`--status --json` 子进程冒烟、`install_mcp.ps1 -ListClients/-DryRun` 内容检查 |
 
 ## 11. 预留与限制
 

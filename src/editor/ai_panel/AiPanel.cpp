@@ -6,13 +6,16 @@
 #include "editor/i18n/I18n.h"
 #include "editor/shell/EditorContext.h"
 #include "editor/theme/GodotTheme.h"
+#include "editor/ui/Widgets.h"
 #include "platform/Desktop.h"
 
 #include "imgui.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -561,6 +564,130 @@ void DrawAiConnectWindowInternal(EditorContext& ctx) {
     ImGui::End();
 }
 
+void DrawMcpSection(EditorContext& ctx, AiRuntime& rt) {
+    ai::McpMonitor& monitor = rt.Monitor();
+    monitor.Tick();
+    const float s = ctx.uiScale > 0.0f ? ctx.uiScale : 1.0f;
+
+    if (!ImGui::CollapsingHeader("MCP 状态 / 活动流", ImGuiTreeNodeFlags_DefaultOpen)) return;
+
+    // ---- action buttons ----
+    if (ImGui::SmallButton("刷新")) monitor.Refresh();
+    ImGui::SameLine();
+    if (ImGui::SmallButton("启动 HTTP MCP")) {
+        std::string err;
+        if (monitor.StartHttp(&err)) ctx.statusMessage = "HTTP MCP 启动中，稍后自动刷新";
+        else ctx.statusMessage = "启动 HTTP MCP 失败：" + err;
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("停止 HTTP")) {
+        std::string err;
+        if (monitor.StopHttp(&err)) ctx.statusMessage = "已请求停止 HTTP MCP";
+        else ctx.statusMessage = "停止 HTTP MCP 失败：" + err;
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton("安装到客户端")) {
+        std::string err;
+        if (monitor.InstallClients(&err)) ctx.statusMessage = "已调用 install_mcp.ps1（auto）";
+        else ctx.statusMessage = "安装脚本执行失败：" + err;
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("日志目录: %s", monitor.LogDir().c_str());
+
+    // ---- server cards ----
+    const std::vector<ai::McpServerInfo>& servers = monitor.Servers();
+    if (servers.empty()) {
+        ImGui::TextDisabled("未检测到 MCP 服务，点击「启动 HTTP MCP」或「安装到客户端」");
+    } else {
+        for (const ai::McpServerInfo& srv : servers) {
+            ImGui::PushID(srv.pid);
+            const ImVec4 stateColor = srv.alive ? theme::GodotTheme::SuccessColor()
+                                                : theme::GodotTheme::ErrorColor();
+            ImGui::TextColored(stateColor, "[%s] %s  pid=%d  port=%d  client=%s  v%s",
+                               srv.alive ? "存活" : "过期", srv.transport.c_str(), srv.pid,
+                               srv.port, srv.client.c_str(), srv.version.c_str());
+            ImGui::TextDisabled("  工程: %s", srv.projectRoot.c_str());
+            const double age = ai::McpMonitor::NowSeconds() - srv.lastHeartbeat;
+            ImGui::TextDisabled("  心跳 %.0f 秒前 · 调用 %d 次", age, srv.callCount);
+            if (!srv.lastCallTool.empty()) {
+                ImGui::TextDisabled("  最近调用: %s %s %d ms", srv.lastCallTool.c_str(),
+                                   srv.lastCallOk ? "ok" : "失败", srv.lastCallDurationMs);
+            }
+            ImGui::PopID();
+        }
+    }
+
+    // ---- activity stream ----
+    ImGui::Separator();
+    ImGui::TextDisabled("活动流（最近 %d 条，ai_request/ai_response 以气泡显示）",
+                        ai::McpMonitor::kMaxEvents);
+    const std::vector<ai::McpActivityEvent>& events = monitor.Events();
+    static size_t s_lastActivityCount = 0;
+    const bool activityAppended = events.size() != s_lastActivityCount;
+    s_lastActivityCount = events.size();
+    // Screenshot aid (GE_AI_MCP_SHOT=1): taller stream + outer scroll so bubbles are captured.
+    static const bool shotMode = std::getenv("GE_AI_MCP_SHOT") != nullptr;
+    const float activityHeight = (shotMode ? 420.0f : 158.0f) * s;
+    ImGui::BeginChild("##mcp_activity", ImVec2(0.0f, activityHeight), true);
+    if (events.empty()) {
+        ImGui::TextDisabled("暂无活动：在 MCP 客户端调用工具后，这里会实时显示");
+    } else {
+        for (const ai::McpActivityEvent& ev : events) {
+            std::time_t t = static_cast<std::time_t>(ev.ts);
+            std::tm tmv{};
+#if defined(_WIN32)
+            localtime_s(&tmv, &t);
+#else
+            localtime_r(&t, &tmv);
+#endif
+            char timeBuf[16];
+            std::strftime(timeBuf, sizeof(timeBuf), "%H:%M:%S", &tmv);
+
+            if (ev.kind == "ai_request") {
+                ImGui::PushStyleColor(ImGuiCol_Text, theme::GodotTheme::AccentColor());
+                ImGui::TextUnformatted("我（MCP 客户端）");
+                ImGui::PopStyleColor();
+                ImGui::PushTextWrapPos(0.0f);
+                ImGui::TextWrapped("%s", ev.summary.c_str());
+                ImGui::PopTextWrapPos();
+            } else if (ev.kind == "ai_response") {
+                ImGui::PushStyleColor(ImGuiCol_Text, theme::GodotTheme::SuccessColor());
+                ImGui::TextUnformatted("AI 回复");
+                ImGui::PopStyleColor();
+                ImGui::PushTextWrapPos(0.0f);
+                ImGui::TextWrapped("%s", ev.summary.c_str());
+                ImGui::PopTextWrapPos();
+            } else {
+                const ImVec4 color = ev.hasOk
+                                         ? (ev.ok ? theme::GodotTheme::SuccessColor()
+                                                  : theme::GodotTheme::ErrorColor())
+                                         : theme::GodotTheme::TextDimColor();
+                ImGui::PushStyleColor(ImGuiCol_Text, color);
+                ImGui::Text("[%s] %s %s%s", timeBuf, ev.kind.c_str(), ev.tool.c_str(),
+                            ev.hasOk ? (ev.ok ? " ok" : " FAIL") : "");
+                ImGui::PopStyleColor();
+                if (!ev.summary.empty()) {
+                    ImGui::PushStyleColor(ImGuiCol_Text, theme::GodotTheme::TextDimColor());
+                    ImGui::PushTextWrapPos(0.0f);
+                    ImGui::TextWrapped("    %s", ev.summary.c_str());
+                    ImGui::PopTextWrapPos();
+                    ImGui::PopStyleColor();
+                }
+            }
+            ImGui::Spacing();
+        }
+        const bool nearBottom = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 24.0f;
+        if (activityAppended || nearBottom) {
+            ImGui::SetScrollHereY(1.0f);
+        }
+    }
+    ImGui::EndChild();
+    if (shotMode) {
+        // Reveal the activity stream inside the outer AI workspace/panel scroll.
+        ImGui::SetScrollHereY(1.0f);
+    }
+}
+
 void DrawChatUi(EditorContext& ctx, const char* instanceId, bool fillHeight) {
     ImGui::PushID(instanceId);
     ai::AiRuntime* runtime = ctx.aiRuntime;
@@ -581,12 +708,10 @@ void DrawChatUi(EditorContext& ctx, const char* instanceId, bool fillHeight) {
         ImGui::TextUnformatted(tr("ai.mock_banner.title").c_str());
         ImGui::PopStyleColor();
         ImGui::TextWrapped("%s", tr("ai.mock_banner.desc").c_str());
-        ImGui::PushStyleColor(ImGuiCol_Button, theme::GodotTheme::AccentColor());
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, theme::GodotTheme::AccentHover());
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, theme::GodotTheme::AccentActive());
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
-        if (ImGui::Button(tr("ai.connect.open").c_str())) ctx.showAiConnect = true;
-        ImGui::PopStyleColor(4);
+        if (ui::IconTextButton("ai_connect_open", ui::Icon::Settings,
+                               tr("ai.connect.open").c_str(), ImVec2(ImGui::CalcTextSize(tr("ai.connect.open").c_str()).x + 44.0f * s, 0.0f), false, true)) {
+            ctx.showAiConnect = true;
+        }
         ImGui::SameLine();
         if (ImGui::SmallButton(tr("ai.advanced.button").c_str())) ctx.showAiConnect = true;
     } else if (active != nullptr) {
@@ -595,11 +720,15 @@ void DrawChatUi(EditorContext& ctx, const char* instanceId, bool fillHeight) {
                            displayName.c_str());
         ImGui::SameLine();
         ImGui::TextDisabled("· %s", active->model.c_str());
-        if (ImGui::Button(tr("ai.test_connection").c_str())) {
+        if (ui::IconTextButton("ai_test_conn", ui::Icon::Play, tr("ai.test_connection").c_str(),
+                               ImVec2(ImGui::CalcTextSize(tr("ai.test_connection").c_str()).x + 44.0f * s, 0.0f))) {
             rt.StartConnectionTest(*active);
         }
         ImGui::SameLine();
-        if (ImGui::Button(tr("ai.settings.button").c_str())) ctx.showAiConnect = true;
+        if (ui::IconTextButton("ai_open_settings", ui::Icon::Settings,
+                               tr("ai.settings.button").c_str(), ImVec2(ImGui::CalcTextSize(tr("ai.settings.button").c_str()).x + 44.0f * s, 0.0f))) {
+            ctx.showAiConnect = true;
+        }
         const AiConnectionTestState testState = rt.ConnectionTestState();
         if (testState == AiConnectionTestState::Running) {
             ImGui::TextColored(theme::GodotTheme::AccentColor(), "%s",
@@ -709,12 +838,16 @@ void DrawChatUi(EditorContext& ctx, const char* instanceId, bool fillHeight) {
 
     DrawProposals(ctx, rt);
 
+    // ---- MCP status + live activity stream ----
+    DrawMcpSection(ctx, rt);
+
     // ---- input box ----
     static char input[2048] = "";
     ImGui::InputTextMultiline("##ai_input", input, sizeof(input), ImVec2(-1.0f, 58.0f * s));
     const bool running = rt.IsTurnRunning();
     if (running) ImGui::BeginDisabled(true);
-    if (ImGui::Button(tr("ai.send").c_str())) {
+    if (ui::IconTextButton("ai_send", ui::Icon::Sparkle, tr("ai.send").c_str(),
+                           ImVec2(ImGui::CalcTextSize(tr("ai.send").c_str()).x + 44.0f * s, 0.0f), false, true)) {
         const std::string text = TrimCopy(input);
         if (!text.empty() && rt.SendUserMessage(text)) {
             input[0] = '\0';
@@ -724,7 +857,8 @@ void DrawChatUi(EditorContext& ctx, const char* instanceId, bool fillHeight) {
     if (running) ImGui::EndDisabled();
     ImGui::SameLine();
     if (!running) ImGui::BeginDisabled(true);
-    if (ImGui::Button(tr("ai.stop").c_str())) {
+    if (ui::IconTextButton("ai_stop", ui::Icon::Stop, tr("ai.stop").c_str(),
+                           ImVec2(ImGui::CalcTextSize(tr("ai.stop").c_str()).x + 44.0f * s, 0.0f), false, false, true)) {
         rt.CancelTurn();
         ctx.statusMessage = "AI stop requested";
     }

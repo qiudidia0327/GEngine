@@ -1,0 +1,210 @@
+{
+  "format_version": 1,
+  "name": "Spitter",
+  "root": {
+    "name": "Spitter",
+    "kind": "Node",
+    "uid": "c1000000-0000-4000-8000-00000000015a",
+    "active": true,
+    "transform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "components": [],
+    "children": [
+      {
+        "name": "Core",
+        "kind": "Node",
+        "uid": "c1000000-0000-4000-8000-000000000157",
+        "active": true,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.82,
+            0.82,
+            0.82
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/sphere.obj",
+            "color": [
+              0.62,
+              0.32,
+              1,
+              1
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "tiling": [
+              1,
+              1
+            ],
+            "uvOffset": [
+              0,
+              0
+            ],
+            "metallic": 0.4,
+            "roughness": 0.25,
+            "emissive": 2,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Barrel",
+        "kind": "Node",
+        "uid": "c1000000-0000-4000-8000-000000000158",
+        "active": true,
+        "transform": {
+          "position": [
+            0,
+            0,
+            -0.55
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.24,
+            0.24,
+            0.75
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              1,
+              0.35,
+              0.85,
+              1
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "tiling": [
+              1,
+              1
+            ],
+            "uvOffset": [
+              0,
+              0
+            ],
+            "metallic": 0.25,
+            "roughness": 0.3,
+            "emissive": 3,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Halo",
+        "kind": "Node",
+        "uid": "c1000000-0000-4000-8000-000000000159",
+        "active": true,
+        "transform": {
+          "position": [
+            0,
+            0.52,
+            0
+          ],
+          "rotation": [
+            0,
+            45,
+            0
+          ],
+          "scale": [
+            0.72,
+            0.08,
+            0.72
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.45,
+              0.7,
+              1,
+              1
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "tiling": [
+              1,
+              1
+            ],
+            "uvOffset": [
+              0,
+              0
+            ],
+            "metallic": 0.25,
+            "roughness": 0.3,
+            "emissive": 2.2,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      }
+    ]
+  }
+}

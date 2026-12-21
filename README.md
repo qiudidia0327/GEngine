@@ -1,18 +1,34 @@
-# GEngine
+# GEngine 4.0
 
-> **游戏引擎，难点消失**
+> **创作，自由发生。** —— VeeStudio 出品的轻量、开源、2D / 3D 一体化游戏引擎
 
-一款轻量、开源、节点式的游戏引擎：界面像 Godot 一样直观；新手拖蓝图，进阶写 Lua（引擎自带代码编辑器）；内置 AI Agent（可对接任意 OpenAI 兼容模型 / MCP 风格 Bridge）；一键打包独立 Windows 游戏。
+**GEngine 4.0.0** 是一个用 C++17 编写的 Windows 游戏引擎与完整创作工作台：从像素肉鸽到第一人称 3D，所有工具都在同一个窗口里。MIT 许可证，永久免费（含商用）。
+
+## 4.0 全新能力
+
+- **动画编辑器**：时间轴、多轨道关键帧、缓动曲线、实时预览，精灵动画数据直通运行时。
+- **音效创作编辑器**：波形合成、ADSR 包络、音序器、试听与一键导出 WAV。
+- **瓦片地图创作器**：图集切片、笔刷绘制、多图层、碰撞编辑、地图工程 `.getilemap` 与 Tiled `.tmx/.tsx` 导入查看。
+- **实时光照系统**：方向光 / 点光源、实时阴影、环境光、曝光、HDR 辉光与夜景预设（OpenGL 与 Vulkan 回退）。
+- **3D 物理引擎**：刚体、碰撞体、重力、冲量、射线检测，Lua API 可编程。
+- **全能导入中心**：PNG / JPG / WebP、WAV / OGG / MP3、OBJ、glTF / GLB、Tiled TMX / TSX、TTF / OTF、GLSL、GEPAK —— 导入即转码、自动生成 `.geimport`、场景中直接可用。
+- **AI 原生**：行内代码助手 `Ctrl+K`（单输入框改写代码并支持撤销）、AI 面板实时对话与 MCP 状态查看；MCP 同时支持 **STDIO 与 HTTP**，面向任意客户端（Claude / Cursor / Cline / Trae / Qoder / 豆包等）。
+- **GEngine-CLI**：`doctor / create / run / test / export / import / mcp / trace / register / version` 等 13 个子命令，自动化与 AI 的统一入口。
+- **线程级性能追踪 Profiler**：帧 / 线程时间线、热点调用栈、**源码文件:行号** 归因，可导出 Chrome Trace JSON。
+- **更人性化的编辑器**：十个工作区标签、工作区切换快捷键、Workspace 菜单、重置布局确认、图标化工具栏、中文界面完善。
+- **完整示例游戏**：2D 像素肉鸽《晶石地牢》PixelRogue 与 3D 第一人称射击《晶核突围》AetherBreach，全程手动操作、无自动演示。
+
+## 技术栈与架构
 
 - 语言/构建：C++17 + CMake（≥3.20）
-- 渲染：OpenGL 3.3 Core（无头模式使用 NullRenderer）
+- 渲染：OpenGL 3.3 Core + Vulkan 1.0（可 `--renderer auto|vulkan|opengl` 切换；无显卡驱动环境请用 OpenGL）
 - 编辑器 UI：Dear ImGui（docking）+ Godot 风格深色主题
 - 脚本：Lua 5.4（sol2）+ 蓝图可视化（解释执行），二者双向互通
-- 物理：Box2D 2.4.1（2D）
-- 音频：miniaudio
-- AI：Provider 可插拔（OpenAI 兼容 / Anthropic / 本地 mock）+ 127.0.0.1 MCP 风格 Bridge
+- 物理：2D Box2D 2.4.1 + 自研 3D 物理
+- 音频：miniaudio；AI：可插拔 Provider（OpenAI 兼容 / Anthropic / 本地 mock）+ MCP STDIO/HTTP 服务器
+- 官网与文档：`website/`（豆包 HTML 托管，不依赖 GitHub Pages）；官方宣传片工程：`promo/`
 
-详细设计见 `docs/` 与 `ARCHITECTURE.md`。
+详细设计见 `docs/` 与 `ARCHITECTURE.md`；版本变更见 `CHANGELOG.md`。
 
 ## 快速开始
 
@@ -48,6 +64,39 @@ cmake --build build --config Release --parallel 2
 .\build\bin\GEEditor.exe
 ```
 
+### Windows 安装包（Setup 向导）
+
+```powershell
+# 需要先构建 build_agent（或 -BuildDir 指定其它构建目录）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
+# 产物：dist\GEngine-Setup-4.0.0.exe（中文安装向导，含开始菜单/卸载/MCP 一键配置/GEngine-CLI）
+```
+
+### GEngine 4.0.0 新特性（2026-12-21）
+
+- **动画编辑器**：时间轴（`.geanim` 片段）、轨道与关键帧插值、预览播放；Lua `ge.anim.*` 与 `AnimatorComponent`。
+- **音效编辑器**：程序化音效合成（`SoundSynth`，振荡器/包络/噪声/滤波/延迟混响），试听与 Lua 导出。
+- **光照升级**：Light V2（Directional/Point/Spot/Ambient）、多灯转发（GL）、阴影质量、`lighting.json` 热重载与 5 套预设、2D 一致性色调（`affect2D`）。
+- **瓦片创作器**：瓦片集/图层画笔（`.getilemap`）、运行时渲染与 2D 物理碰撞、Tiled JSON 导入。
+- **3D 物理**：`Physics3D`（球/盒/胶囊、刚体、碰撞体、角色控制器）、Lua 绑定与检查器。
+- **导入增强**：glTF/GLB、图集切片、Font(.ttf/.otf)、BMP/TGA、FLAC/MP3 资源接入与 `AssetImport::Import` 统一入口。
+- **AI + MCP + 行内 AI**：MCP 状态监控面板与 22 个工具（含 `ai_ask`）、代码编辑器 Ctrl+K 行内 AI、`安装/启动/停止/查看MCP状态.bat` 一键脚本。
+- **性能与 Profiler**：`ge_core` 内置作用域 profiler，Profiler 面板 + Chrome Trace/摘要导出（`logs/profiler_trace.json`、`logs/profiler_summary.json`）。
+- **GEngine-CLI**：`build_agent\bin\GEngine-CLI.exe`（build/run/test/import/export/version 等 13 个子命令），见 `docs/cli.md`。
+- **UI 人性化**：工作区标签图标、欢迎页与 1280 宽度响应式布局。
+
+### GEngine-CLI 快速使用
+
+```powershell
+build_agent\bin\GEngine-CLI.exe version
+build_agent\bin\GEngine-CLI.exe import <资源路径> --project <工程目录>
+build_agent\bin\GEngine-CLI.exe --help
+```
+
+详细子命令见 `docs/cli.md`；各模块文档见 `docs/` 下 `lighting.md`、`physics3d.md`、`asset_import.md`、`profiler.md`、`performance_baseline.md`、`ai_agent.md`、`MCP使用手册.md`、`installer.md`。
+
+安装包只包含发布所需文件（`bin`、`assets`、`templates`、`docs`、`tools\mcp`、安装脚本、可选 Python 3.12 Embedded），暂存副本自动 `strip`；默认按当前用户安装到 `%LOCALAPPDATA%\Programs\GEngine`。安装向导组件、MCP 配置、Python 兜底、静默安装/卸载与搬家说明见 `docs/installer.md`。
+
 ## 命令行开关（GEEditor / GERuntime）
 
 | 开关 | 说明 |
@@ -55,11 +104,29 @@ cmake --build build --config Release --parallel 2
 | `--headless` | 无头模式：不建窗口、不初始化 GL/音频、不读真实键鼠 |
 | `--run-tests [filter]` | 运行已注册测试并退出（退出码 0 = 全过） |
 | `--smoke` | 无头自检：初始化模块 → 加载示例工程 → 跑 60 帧 → 退出 |
-| `--benchmark` | 运行性能基准并输出 JSON 到 `logs/benchmark.json` |
+| `--benchmark` | 运行性能基准并输出 JSON 到 `logs/benchmark_report.json` |
 | `--project <dir>` | 指定工程目录（`.geproj` 所在目录） |
 | `--scene <file>` | 指定启动场景 `.gescene` |
 | `--agent` | agent 模式（关闭热重载/弹窗，日志写 `logs/agent_<pid>.log`） |
-| `--frames <n>` | 无头运行帧数上限（测试/基准用） |
+| `--frames <n>` | 运行帧数上限（无头/离屏模式用） |
+| `--offscreen [WxH]` | 零窗口离屏模式：创建**隐藏窗口** + 真实 GPU 渲染（默认 `1280x720`，隐含 `--no-editor`、固定 `1/60` 步进、默认 60 帧）；不会弹出任何可见窗口或任务栏图标 |
+| `--capture-dir <dir>` | 每 N 帧把渲染结果（swapchain 回读）写成 `frame_%05d.png` 到该目录（Vulkan / OpenGL 均支持） |
+| `--capture-every <n>` | 抓帧间隔（帧数，默认 1） |
+| `--capture-start <n>` | 从第几帧开始抓（默认 0） |
+| `--profile <n>` | 每 n 帧向日志输出一行 `[FRAME PROFILE]`（avg/update/render/present/max 毫秒与 fps，用于性能剖析） |
+
+### 自带示例工程（`templates/`）
+
+| 工程 | 启动脚本 | 说明 |
+|---|---|---|
+| `templates/fps_target` | `PlayNeonRange.cmd` | Neon Range：3D FPS 打靶小游戏 |
+| `templates/neon_breaker` | `PlayNeonBreaker.cmd` | Neon Breaker：3D 霓虹打砖块（Vulkan 渲染 + Lua 玩法/HUD/自动驾驶演示/音效） |
+| `templates/2d_platformer` | — | 2D 平台跳跃示例（Box2D 物理 + 精灵） |
+| `templates/zombie_rogue` | `PlayDeadGrid.cmd` | Dead Grid：2D 僵尸肉鸽（波次/宝石升级九选一/空间哈希兽群挤压；`GE_ZOMBIE_COUNT=<n>` 可拉起上千僵尸压测，`GE_ZOMBIE_PROFILE=1` 输出子阶段计时） |
+
+> 编辑器里的 Play（F5 / 工具栏▶）与 Godot 一样**在独立窗口里运行游戏**：编辑器会启动同目录的
+> `GERuntime.exe --no-agent --project <当前工程> --scene <当前场景>`，Stop（F6）或直接关掉游戏窗口即结束；
+> 找不到 `GERuntime.exe` 时回退为编辑器内模拟（`GE_EMBED_PLAY=1` 可强制使用旧行为，供自动化测试用）。
 
 ## 测试与验证（唯一允许的自动化入口）
 
@@ -71,6 +138,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_tests_isolated.p
 - Job Object 限额（1GB 内存 / 120s CPU / KILL_ON_JOB_CLOSE），整体 180s 超时；
 - 日志写入 `logs/test_agent.log`，失败返回非零退出码。
 
+僵尸同屏压力基准（Dead Grid，隐藏窗口离屏 OpenGL，空闲优先级 + Job Object 隔离，不影响正常用机）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\zombie_stress.ps1 -Report docs\horde_stress_report.md
+```
+
+结果表见 `docs/horde_stress_report.md`，说明见 `docs/performance_baseline.md`。
+
 ## 工程结构
 
 见 `ARCHITECTURE.md` 与方案第 3 节。
@@ -78,3 +153,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_tests_isolated.p
 ## 许可证
 
 第三方依赖许可证见 `third_party/README.md`。本项目源码采用 MIT 许可证。
+
+- 作者/维护：VeeStudio（GEngine 引擎本体与编辑器）
+- 联系邮箱：qiudidia@qq.com

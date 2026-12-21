@@ -40,6 +40,9 @@ public:
     // Call at the start of each frame: clears transient pressed/released state and resets wheel/delta.
     void BeginFrame();
     void Reset();
+    // Clears held state without touching mouse capture/modes (used when the window loses focus,
+    // where the matching key-up events are delivered to another window and never arrive here).
+    void ReleaseHeld();
 
     // Feed events (Window polls SDL events and forwards here; tests may inject directly).
     void OnKeyDown(Key key);
@@ -48,6 +51,9 @@ public:
     void OnMouseMove(float x, float y);
     void OnMouseWheel(float delta);
     void OnTextInput(unsigned int codepoint);
+    // Decodes every UTF-8 codepoint of `text` and feeds them to OnTextInput (SDL_TEXTINPUT may
+    // deliver several characters at once, e.g. Chinese IME commits or pasted text).
+    void OnTextInputUtf8(const char* text);
 
     bool KeyDown(Key key) const;
     bool KeyPressed(Key key) const;
@@ -61,10 +67,20 @@ public:
     float MouseWheel() const { return m_wheel; }
     const std::string& TextInput() const { return m_text; }
 
+    // FPS-style relative mouse: hides the cursor and reports unbounded motion through
+    // MouseDelta() while captured (SDL relative mouse mode where a window exists).
+    void SetMouseCaptured(bool captured);
+    bool MouseCaptured() const { return m_mouseCaptured; }
+
     // Bridge from raw SDL event (implemented in Input.cpp; only compiled with SDL).
     void ProcessSdlEvent(const SDL_Event& event);
 
     static Key FromScancode(int sdlScancode);
+    // Parses a key name ("A", "Space", "Left", "F1", "Shift", ...) into a Key. Case-insensitive;
+    // returns Key::Unknown when the name is not recognized.
+    static Key KeyFromName(const std::string& name);
+    // Parses "left" / "right" / "middle" (case-insensitive; default left).
+    static MouseButton MouseButtonFromName(const std::string& name);
 
 private:
     Input() = default;
@@ -80,6 +96,7 @@ private:
     float m_wheel = 0.0f;
     std::string m_text;
     bool m_hasLastPos = false;
+    bool m_mouseCaptured = false;
 };
 
 } // namespace ge

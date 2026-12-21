@@ -224,6 +224,8 @@ void DrawExportDialog(EditorContext& ctx) {
     static char s_output[512] = "";
     static char s_exe[128] = "";
     static bool s_verify = true;
+    static bool s_compressPak = false;
+    static bool s_hideConsole = false;
     static bool s_saveConfig = true;
     static bool s_exeTouched = false;
     static std::vector<std::string> s_scenes;
@@ -250,6 +252,8 @@ void DrawExportDialog(EditorContext& ctx) {
                                        : def.executableName;
         std::snprintf(s_exe, sizeof(s_exe), "%s", exe.c_str());
         s_verify = def.verifyRun;
+        s_compressPak = def.compressPak;
+        s_hideConsole = def.hideConsole;
         s_exeTouched = !def.executableName.empty();
         s_scenes = BuildPipeline::ListProjectScenes(projectRoot);
         if (s_scene[0] != '\0' &&
@@ -278,6 +282,8 @@ void DrawExportDialog(EditorContext& ctx) {
         config.outputDir = TrimText(s_output);
         config.executableName = TrimText(s_exe);
         config.verifyRun = s_verify;
+        config.compressPak = s_compressPak;
+        config.hideConsole = s_hideConsole;
         std::string message;
         if (!config.NormalizeAndValidate(&message)) {
             s_fieldError = std::string(tr("export.invalid")) + ": " + message;
@@ -401,22 +407,47 @@ void DrawExportDialog(EditorContext& ctx) {
         ImGui::TextDisabled("%s %s.exe + %s.gepak", tr("export.executable_preview").c_str(),
                             exePreview.c_str(), exePreview.c_str());
 
+        // Live validation (const, non-mutating): disables the export button and shows
+        // the first failing field before the user clicks export.
+        BuildConfig liveCfg;
+        liveCfg.name = TrimText(s_name);
+        liveCfg.startScene = TrimText(s_scene);
+        liveCfg.outputDir = TrimText(s_output);
+        liveCfg.executableName = TrimText(s_exe);
+        std::string liveMessage;
+        const bool liveValid = liveCfg.Validate(&liveMessage);
+
         ImGui::Spacing();
-        ImGui::Checkbox(tr("export.verify").c_str(), &s_verify);
-        ImGui::SameLine();
-        ImGui::TextDisabled("%s", tr("export.verify_hint").c_str());
+        auto optionRow = [&](const char* labelKey, bool* value, const char* hintKey) {
+            if (ImGui::Checkbox(tr(labelKey).c_str(), value)) s_fieldError.clear();
+            if (hintKey != nullptr && hintKey[0] != '\0') {
+                ImGui::Indent(20.0f * s);
+                ImGui::TextWrapped("%s", tr(hintKey).c_str());
+                ImGui::Unindent(20.0f * s);
+            }
+        };
+        optionRow("export.verify", &s_verify, "export.verify_hint");
+        optionRow("export.compress_pak", &s_compressPak, "export.compress_hint");
+        optionRow("export.hide_console", &s_hideConsole, "export.hide_console_hint");
         ImGui::Checkbox(tr("export.remember_config").c_str(), &s_saveConfig);
         ImGui::Spacing();
-        if (!s_fieldError.empty()) {
-            ImGui::TextColored(GodotTheme::ErrorColor(), "%s", s_fieldError.c_str());
+        const std::string displayError =
+            !s_fieldError.empty()
+                ? s_fieldError
+                : (liveValid ? std::string()
+                             : std::string(tr("export.live_invalid")) + ": " + liveMessage);
+        if (!displayError.empty()) {
+            ImGui::TextColored(GodotTheme::ErrorColor(), "%s", displayError.c_str());
         }
 
+        ImGui::BeginDisabled(!liveValid);
         ImGui::PushStyleColor(ImGuiCol_Button, GodotTheme::AccentColor());
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, GodotTheme::AccentHover());
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, GodotTheme::AccentActive());
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
         if (ImGui::Button(tr("export.run").c_str(), ImVec2(178.0f * s, 40.0f * s))) runExport();
         ImGui::PopStyleColor(4);
+        ImGui::EndDisabled();
         ImGui::SameLine();
         if (ImGui::Button(tr("export.reset_defaults").c_str(), ImVec2(0.0f, 40.0f * s))) {
             loadFields(false);
@@ -455,6 +486,31 @@ void DrawExportDialog(EditorContext& ctx) {
                                                         : GodotTheme::TextDimColor()),
                                    "%s: %s", tr("export.result_verify").c_str(),
                                    verifyText.c_str());
+                if (s_result.runtimeExitCode >= 0) {
+                    ImGui::SameLine();
+                    ImGui::TextDisabled("|");
+                    ImGui::SameLine();
+                    const bool exitOk = s_result.runtimeExitCode == 0;
+                    ImGui::TextColored(exitOk ? GodotTheme::SuccessColor()
+                                              : GodotTheme::ErrorColor(),
+                                       "%s: %d", tr("export.result_exit_code").c_str(),
+                                       s_result.runtimeExitCode);
+                }
+                if (!s_result.runtimeDlls.empty()) {
+                    ImGui::SameLine();
+                    ImGui::TextDisabled("|");
+                    ImGui::SameLine();
+                    ImGui::Text("%s: %zu", tr("export.result_dlls").c_str(),
+                                s_result.runtimeDlls.size());
+                }
+                if (!s_result.stages.empty()) {
+                    ImGui::Spacing();
+                    if (ImGui::CollapsingHeader(tr("export.stages").c_str())) {
+                        for (const std::string& stage : s_result.stages) {
+                            ImGui::BulletText("%s", stage.c_str());
+                        }
+                    }
+                }
                 if (!s_result.outputDir.empty()) {
                     ImGui::TextDisabled("%s: %s", tr("export.output").c_str(),
                                         s_result.outputDir.c_str());
@@ -495,6 +551,15 @@ void DrawExportDialog(EditorContext& ctx) {
                 ImGui::TextColored(GodotTheme::ErrorColor(), "%s", tr("export.failed").c_str());
                 ImGui::TextWrapped("%s", s_result.message.empty() ? tr("export.failed").c_str()
                                                                   : s_result.message.c_str());
+                if (!s_result.stages.empty()) {
+                    ImGui::Spacing();
+                    if (ImGui::CollapsingHeader(tr("export.stages").c_str(),
+                                               ImGuiTreeNodeFlags_DefaultOpen)) {
+                        for (const std::string& stage : s_result.stages) {
+                            ImGui::BulletText("%s", stage.c_str());
+                        }
+                    }
+                }
                 if (!s_result.logPath.empty()) {
                     ImGui::TextDisabled("%s: %s", tr("export.log").c_str(), s_result.logPath.c_str());
                 }

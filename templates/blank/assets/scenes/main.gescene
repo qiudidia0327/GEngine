@@ -1,0 +1,42 @@
+{
+  "format_version": 1,
+  "name": "Main",
+  "root": {
+    "name": "Main",
+    "kind": "Node",
+    "uid": "b1000000-0000-4000-8000-000000000001",
+    "active": true,
+    "transform": {
+      "position": [0.0, 0.0, 0.0],
+      "rotation": [0.0, 0.0, 0.0],
+      "scale": [1.0, 1.0, 1.0]
+    },
+    "components": [],
+    "children": [
+      {
+        "name": "Camera",
+        "kind": "Node",
+        "uid": "b1000000-0000-4000-8000-000000000002",
+        "active": true,
+        "transform": {
+          "position": [0.0, 0.0, 10.0],
+          "rotation": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "components": [
+          {
+            "type": "CameraComponent",
+            "orthographic": true,
+            "orthoSize": 6.0,
+            "fovY": 60.0,
+            "near": 0.1,
+            "far": 1000.0,
+            "clearColor": [0.04, 0.055, 0.085, 1.0],
+            "primary": true
+          }
+        ],
+        "children": []
+      }
+    ]
+  }
+}

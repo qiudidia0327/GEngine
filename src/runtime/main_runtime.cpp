@@ -14,11 +14,16 @@
 #include "log/Logger.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
+#include "platform/Process.h"
+#include "platform/Window.h"
 #include "scene/SceneModule.h"
 #include "scripting/ScriptModule.h"
+#include "nlohmann/json.hpp"
 
 #include <cstdio>
+#include <cstring>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -38,8 +43,26 @@ std::string FindPakInDirectory(const std::string& dir, const std::string& prefer
 
 int main(int argc, char** argv) {
     SDL_SetMainReady();
+    std::vector<std::string> utf8ArgStorage;
+    std::vector<char*> utf8ArgPointers;
+    ge::platform::ConvertCommandLineToUtf8(argc, argv, utf8ArgStorage, utf8ArgPointers);
 
-    const ge::AppOptions opts = ge::ParseCommandLine(argc, argv);
+    ge::AppOptions opts = ge::ParseCommandLine(argc, argv);
+    // build_agent compiles with GE_AGENT_MODE=1 for unattended GEEditor testing. A packaged
+    // game must still open a normal playable window when double-clicked; keep agent defaults
+    // only when the caller explicitly passes --agent.
+    bool explicitAgent = false;
+    for (int i = 1; i < argc; ++i) {
+        if (argv[i] != nullptr && std::strcmp(argv[i], "--agent") == 0) explicitAgent = true;
+    }
+    if (!explicitAgent) opts.agentMode = false;
+    bool explicitRenderer = false;
+    for (int i = 1; i < argc; ++i) {
+        if (argv[i] != nullptr && std::strcmp(argv[i], "--renderer") == 0) explicitRenderer = true;
+    }
+    // Standalone games default to OpenGL so machines without a Vulkan-capable GPU driver can
+    // still launch by double-click; pass --renderer vulkan explicitly to opt into Vulkan.
+    if (!explicitRenderer) opts.renderer = "opengl";
     const char* argv0 = argc > 0 && argv[0] != nullptr ? argv[0] : ".";
     if (opts.showHelp) {
         std::printf("%s\n", ge::UsageText().c_str());
@@ -77,19 +100,24 @@ int main(int argc, char** argv) {
         }
         const std::string stem = ge::fs::Stem(ge::fs::FileName(pakPath));
         std::string extractDir = ge::fs::JoinPath(ge::fs::JoinPath(exeDir, ".gepak_cache"), stem);
-        ge::fs::RemoveDirectoryRecursive(extractDir);
         ge::ErrorCode err = ge::ErrorCode::Ok;
         size_t extracted = 0;
-        if (!ge::PakArchive::ExtractAll(pakPath, extractDir, &extracted, &err)) {
+        bool didExtract = false;
+        // Launch cache: skips re-extraction when <extractDir>/.gepak_stamp matches the pak.
+        if (!ge::PakArchive::ExtractAllCached(pakPath, extractDir, &extracted, &didExtract, &err)) {
             // Fallback when the executable directory is read-only.
             ge::paths::Initialize(argv0, opts.projectDir);
             extractDir = ge::fs::JoinPath(ge::fs::JoinPath(ge::paths::BuildTmpDir(), "gepak_cache"), stem);
-            ge::fs::RemoveDirectoryRecursive(extractDir);
-            if (!ge::PakArchive::ExtractAll(pakPath, extractDir, &extracted, &err)) {
+            if (!ge::PakArchive::ExtractAllCached(pakPath, extractDir, &extracted, &didExtract,
+                                                  &err)) {
                 std::fprintf(stderr, "GERuntime: failed to extract package '%s' (code %d)\n",
                              pakPath.c_str(), ge::ToInt(err));
                 return 1;
             }
+        }
+        if (!didExtract) {
+            GE_INFOF("runtime", ge::ErrorCode::Ok,
+                     "Reusing cached extraction of '%s' -> %s", pakPath.c_str(), extractDir.c_str());
         }
         // Path remap: extracted package root becomes the project root for scenes/scripts/assets.
         effective.projectDir = extractDir;
@@ -104,6 +132,20 @@ int main(int argc, char** argv) {
     ge::RegisterScriptingModule(app);
     ge::RegisterBlueprintModule(app);
     if (!app.Initialize(argv0)) return 1;
+
+    // Godot-style game window: title mirrors the project name from project.geproj.
+    if (ge::Window* window = app.GetWindow()) {
+        std::string projectText;
+        if (ge::fs::ReadTextFile(ge::fs::JoinPath(ge::paths::ProjectRoot(), "project.geproj"),
+                                 projectText)) {
+            const auto project = nlohmann::json::parse(projectText, nullptr, false);
+            if (!project.is_discarded() && project.is_object() && project.contains("name") &&
+                project["name"].is_string()) {
+                window->SetTitle(project["name"].get<std::string>() + " - " + ge::kEngineName +
+                                 " v" + ge::kEngineVersion);
+            }
+        }
+    }
 
     GE_INFOF("runtime", ge::ErrorCode::Ok, "GERuntime ready (projectRoot='%s', pak='%s')",
              ge::paths::ProjectRoot().c_str(), pakPath.c_str());

@@ -1,19 +1,55 @@
--- FPS 3D target range controller ("Neon Range").
--- WASD move, Arrow keys look, Space / Left mouse shoot, R resets the targets.
--- Runs on the Player node; Camera3D is a child that inherits yaw and adds pitch.
+-- NEON RANGE: 60-second arcade FPS target rush (engine Lua controller).
+-- Controls: WASD move, Shift sprint, Mouse / Arrow keys look, LMB / Space fire,
+--           R restart round, Esc releases the mouse cursor (game pauses).
+-- The HUD uses UTF-8 Chinese; the runtime font rasterizes CJK glyphs from the
+-- system font and ge.text_width measures them for correct centering.
+-- All gameplay feedback (crosshair, hit markers, combos, timer, overlays) is drawn
+-- through the engine HUD API: ge.draw_text / ge.draw_rect / ge.draw_line.
 
-local yaw = 0.0
-local pitch = 0.0
-local eyeHeight = 1.6
-local camera = nil
-local targets = {}
-local score = 0
-local respawnTimer = 0.0
-local spin = 0.0
-local fireWasDown = false
+local CFG = {
+  roundTime = 60.0,
+  speedWalk = 4.4,
+  speedSprint = 6.6,
+  lookSens = 0.11,        -- degrees per mouse pixel
+  turnYaw = 130.0,        -- arrow key turn speed (deg/s)
+  turnPitch = 85.0,
+  pitchLimit = 80.0,
+  fireInterval = 0.115,   -- seconds between shots while holding fire
+  eyeHeight = 1.6,
+  boundsX = 8.8,
+  zMin = -13.6,
+  zMax = 8.6,
+  comboWindow = 3.0,
+  hitPopTime = 0.24,
+  hitMarkerTime = 0.28,
+  respawnDelay = 1.15,
+  waveBonus = 500,
+  assistCos = 0.9954,     -- cos(5.5 deg) aim-assist cone
+  baseSpread = 0.003,     -- radians
+  bloomSpread = 0.022,
+}
 
-local function rad(deg)
-  return deg * (math.pi / 180.0)
+local TARGET_R, TARGET_G, TARGET_B = 1.0, 0.30, 0.34
+local TARGET_EMISSIVE = 0.9
+
+local S = nil              -- runtime state table (created in OnStart)
+
+-- viewport cache (pixels); refreshed every frame
+local VW, VH, VK = 1280, 720, 1.0
+
+local function tw(text, size)
+  if ge.text_width then
+    return ge.text_width(text, size)
+  end
+  return #text * 0.75 * size
+end
+
+local function textC(text, cx, y, size, r, g, b, a)
+  ge.draw_text(text, cx - tw(text, size) * 0.5, y, size, r, g, b, a)
+end
+
+local function textR(text, rx, y, size, r, g, b, a)
+  ge.draw_text(text, rx - tw(text, size), y, size, r, g, b, a)
 end
 
 local function clamp(v, lo, hi)
@@ -22,120 +58,794 @@ local function clamp(v, lo, hi)
   return v
 end
 
-function OnStart(self)
-  yaw = 0.0
-  pitch = 0.0
-  camera = nil
-  targets = {}
-  score = 0
-  respawnTimer = 0.0
-  spin = 0.0
-  fireWasDown = false
-  for i = 1, 5 do
-    local t = ge.find_node("Target" .. i)
-    if t ~= nil then
-      targets[#targets + 1] = t
+local function accuracyPercent()
+  if S.shots <= 0 then return 0 end
+  return math.floor(S.hits * 100.0 / S.shots + 0.5)
+end
+
+-- --------------------------------------------------------------------------- targets
+
+local function targetPosAt(t, tm)
+  local a = t.anchor
+  local p = t.pattern
+  local x, y, z = a.x, a.y, a.z
+  if p == 1 then
+    y = a.y + math.sin(tm * 1.8) * 0.12
+  elseif p == 2 then
+    x = a.x + math.sin(tm * 1.15) * 2.1
+    y = a.y + math.sin(tm * 2.2) * 0.22
+  elseif p == 3 then
+    y = a.y + math.sin(tm * 1.5) * 1.25
+  elseif p == 4 then
+    x = a.x + math.sin(tm * 1.3) * 1.25
+    y = a.y + math.sin(tm * 2.6) * 0.8
+  elseif p == 5 then
+    x = a.x + math.cos(tm * 1.25) * 1.5
+    y = a.y + math.sin(tm * 2.1) * 0.55
+    z = a.z + math.sin(tm * 1.25) * 1.1
+  end
+  t.pos.x, t.pos.y, t.pos.z = x, y, z
+  t.node:set_position(x, y, z)
+  local spin = tm * (18.0 + p * 9.0)
+  if p == 3 then
+    t.node:set_rotation(math.sin(tm * 2.1) * 12.0, spin, 0.0)
+  else
+    t.node:set_rotation(0.0, spin, 0.0)
+  end
+end
+
+local function restoreTargetLook(t, scaleMul)
+  local m = scaleMul or 1.0
+  t.node:set_scale(t.baseScale[1] * m, t.baseScale[2] * m, t.baseScale[3] * m)
+  t.node:set_mesh_color(TARGET_R, TARGET_G, TARGET_B)
+  t.node:set_emissive(TARGET_EMISSIVE)
+end
+
+local function resetTargets()
+  for i = 1, #S.targets do
+    local t = S.targets[i]
+    t.alive = true
+    t.pop = 0.0
+    t.node:set_active(true)
+    restoreTargetLook(t, 1.0)
+    targetPosAt(t, S.animTime)
+  end
+  S.wavePending = false
+  S.respawnTimer = 0.0
+end
+
+local function updateTargets(dt)
+  -- animate living targets while the simulation is running (ready or playing)
+  if S.state == "ready" or S.state == "playing" then
+    for i = 1, #S.targets do
+      local t = S.targets[i]
+      if t.alive then
+        targetPosAt(t, S.animTime)
+      end
     end
   end
-  ge.log("Neon Range ready: WASD move, arrow keys look, Space / Left click shoot, R reset")
-end
-
-local function reset_targets()
-  score = 0
-  respawnTimer = 0.0
-  for i = 1, #targets do
-    targets[i]:set_active(true)
-  end
-  ge.log("Targets reset")
-end
-
-local function shoot(self, px, py, pz)
-  local cp = math.cos(rad(pitch))
-  local fx = -math.sin(rad(yaw)) * cp
-  local fy = math.sin(rad(pitch))
-  local fz = -math.cos(rad(yaw)) * cp
-  local ex, ey, ez = px, py + eyeHeight, pz
-  local best = nil
-  local bestDot = 0.982
-  for i = 1, #targets do
-    local t = targets[i]
-    if t:active() then
-      local tx, ty, tz = t:position()
-      local dx, dy, dz = tx - ex, ty - ey, tz - ez
-      local len = math.sqrt(dx * dx + dy * dy + dz * dz)
-      if len > 0.001 then
-        local d = (dx * fx + dy * fy + dz * fz) / len
-        if d > bestDot then
-          bestDot = d
-          best = t
+  -- popping targets (killed, shrinking/expanding highlight before disappearing)
+  if S.state ~= "paused" then
+    for i = 1, #S.targets do
+      local t = S.targets[i]
+      if t.pop > 0.0 then
+        t.pop = t.pop - dt
+        if t.pop <= 0.0 then
+          t.pop = 0.0
+          t.node:set_active(false)
+          restoreTargetLook(t, 1.0)
+        else
+          local f = 1.0 - t.pop / CFG.hitPopTime   -- 0 -> 1 as pop finishes
+          local m = 1.32 + f * 0.55
+          t.node:set_scale(t.baseScale[1] * m, t.baseScale[2] * m, t.baseScale[3] * m)
+          local er = 1.0 - f * 0.55
+          local eg = 0.95 - f * 0.60
+          local eb = 0.78 - f * 0.45
+          t.node:set_mesh_color(er, eg, eb)
+          t.node:set_emissive(3.2 - f * 1.6)
         end
       end
     end
   end
-  if best ~= nil then
-    best:set_active(false)
-    score = score + 1
-    ge.log("HIT " .. best:name() .. "! score=" .. score)
-    local remaining = 0
-    for i = 1, #targets do
-      if targets[i]:active() then remaining = remaining + 1 end
-    end
-    if remaining == 0 then
-      respawnTimer = 2.0
-      ge.log("All targets down! Respawning in 2s...")
+  -- wave respawn countdown
+  if S.state == "playing" and S.wavePending then
+    S.respawnTimer = S.respawnTimer - dt
+    if S.respawnTimer <= 0.0 then
+      S.wave = S.wave + 1
+      S.wavePending = false
+      S.respawnTimer = 0.0
+      for i = 1, #S.targets do
+        local t = S.targets[i]
+        t.alive = true
+        t.pop = 0.0
+        t.node:set_active(true)
+        restoreTargetLook(t, 1.0)
+        targetPosAt(t, S.animTime)
+      end
     end
   end
+end
+
+-- --------------------------------------------------------------------------- FX pools
+
+local function spawnBurst(x, y, count, r, g, b, speedMul)
+  local spd = speedMul or 1.0
+  for i = 1, count do
+    local ang = math.random() * 6.2831853
+    local mag = (140.0 + math.random() * 360.0) * VK * spd
+    local life = 0.22 + math.random() * 0.26
+    S.particles[#S.particles + 1] = {
+      x = x, y = y,
+      vx = math.cos(ang) * mag,
+      vy = math.sin(ang) * mag - 60.0 * VK,
+      life = life, maxLife = life,
+      r = r, g = g, b = b,
+      w = (1.6 + math.random() * 2.2) * VK,
+    }
+  end
+end
+
+local function spawnPopup(text, x, y, r, g, b, big)
+  S.popups[#S.popups + 1] = {
+    text = text, x = x, y = y, vy = -64.0 * VK,
+    life = 0.85, maxLife = 0.85,
+    r = r, g = g, b = b, big = big and true or false,
+  }
+end
+
+-- --------------------------------------------------------------------------- round flow
+
+local function startRound(captureMouse, silentStart)
+  S.score = 0
+  S.combo = 0
+  S.comboTimer = 0.0
+  S.bestCombo = 0
+  S.shots = 0
+  S.hits = 0
+  S.wave = 1
+  S.timeLeft = CFG.roundTime
+  S.bloom = 0.0
+  S.fireCooldown = 0.0
+  S.recoil = 0.0
+  S.kickPitch = 0.0
+  S.kickYaw = 0.0
+  S.hitMarker = 0.0
+  S.markerKill = false
+  S.markerCombo = 0
+  S.bannerTime = 0.0
+  S.bannerText = ""
+  S.suppressFire = silentStart and true or false
+  S.popups = {}
+  S.particles = {}
+  S.state = "playing"
+  resetTargets()
+  if captureMouse then
+    ge.set_mouse_captured(true)
+  end
+  ge.log("Neon Range round start")
+end
+
+local function endRound()
+  S.state = "over"
+  S.suppressFire = true
+  ge.set_mouse_captured(false)
+  S.bannerTime = 0.0
+  ge.log(string.format("Neon Range time up: score=%d hits=%d shots=%d accuracy=%d%% bestCombo=%d waves=%d",
+                       S.score, S.hits, S.shots, accuracyPercent(), S.bestCombo, S.wave))
+end
+
+-- --------------------------------------------------------------------------- shooting
+
+local function registerHit(t, hx, hy, hz)
+  S.hits = S.hits + 1
+  if S.comboTimer > 0.0 then
+    S.combo = S.combo + 1
+  else
+    S.combo = 1
+  end
+  S.comboTimer = CFG.comboWindow
+  if S.combo > S.bestCombo then S.bestCombo = S.combo end
+
+  local pts = 100 * S.combo
+  S.score = S.score + pts
+
+  t.alive = false
+  t.pop = CFG.hitPopTime
+  t.node:set_scale(t.baseScale[1] * 1.32, t.baseScale[2] * 1.32, t.baseScale[3] * 1.32)
+  t.node:set_mesh_color(1.0, 0.95, 0.78)
+  t.node:set_emissive(3.2)
+
+  S.hitMarker = CFG.hitMarkerTime
+  S.markerKill = S.combo >= 2
+  S.markerCombo = S.combo
+
+  local cx, cy = VW * 0.5, VH * 0.5
+  local px = cx + (math.random() * 120.0 - 60.0) * VK
+  local py = cy - 52.0 * VK
+  spawnPopup("+" .. tostring(pts), px, py, 1.0, 0.80, 0.36, S.combo >= 3)
+  spawnBurst(cx, cy, 10 + math.min(S.combo, 5) * 2, 1.0, 0.72, 0.32, 1.0)
+
+  -- wave clear check
+  local remaining = 0
+  for i = 1, #S.targets do
+    if S.targets[i].alive then remaining = remaining + 1 end
+  end
+  if remaining == 0 and not S.wavePending then
+    S.wavePending = true
+    S.respawnTimer = CFG.respawnDelay
+    S.score = S.score + CFG.waveBonus
+    S.bannerText = "第 " .. tostring(S.wave) .. " 波清空   +" .. tostring(CFG.waveBonus)
+    S.bannerTime = 1.35
+    spawnPopup("+" .. tostring(CFG.waveBonus), cx, cy - 110.0 * VK, 0.35, 0.92, 1.0, true)
+    ge.log("Neon Range wave " .. tostring(S.wave) .. " cleared")
+  end
+end
+
+local function wallSpark(hx, hy, hz)
+  local cx, cy = VW * 0.5, VH * 0.5
+  spawnBurst(cx, cy, 5, 0.65, 0.85, 1.0, 0.55)
+end
+
+local function shoot()
+  local yawR = math.rad(S.yaw)
+  local pitchR = math.rad(S.pitch)
+  local cp = math.cos(pitchR)
+  local sp = math.sin(pitchR)
+  local fdx = -math.sin(yawR) * cp
+  local fdy = sp
+  local fdz = -math.cos(yawR) * cp
+  local rgx = math.cos(yawR)
+  local rgz = -math.sin(yawR)
+  local upx = math.sin(yawR) * sp
+  local upy = cp
+  local upz = math.cos(yawR) * sp
+
+  -- spread from bloom
+  local spread = CFG.baseSpread + S.bloom * CFG.bloomSpread
+  local a = math.random() * 6.2831853
+  local rr = math.random() * spread
+  local ca, sa = math.cos(a) * rr, math.sin(a) * rr
+  local dx = fdx + rgx * ca + upx * sa
+  local dy = fdy + upy * sa
+  local dz = fdz + rgz * ca + upz * sa
+  local dl = math.sqrt(dx * dx + dy * dy + dz * dz)
+  if dl < 1e-6 then
+    dx, dy, dz, dl = fdx, fdy, fdz, 1.0
+  end
+  dx, dy, dz = dx / dl, dy / dl, dz / dl
+
+  local ex, ey, ez = S.px, CFG.eyeHeight + S.bobY, S.pz
+  local hit, dist, hx, hy, hz = ge.raycast3d(ex, ey, ez, dx, dy, dz, 90.0, "Player")
+  local t = nil
+  if hit ~= nil then
+    t = S.targetByUid[hit:uid()]
+  end
+  if t == nil then
+    -- cone aim assist (targets are small and fast; keeps the range forgiving)
+    local best, bestCos, bestDist = nil, CFG.assistCos, 1e9
+    for i = 1, #S.targets do
+      local cand = S.targets[i]
+      if cand.alive then
+        local vx = cand.pos.x - ex
+        local vy = cand.pos.y - ey
+        local vz = cand.pos.z - ez
+        local d = math.sqrt(vx * vx + vy * vy + vz * vz)
+        if d > 0.05 then
+          local c = (vx * dx + vy * dy + vz * dz) / d
+          if c > bestCos then
+            local blocked = (hit ~= nil) and (dist ~= nil) and (dist < d - 0.45)
+            if not blocked then
+              best = cand
+              bestCos = c
+              bestDist = d
+            end
+          end
+        end
+      end
+    end
+    if best ~= nil then
+      hit = best.node
+      t = best
+      dist = bestDist
+      hx, hy, hz = best.pos.x, best.pos.y, best.pos.z
+    end
+  end
+
+  if t ~= nil then
+    if t.alive then
+      registerHit(t, hx, hy, hz)
+    end
+  elseif hit ~= nil then
+    wallSpark(hx, hy, hz)
+  end
+end
+
+local function handleFire()
+  S.shots = S.shots + 1
+  S.fireCooldown = CFG.fireInterval
+  S.recoil = 1.0
+  S.kickPitch = S.kickPitch + math.rad(0.95 + math.random() * 0.75)
+  S.kickYaw = S.kickYaw + math.rad((math.random() * 2.0 - 1.0) * 0.55)
+  S.bloom = clamp(S.bloom + 0.13, 0.0, 1.0)
+  S.flashTimer = 0.055
+  shoot()
+end
+
+-- --------------------------------------------------------------------------- lifecycle
+
+function OnStart(self)
+  S = {
+    state = "ready",
+    targets = {},
+    targetByUid = {},
+    popups = {},
+    particles = {},
+    score = 0, combo = 0, comboTimer = 0.0, bestCombo = 0,
+    shots = 0, hits = 0, wave = 1,
+    timeLeft = CFG.roundTime,
+    animTime = 0.0, uiTime = 0.0,
+    yaw = 0.0, pitch = 0.0,
+    px = 0.0, pz = 0.0,
+    velX = 0.0, velZ = 0.0,
+    bobPhase = 0.0, bobY = 0.0,
+    bloom = 0.0, fireCooldown = 0.0,
+    recoil = 0.0, kickPitch = 0.0, kickYaw = 0.0,
+    hitMarker = 0.0, markerKill = false, markerCombo = 0,
+    bannerText = "", bannerTime = 0.0,
+    wavePending = false, respawnTimer = 0.0,
+    suppressFire = false, flashTimer = 0.0, flashOn = false,
+  }
+  local ppx, ppy, ppz = self:position()
+  S.px = ppx
+  S.pz = ppz
+
+  S.camera = self:find_child("Camera3D")
+  S.weapon = nil
+  S.muzzle = nil
+  if S.camera ~= nil then
+    S.weapon = S.camera:find_child("WeaponRig")
+    if S.weapon ~= nil then
+      S.muzzle = S.weapon:find_child("MuzzleFlash")
+      if S.muzzle ~= nil then
+        S.muzzle:set_active(false)
+      end
+    end
+  end
+
+  for i = 1, 5 do
+    local n = ge.find_node("Target" .. tostring(i))
+    if n ~= nil then
+      local ax, ay, az = n:position()
+      local bsx, bsy, bsz = n:scale()
+      local t = {
+        node = n,
+        uid = n:uid(),
+        pattern = i,
+        anchor = { x = ax, y = ay, z = az },
+        baseScale = { bsx, bsy, bsz },
+        pos = { x = ax, y = ay, z = az },
+        alive = true,
+        pop = 0.0,
+      }
+      S.targets[#S.targets + 1] = t
+      S.targetByUid[t.uid] = t
+    else
+      ge.log("Neon Range: missing target node Target" .. tostring(i))
+    end
+  end
+
+  ge.set_mouse_captured(false)
+  resetTargets()
+  ge.log("Neon Range ready: click to lock mouse. WASD move, Shift sprint, Mouse/Arrows look, LMB/Space fire, R restart, Esc release")
 end
 
 function OnUpdate(self, dt)
-  -- Look (positive Y yaw turns the camera left in the right-handed Y-up world).
-  local turn = 120.0 * dt
-  if ge.is_key_down("Left") then yaw = yaw + turn end
-  if ge.is_key_down("Right") then yaw = yaw - turn end
-  if ge.is_key_down("Up") then pitch = pitch + turn end
-  if ge.is_key_down("Down") then pitch = pitch - turn end
-  pitch = clamp(pitch, -70.0, 70.0)
+  if S == nil then return end
+  if dt < 0.0 then dt = 0.0 end
+  if dt > 0.05 then dt = 0.05 end
 
-  -- Move on the XZ plane relative to view yaw.
-  local px, py, pz = self:position()
-  local move = 5.5 * dt
-  local forwardX = -math.sin(rad(yaw))
-  local forwardZ = -math.cos(rad(yaw))
-  local rightX = math.cos(rad(yaw))
-  local rightZ = -math.sin(rad(yaw))
-  if ge.is_key_down("W") then px = px + forwardX * move; pz = pz + forwardZ * move end
-  if ge.is_key_down("S") then px = px - forwardX * move; pz = pz - forwardZ * move end
-  if ge.is_key_down("D") then px = px + rightX * move; pz = pz + rightZ * move end
-  if ge.is_key_down("A") then px = px - rightX * move; pz = pz - rightZ * move end
-  px = clamp(px, -9.0, 9.0)
-  pz = clamp(pz, -14.5, 9.0)
-  self:set_position(px, 0.0, pz)
-  self:set_rotation(0.0, yaw, 0.0)
+  local w, h = ge.viewport_size()
+  VW, VH = w, h
+  VK = h / 720.0
 
-  if camera == nil then camera = self:find_child("Camera3D") end
-  if camera ~= nil then camera:set_rotation(pitch, 0.0, 0.0) end
+  S.uiTime = S.uiTime + dt
 
-  -- Animate targets and handle reset input.
-  spin = spin + 55.0 * dt
-  for i = 1, #targets do
-    if targets[i]:active() then
-      targets[i]:set_rotation(0.0, spin + i * 35.0, 0.0)
+  -- input snapshot
+  local captured = ge.mouse_captured()
+  local leftDown = ge.is_mouse_down("left")
+  local leftPressed = ge.is_mouse_pressed("left")
+  local spaceDown = ge.is_key_down("Space")
+  local spacePressed = ge.is_key_pressed("Space")
+  local enterPressed = ge.is_key_pressed("Enter")
+  local rPressed = ge.is_key_pressed("R")
+  local startPressed = leftPressed or spacePressed or enterPressed
+
+  -- state transitions (single pass; a pressed Space on frame 0 both starts and fires)
+  if S.state == "ready" then
+    if startPressed then
+      startRound(true, false)
+    end
+  elseif S.state == "playing" then
+    if rPressed then
+      startRound(true, true)
+    elseif not captured then
+      S.state = "paused"
+      ge.log("Neon Range paused (mouse released)")
+    end
+  elseif S.state == "paused" then
+    if rPressed then
+      startRound(true, true)
+    elseif startPressed then
+      ge.set_mouse_captured(true)
+      S.state = "playing"
+      S.suppressFire = true
+    end
+  elseif S.state == "over" then
+    if rPressed or startPressed then
+      startRound(true, true)
     end
   end
-  if ge.is_key_pressed("R") then reset_targets() end
-  if respawnTimer > 0.0 then
-    respawnTimer = respawnTimer - dt
-    if respawnTimer <= 0.0 then reset_targets() end
+
+  -- look
+  local yawRate = CFG.turnYaw * dt
+  local pitchRate = CFG.turnPitch * dt
+  if ge.is_key_down("Left") then S.yaw = S.yaw + yawRate end
+  if ge.is_key_down("Right") then S.yaw = S.yaw - yawRate end
+  if ge.is_key_down("Up") then S.pitch = S.pitch + pitchRate end
+  if ge.is_key_down("Down") then S.pitch = S.pitch - pitchRate end
+  if S.state == "playing" and captured then
+    local mdx, mdy = ge.mouse_delta()
+    S.yaw = S.yaw - mdx * CFG.lookSens
+    S.pitch = S.pitch - mdy * CFG.lookSens
+  end
+  S.pitch = clamp(S.pitch, -CFG.pitchLimit, CFG.pitchLimit)
+
+  -- movement
+  local moving = (S.state == "ready" or S.state == "playing")
+  local wishX, wishZ = 0.0, 0.0
+  local targetSpeed = CFG.speedWalk
+  if moving then
+    local yawR = math.rad(S.yaw)
+    local fx, fz = -math.sin(yawR), -math.cos(yawR)
+    local rx, rz = math.cos(yawR), -math.sin(yawR)
+    local fi = 0.0
+    local si = 0.0
+    if ge.is_key_down("W") then fi = fi + 1.0 end
+    if ge.is_key_down("S") then fi = fi - 1.0 end
+    if ge.is_key_down("D") then si = si + 1.0 end
+    if ge.is_key_down("A") then si = si - 1.0 end
+    local wx = fx * fi + rx * si
+    local wz = fz * fi + rz * si
+    local wl = math.sqrt(wx * wx + wz * wz)
+    if wl > 1e-5 then
+      wishX = wx / wl
+      wishZ = wz / wl
+    end
+    if ge.is_key_down("SHIFT") then targetSpeed = CFG.speedSprint end
+  end
+  local blend = math.min(1.0, dt * (moving and 13.0 or 18.0))
+  S.velX = S.velX + (wishX * targetSpeed - S.velX) * blend
+  S.velZ = S.velZ + (wishZ * targetSpeed - S.velZ) * blend
+  S.px = clamp(S.px + S.velX * dt, -CFG.boundsX, CFG.boundsX)
+  S.pz = clamp(S.pz + S.velZ * dt, CFG.zMin, CFG.zMax)
+
+  local speedFrac = clamp(math.sqrt(S.velX * S.velX + S.velZ * S.velZ) / CFG.speedSprint, 0.0, 1.0)
+  if S.state == "playing" then
+    S.bobPhase = S.bobPhase + speedFrac * dt * 9.0
+  end
+  S.bobY = math.sin(S.bobPhase) * 0.035 * speedFrac
+  local bobX = math.cos(S.bobPhase * 0.5) * 0.022 * speedFrac
+
+  self:set_position(S.px, 0.0, S.pz)
+  self:set_rotation(0.0, S.yaw, 0.0)
+
+  -- camera / weapon sway
+  S.kickPitch = S.kickPitch * math.exp(-9.0 * dt)
+  S.kickYaw = S.kickYaw * math.exp(-9.0 * dt)
+  S.bloom = math.max(0.0, S.bloom - dt * 2.4)
+  if S.state ~= "paused" then
+    S.recoil = math.max(0.0, S.recoil - dt * 8.0)
+  end
+  if S.camera ~= nil then
+    S.camera:set_position(bobX * 0.5, CFG.eyeHeight + S.bobY, 0.0)
+    S.camera:set_rotation(S.pitch + math.deg(S.kickPitch), math.deg(S.kickYaw), 0.0)
+  end
+  if S.weapon ~= nil then
+    S.weapon:set_position(0.32 + bobX * 0.45,
+                          -0.26 + S.bobY * 0.55,
+                          -0.66 + S.recoil * 0.09)
+    S.weapon:set_rotation(S.recoil * 14.0, -S.recoil * 3.0, bobX * 1.5)
+  end
+  -- muzzle flash node
+  if S.flashTimer > 0.0 then
+    S.flashTimer = S.flashTimer - dt
+    if S.muzzle ~= nil then
+      if not S.flashOn then
+        S.muzzle:set_active(true)
+        S.flashOn = true
+      end
+      local fs = 0.16 + math.random() * 0.08
+      S.muzzle:set_scale(fs, fs, 0.05 + math.random() * 0.03)
+      S.muzzle:set_rotation(0.0, 0.0, math.random() * 90.0)
+    end
+  elseif S.flashOn then
+    S.flashOn = false
+    if S.muzzle ~= nil then S.muzzle:set_active(false) end
   end
 
-  -- Shooting (edge triggered so holding the button fires once).
-  local fireDown = ge.is_key_down("Space") or ge.is_mouse_down("left")
-  if fireDown and (not fireWasDown) then
-    shoot(self, px, py, pz)
+  -- gameplay clock
+  if S.state == "playing" then
+    S.timeLeft = S.timeLeft - dt
+    S.animTime = S.animTime + dt
+    S.fireCooldown = S.fireCooldown - dt
+    if S.comboTimer > 0.0 then
+      S.comboTimer = S.comboTimer - dt
+      if S.comboTimer <= 0.0 then
+        S.comboTimer = 0.0
+        S.combo = 0
+      end
+    end
+  elseif S.state == "ready" then
+    S.animTime = S.animTime + dt
   end
-  fireWasDown = fireDown
+  if S.bannerTime > 0.0 and S.state ~= "paused" then
+    S.bannerTime = math.max(0.0, S.bannerTime - dt)
+  end
+  if S.hitMarker > 0.0 and S.state ~= "paused" then
+    S.hitMarker = math.max(0.0, S.hitMarker - dt)
+  end
+
+  updateTargets(dt)
+
+  -- fire + round end
+  if S.state == "playing" then
+    if S.suppressFire then
+      S.suppressFire = false
+    elseif (leftDown or spaceDown) and S.fireCooldown <= 0.0 then
+      handleFire()
+    end
+    if S.timeLeft <= 0.0 then
+      S.timeLeft = 0.0
+      endRound()
+    end
+  end
+
+  -- FX pools update
+  if S.state ~= "paused" then
+    for i = #S.popups, 1, -1 do
+      local p = S.popups[i]
+      p.life = p.life - dt
+      p.y = p.y + p.vy * dt
+      if p.life <= 0.0 then table.remove(S.popups, i) end
+    end
+    for i = #S.particles, 1, -1 do
+      local p = S.particles[i]
+      p.life = p.life - dt
+      p.x = p.x + p.vx * dt
+      p.y = p.y + p.vy * dt
+      p.vy = p.vy + 520.0 * VK * dt
+      p.vx = p.vx * (1.0 - 2.2 * dt)
+      if p.life <= 0.0 then table.remove(S.particles, i) end
+    end
+  end
+
+  -- aim highlight for the crosshair
+  local aimingTarget = false
+  if S.state == "playing" or S.state == "ready" then
+    local yawR = math.rad(S.yaw)
+    local pitchR = math.rad(S.pitch)
+    local cp = math.cos(pitchR)
+    local sp = math.sin(pitchR)
+    local dx = -math.sin(yawR) * cp
+    local dy = sp
+    local dz = -math.cos(yawR) * cp
+    local ah = ge.raycast3d(S.px, CFG.eyeHeight + S.bobY, S.pz, dx, dy, dz, 90.0, "Player")
+    if ah ~= nil then
+      local at = S.targetByUid[ah:uid()]
+      if at ~= nil and at.alive then aimingTarget = true end
+    end
+  end
+
+  drawHud(aimingTarget)
 end
 
 function OnDestroy(self)
-  ge.log("Neon Range controller stopped (final score=" .. score .. ")")
+  ge.set_mouse_captured(false)
+  if S ~= nil then
+    ge.log(string.format("Neon Range stopped (score=%d hits=%d shots=%d)", S.score, S.hits, S.shots))
+  end
+end
+
+-- --------------------------------------------------------------------------- HUD
+
+function drawHud(aimingTarget)
+  local k = VK
+  local W, H = VW, VH
+  local cx, cy = W * 0.5, H * 0.5
+  local st = S.state
+
+  -- ---------- top-left score panel ----------
+  if st ~= "ready" then
+    ge.draw_rect(22 * k, 20 * k, 252 * k, 78 * k, 0.02, 0.04, 0.075, 0.72)
+    ge.draw_rect(22 * k, 20 * k, 4 * k, 78 * k, 0.25, 0.85, 1.0, 0.95)
+    ge.draw_text("分数", 40 * k, 27 * k, 13 * k, 0.55, 0.70, 0.85, 0.9)
+    ge.draw_text(tostring(S.score), 40 * k, 45 * k, 36 * k, 0.96, 0.98, 1.0, 1.0)
+    local mult = math.max(1, S.combo)
+    local mc = (S.combo >= 2) and 1.0 or 0.55
+    local mg = (S.combo >= 2) and 0.78 or 0.66
+    local mb = (S.combo >= 2) and 0.32 or 0.8
+    textR("x" .. tostring(mult), 258 * k, 42 * k, 26 * k, mc, mg, mb, 0.98)
+    textR("连击", 258 * k, 74 * k, 12 * k, 0.55, 0.70, 0.85, 0.85)
+
+    -- ---------- top-centre timer bar ----------
+    local bw, bh = 320 * k, 12 * k
+    local bx = cx - bw * 0.5
+    local by = 30 * k
+    ge.draw_rect(bx - 2 * k, by - 2 * k, bw + 4 * k, bh + 4 * k, 0.02, 0.04, 0.075, 0.78)
+    local ratio = clamp(S.timeLeft / CFG.roundTime, 0.0, 1.0)
+    local lowTime = S.timeLeft <= 15.0
+    local pulse = 0.72 + 0.28 * math.sin(S.uiTime * 9.0)
+    if lowTime then
+      ge.draw_rect(bx, by, bw * ratio, bh, 1.0, 0.28, 0.26, pulse)
+    else
+      ge.draw_rect(bx, by, bw * ratio, bh, 0.22, 0.82, 1.0, 0.95)
+    end
+    ge.draw_text("剩余时间", bx, by - 18 * k, 13 * k, 0.55, 0.70, 0.85, 0.9)
+    textR(string.format("%.1f", S.timeLeft), bx + bw, by - 18 * k, 15 * k,
+          lowTime and 1.0 or 0.85, lowTime and 0.35 or 0.92, lowTime and 0.3 or 1.0, 0.98)
+    textC("第 " .. tostring(S.wave) .. " 波", cx, by + bh + 8 * k, 14 * k, 0.78, 0.86, 1.0, 0.9)
+
+    -- ---------- top-right accuracy panel ----------
+    local rw, rh = 206 * k, 78 * k
+    local rx = W - 22 * k - rw
+    ge.draw_rect(rx, 20 * k, rw, rh, 0.02, 0.04, 0.075, 0.72)
+    ge.draw_rect(rx + rw - 4 * k, 20 * k, 4 * k, rh, 1.0, 0.28, 0.72, 0.95)
+    local rr = rx + rw - 18 * k
+    textR("命中率", rr, 27 * k, 12 * k, 0.55, 0.70, 0.85, 0.9)
+    if S.shots > 0 then
+      textR(tostring(accuracyPercent()) .. "%", rr, 42 * k, 28 * k, 0.96, 0.98, 1.0, 1.0)
+    else
+      textR("--", rr, 42 * k, 28 * k, 0.96, 0.98, 1.0, 1.0)
+    end
+    textR("最高连击 x" .. tostring(S.bestCombo), rr, 78 * k, 12 * k, 0.55, 0.70, 0.85, 0.85)
+
+    -- ---------- bottom-left controls hint ----------
+    ge.draw_rect(22 * k, H - 54 * k, 690 * k, 32 * k, 0.02, 0.04, 0.075, 0.55)
+    ge.draw_text("WASD 移动　Shift 冲刺　鼠标视角　左键/空格射击　R 重开", 34 * k, H - 46 * k,
+                 12.5 * k, 0.66, 0.78, 0.92, 0.9)
+
+    -- ---------- bottom-right weapon chip ----------
+    local ww = 176 * k
+    local wx = W - 22 * k - ww
+    ge.draw_rect(wx, H - 54 * k, ww, 32 * k, 0.02, 0.04, 0.075, 0.55)
+    textR("NEON-7  无限", W - 34 * k, H - 48 * k, 13 * k, 0.72, 0.9, 1.0, 0.92)
+    ge.draw_rect(wx + 12 * k, H - 31 * k, ww - 24 * k, 4 * k, 0.14, 0.2, 0.3, 0.8)
+    local heat = clamp(S.bloom, 0.0, 1.0)
+    if heat > 0.01 then
+      ge.draw_rect(wx + 12 * k, H - 31 * k, (ww - 24 * k) * heat, 4 * k,
+                   0.25 + heat * 0.7, 0.85 - heat * 0.3, 1.0 - heat * 0.65, 0.95)
+    end
+  end
+
+  -- ---------- crosshair ----------
+  if st == "playing" or st == "paused" or st == "ready" then
+    local baseAlpha = (st == "ready") and 0.32 or ((st == "paused") and 0.35 or 1.0)
+    local gap = (7.0 + S.bloom * 11.0) * k
+    local len = 10.0 * k
+    local th = 2.2 * k
+    local cr, cg, cb = 0.75, 0.95, 1.0
+    if aimingTarget then
+      cr, cg, cb = 1.0, 0.80, 0.32
+      gap = gap * 0.86
+    end
+    local ca = 0.9 * baseAlpha
+    ge.draw_line(cx, cy - gap - len, cx, cy - gap, th, cr, cg, cb, ca)
+    ge.draw_line(cx, cy + gap, cx, cy + gap + len, th, cr, cg, cb, ca)
+    ge.draw_line(cx - gap - len, cy, cx - gap, cy, th, cr, cg, cb, ca)
+    ge.draw_line(cx + gap, cy, cx + gap + len, cy, th, cr, cg, cb, ca)
+    ge.draw_rect(cx - 1.5 * k, cy - 1.5 * k, 3.0 * k, 3.0 * k, 1.0, 1.0, 1.0, 0.9 * baseAlpha)
+
+    -- hit marker
+    if S.hitMarker > 0.0 and st ~= "over" then
+      local f = S.hitMarker / CFG.hitMarkerTime
+      local off = gap + 5 * k + (1.0 - f) * 6 * k
+      local arm = 8.5 * k
+      local d = 0.70710678
+      local hr, hg, hb = 1.0, 0.98, 0.92
+      if S.markerKill then hr, hg, hb = 1.0, 0.72, 0.28 end
+      local alpha = clamp(f * 1.2, 0.0, 1.0)
+      local mth = 2.6 * k
+      ge.draw_line(cx - off * d, cy - off * d, cx - (off + arm) * d, cy - (off + arm) * d, mth, hr, hg, hb, alpha)
+      ge.draw_line(cx + off * d, cy - off * d, cx + (off + arm) * d, cy - (off + arm) * d, mth, hr, hg, hb, alpha)
+      ge.draw_line(cx - off * d, cy + off * d, cx - (off + arm) * d, cy + (off + arm) * d, mth, hr, hg, hb, alpha)
+      ge.draw_line(cx + off * d, cy + off * d, cx + (off + arm) * d, cy + (off + arm) * d, mth, hr, hg, hb, alpha)
+    end
+    -- live combo counter under the crosshair
+    if S.combo >= 2 and st == "playing" then
+      textC("x" .. tostring(S.combo), cx, cy + 34 * k, 22 * k, 1.0, 0.78, 0.32, 0.92)
+    end
+  end
+
+  -- ---------- particles ----------
+  for i = 1, #S.particles do
+    local p = S.particles[i]
+    local f = clamp(p.life / p.maxLife, 0.0, 1.0)
+    ge.draw_line(p.x, p.y, p.x - p.vx * 0.018, p.y - p.vy * 0.018, p.w, p.r, p.g, p.b, f)
+  end
+
+  -- ---------- floating score popups ----------
+  for i = 1, #S.popups do
+    local p = S.popups[i]
+    local f = clamp(p.life / p.maxLife, 0.0, 1.0)
+    local size = (p.big and 30.0 or 24.0) * k
+    textC(p.text, p.x, p.y, size, p.r, p.g, p.b, clamp(f * 1.4, 0.0, 1.0))
+  end
+
+  -- ---------- wave clear banner ----------
+  if S.bannerTime > 0.0 and st == "playing" then
+    local f = clamp(S.bannerTime / 1.35, 0.0, 1.0)
+    local a = clamp(f * 2.2, 0.0, 1.0) * clamp((1.35 - S.bannerTime) * 5.0 + 0.2, 0.0, 1.0)
+    local by = H * 0.26
+    ge.draw_rect(cx - 260 * k, by - 8 * k, 520 * k, 58 * k, 0.02, 0.04, 0.075, 0.55 * a)
+    textC(S.bannerText, cx, by, 34 * k, 0.35, 0.92, 1.0, a)
+  end
+
+  -- ---------- overlays ----------
+  if st == "ready" then
+    ge.draw_rect(0, 0, W, H, 0.03, 0.05, 0.09, 0.50)
+    local ty = H * 0.15
+    textC("霓虹靶场", cx + 3 * k, ty + 3 * k, 84 * k, 0.10, 0.75, 1.0, 0.55)
+    textC("霓虹靶场", cx, ty, 84 * k, 0.96, 0.99, 1.0, 1.0)
+    textC("60 秒极限打靶", cx, ty + 112 * k, 24 * k, 1.0, 0.76, 0.34, 0.98)
+
+    local pw, ph = 640 * k, 214 * k
+    local pxx = cx - pw * 0.5
+    local pyy = H * 0.40
+    ge.draw_rect(pxx, pyy, pw, ph, 0.02, 0.04, 0.075, 0.82)
+    ge.draw_rect(pxx, pyy, pw, 3 * k, 0.25, 0.85, 1.0, 0.95)
+    ge.draw_rect(pxx, pyy + ph - 3 * k, pw, 3 * k, 1.0, 0.28, 0.72, 0.9)
+    local lines = {
+      "WASD 移动　Shift 冲刺",
+      "鼠标或方向键控制视角",
+      "鼠标左键 / 空格射击",
+      "R 重开　Esc 释放鼠标",
+    }
+    for i = 1, #lines do
+      textC(lines[i], cx, pyy + 30 * k + (i - 1) * 40 * k, 19 * k, 0.84, 0.91, 0.99, 0.96)
+    end
+
+    local pulse = 0.66 + 0.30 * math.sin(S.uiTime * 4.5)
+    textC("点击锁定鼠标并开始", cx, H * 0.755, 30 * k, 0.30, 0.90, 1.0, pulse)
+    textC("或按空格 / 回车开始", cx, H * 0.755 + 44 * k, 16 * k, 0.62, 0.76, 0.92, 0.9)
+    textC("5 个靶标　清空一波 +500　连击倍率", cx, H * 0.92, 14 * k, 0.55, 0.68, 0.85, 0.85)
+  elseif st == "paused" then
+    ge.draw_rect(0, 0, W, H, 0.02, 0.035, 0.06, 0.58)
+    textC("已暂停", cx, H * 0.31, 72 * k, 0.94, 0.98, 1.0, 1.0)
+    textC("鼠标已释放", cx, H * 0.31 + 92 * k, 17 * k, 0.6, 0.74, 0.9, 0.9)
+    local pulse = 0.55 + 0.4 * math.sin(S.uiTime * 4.5)
+    textC("点击或按空格继续", cx, H * 0.52, 28 * k, 1.0, 0.78, 0.34, pulse)
+    textC("R 重开　Esc 退出", cx, H * 0.52 + 50 * k, 15 * k, 0.6, 0.74, 0.9, 0.85)
+  elseif st == "over" then
+    ge.draw_rect(0, 0, W, H, 0.02, 0.035, 0.06, 0.62)
+    textC("时间到", cx, H * 0.12, 78 * k, 1.0, 0.76, 0.34, 1.0)
+    local pw, ph = 680 * k, 246 * k
+    local pxx = cx - pw * 0.5
+    local pyy = H * 0.30
+    ge.draw_rect(pxx, pyy, pw, ph, 0.02, 0.04, 0.075, 0.85)
+    ge.draw_rect(pxx, pyy, pw, 3 * k, 1.0, 0.76, 0.34, 0.95)
+    textC("最终得分", cx, pyy + 22 * k, 15 * k, 0.6, 0.74, 0.9, 0.9)
+    textC(tostring(S.score), cx, pyy + 44 * k, 62 * k, 0.97, 0.99, 1.0, 1.0)
+
+    local colL = cx - 200 * k
+    local colR = cx + 200 * k
+    textC("命中率", colL, pyy + 138 * k, 13 * k, 0.58, 0.72, 0.88, 0.9)
+    textC(tostring(accuracyPercent()) .. "%", colL, pyy + 158 * k, 28 * k, 0.4, 0.9, 1.0, 1.0)
+    textC("最高连击", cx, pyy + 138 * k, 13 * k, 0.58, 0.72, 0.88, 0.9)
+    textC("x" .. tostring(S.bestCombo), cx, pyy + 158 * k, 28 * k, 1.0, 0.78, 0.34, 1.0)
+    textC("命中目标", colR, pyy + 138 * k, 13 * k, 0.58, 0.72, 0.88, 0.9)
+    textC(tostring(S.hits) .. " / " .. tostring(S.shots), colR, pyy + 158 * k, 28 * k, 0.96, 0.98, 1.0, 1.0)
+
+    local pulse = 0.55 + 0.4 * math.sin(S.uiTime * 4.5)
+    textC("点击或按 R 再来一局", cx, H * 0.72, 30 * k, 0.30, 0.90, 1.0, pulse)
+  end
 end

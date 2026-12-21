@@ -1,7 +1,7 @@
 {
   "format_version": 1,
-  "name": "2D Platformer",
-  "engine_version": "0.1.0",
+  "name": "2D 平台跳跃",
+  "engine_version": "4.0.0",
   "template": "2d_platformer",
   "description": "2D 平台跳跃模板：玩家移动/跳跃/金币收集（示例 Lua）+ 碰撞体数据 + 金币预制体",
   "start_scene": "assets/scenes/main.gescene"

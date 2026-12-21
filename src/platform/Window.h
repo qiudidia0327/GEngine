@@ -15,6 +15,10 @@ struct WindowDesc {
     bool resizable = true;
     bool vsync = true;
     bool createGLContext = true; // OpenGL 3.3 Core context
+    bool useVulkan = false;      // create a VK_KHR_surface-compatible window instead of a GL context
+    // Create the window hidden (never shown, no taskbar entry, never takes focus). Used by
+    // --offscreen rendering/capture so unattended runs never disturb the desktop.
+    bool hidden = false;
 };
 
 // SDL2 window + OpenGL context wrapper. Never created in headless mode.
@@ -45,6 +49,7 @@ public:
     void* NativeHandle() const;   // SDL_Window*
     void* GLContext() const { return m_glContext; }
     bool HasGL() const { return m_glContext != nullptr; }
+    bool HasVulkan() const { return m_vulkan; }
 
     void SetTitle(const std::string& title);
     void SetVSync(bool enabled);
@@ -55,6 +60,7 @@ public:
 private:
     SDL_Window* m_window = nullptr;
     void* m_glContext = nullptr;
+    bool m_vulkan = false;
     bool m_shouldClose = false;
     int m_width = 0;
     int m_height = 0;

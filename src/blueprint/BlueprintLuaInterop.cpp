@@ -311,7 +311,9 @@ bool BlueprintLuaRuntime::RunBlueprint(LuaVM* vm, const std::string& path,
     }
     GE_INFOF("interop", ErrorCode::Ok, "Ran blueprint '%s' from Lua (%d node(s))",
              run->graph.Name().c_str(), static_cast<int>(run->graph.Nodes().size()));
-    if (run->vm.PendingDelayCount() > 0) {
+    // Keep the run alive while it still has pending delays OR per-frame flow.update events.
+    if (run->vm.IsRunning() &&
+        (run->vm.PendingDelayCount() > 0 || run->vm.UpdateNodeCount() > 0)) {
         m_runs.push_back(std::move(run));
     }
     return true;
@@ -319,20 +321,25 @@ bool BlueprintLuaRuntime::RunBlueprint(LuaVM* vm, const std::string& path,
 
 void BlueprintLuaRuntime::Tick(float dt) {
     if (dt <= 0.0f) return;
-    for (auto& run : m_runs) {
-        if (run->vm.IsRunning()) {
-            run->vm.Update(dt);
-            const auto& prints = run->vm.PrintLog();
-            while (run->printedLogs < prints.size()) {
-                m_printLog.push_back(prints[run->printedLogs]);
-                ++run->printedLogs;
-            }
+    // A lua.call node fired from vm.Update may call ge.run_blueprint(), which appends to m_runs
+    // and can reallocate the vector: iterate by index over a snapshot of the starting size.
+    const size_t count = m_runs.size();
+    for (size_t i = 0; i < count; ++i) {
+        Run* run = i < m_runs.size() ? m_runs[i].get() : nullptr;
+        if (run == nullptr || !run->vm.IsRunning()) continue;
+        run->vm.Update(dt);
+        const auto& prints = run->vm.PrintLog();
+        while (run->printedLogs < prints.size()) {
+            m_printLog.push_back(prints[run->printedLogs]);
+            ++run->printedLogs;
         }
     }
     m_runs.erase(
         std::remove_if(m_runs.begin(), m_runs.end(),
                        [](const std::unique_ptr<Run>& run) {
-                           return !run->vm.IsRunning() || run->vm.PendingDelayCount() == 0;
+                           return !run->vm.IsRunning() ||
+                                  (run->vm.PendingDelayCount() == 0 &&
+                                   run->vm.UpdateNodeCount() == 0);
                        }),
         m_runs.end());
 }

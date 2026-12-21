@@ -1,0 +1,2085 @@
+-- ============================================================================================
+--  PIXEL CRYPT / 晶石地牢
+--  A manually-played pixel-art roguelike built on GEngine's 2D immediate API.
+--  No auto-aim, no auto-fire, no demo pilot: every shot is aimed and fired by the player.
+-- ============================================================================================
+
+local S = nil
+local TEX = {}
+local HALF_H = 5.0
+local TILE = 0.72
+local COLS, ROWS = 15, 9
+local ROOM_HW, ROOM_HH = 5.4, 3.24      -- interior half extents (COLS*TILE/2, ROWS*TILE/2)
+local NEAR_X, NEAR_Y = 4.95, 2.82      -- player clamp away from walls
+
+local PAL = {
+  bg = {0.022, 0.018, 0.038},
+  panel = {0.055, 0.046, 0.098, 0.94},
+  panel2 = {0.036, 0.03, 0.068, 0.95},
+  border = {0.36, 0.29, 0.58, 1},
+  borderHi = {0.55, 0.86, 1.0, 1},
+  gold = {1.0, 0.83, 0.38, 1},
+  cyan = {0.42, 0.92, 1.0, 1},
+  red = {1.0, 0.32, 0.39, 1},
+  green = {0.36, 0.95, 0.55, 1},
+  white = {0.95, 0.97, 1.0, 1},
+  dim = {0.62, 0.63, 0.78, 1},
+  purple = {0.68, 0.48, 1.0, 1},
+}
+
+local DIRS = {
+  N = {dx = 0, dy = -1, opp = "S"},
+  E = {dx = 1, dy = 0, opp = "W"},
+  S = {dx = 0, dy = 1, opp = "N"},
+  W = {dx = -1, dy = 0, opp = "E"},
+}
+local DIR_ORDER = {"N", "E", "S", "W"}
+
+local CLASSES = {
+  {
+    id = "knight", name = "铁甲骑士", frame = 0,
+    tag = "高生命 · 重甲 · 稳健",
+    hp = 14, speed = 4.25, dmg = 4, interval = 0.46, bspeed = 13.0, crit = 0.05,
+    armor = 0.22, shield = 1, aoe = 0, pierce = 0, shots = 1,
+    color = {0.45, 0.72, 1.0},
+    desc = "每层开始获得 1 层护盾，受到伤害降低 22%。重击适合正面硬刚。",
+  },
+  {
+    id = "ranger", name = "暗影游侠", frame = 1,
+    tag = "高射速 · 高暴击 · 灵活",
+    hp = 9, speed = 5.15, dmg = 2, interval = 0.20, bspeed = 16.0, crit = 0.30,
+    armor = 0.0, shield = 0, aoe = 0, pierce = 0, shots = 1,
+    color = {0.42, 0.95, 0.58},
+    desc = "射速极快且自带 30% 暴击，但身板脆弱，需要边走位边点射。",
+  },
+  {
+    id = "mage", name = "星辉法师", frame = 2,
+    tag = "高单发 · 范围爆炸 · 冰冻控场",
+    hp = 9, speed = 4.15, dmg = 5, interval = 0.60, bspeed = 10.5, crit = 0.12,
+    armor = 0.0, shield = 0, aoe = 0.72, pierce = 0, shots = 1,
+    color = {0.74, 0.55, 1.0},
+    desc = "法球命中会爆炸并冰冻减速敌人，对周围造成范围伤害。节奏慢但控场强。",
+  },
+}
+
+local function atan2(y, x)
+  if x > 0 then return math.atan(y / x)
+  elseif x < 0 then return math.atan(y / x) + (y >= 0 and math.pi or -math.pi)
+  elseif y > 0 then return math.pi * 0.5
+  else return -math.pi * 0.5 end
+end
+
+local function clamp(v, a, b) if v < a then return a elseif v > b then return b else return v end end
+local function dist2(ax, ay, bx, by) local dx, dy = ax - bx, ay - by; return dx * dx + dy * dy end
+local function lerp(a, b, t) return a + (b - a) * t end
+
+local function viewport()
+  local w, h = ge.viewport_size()
+  if not w or w <= 0 or not h or h <= 0 then w, h = 1280, 720 end
+  return w, h
+end
+local function half_world_w()
+  local w, h = viewport()
+  return HALF_H * (w / h)
+end
+local function screen_to_world(mx, my)
+  local w, h = viewport()
+  local hw = HALF_H * (w / h)
+  return (mx / w - 0.5) * hw * 2.0, (0.5 - my / h) * HALF_H * 2.0
+end
+local function world_to_screen(x, y)
+  local w, h = viewport()
+  local hw = HALF_H * (w / h)
+  return (x / (hw * 2.0) + 0.5) * w, (0.5 - y / (HALF_H * 2.0)) * h
+end
+
+local function rnd()
+  S.rng = (S.rng * 1664525 + 1013904223) % 4294967296
+  return S.rng / 4294967296
+end
+local function rnd_int(n) return math.floor(rnd() * n) end
+local function rnd_range(a, b) return a + (b - a) * rnd() end
+local function shuffle(t)
+  for i = #t, 2, -1 do
+    local j = rnd_int(i) + 1
+    t[i], t[j] = t[j], t[i]
+  end
+  return t
+end
+
+local function utf8_char_len(s, i)
+  local b = string.byte(s, i)
+  if not b then return 0 end
+  if b < 128 then return 1 end
+  if b >= 240 then return 4 end
+  if b >= 224 then return 3 end
+  if b >= 192 then return 2 end
+  return 1
+end
+
+-- Wraps mixed CJK / ASCII text by character count without slicing UTF-8 sequences in half.
+local function wrap_text(text, maxChars)
+  local lines = {}
+  local cur = ""
+  local count = 0
+  local i = 1
+  local n = #text
+  while i <= n do
+    local l = utf8_char_len(text, i)
+    if l <= 0 then break end
+    local ch = string.sub(text, i, i + l - 1)
+    if ch == "\n" then
+      lines[#lines + 1] = cur
+      cur = ""
+      count = 0
+    else
+      if count >= maxChars then
+        lines[#lines + 1] = cur
+        cur = ""
+        count = 0
+      end
+      cur = cur .. ch
+      count = count + 1
+    end
+    i = i + l
+  end
+  if #cur > 0 then lines[#lines + 1] = cur end
+  return lines
+end
+
+local function sfx(name, volume)
+  if S and S.soundOn ~= false and ge.play_sound then
+    ge.play_sound("assets/sounds/" .. name .. ".wav", false, (volume or 0.4) * S.volume)
+  end
+end
+
+local function mouse_over(x, y, w, h)
+  local mx, my = ge.mouse_position()
+  return mx >= x and mx <= x + w and my >= y and my <= y + h
+end
+local function mouse_clicked(x, y, w, h)
+  return mouse_over(x, y, w, h) and ge.is_mouse_pressed("left")
+end
+
+local function draw_panel(x, y, w, h, tint)
+  local p = tint or PAL.panel
+  ge.draw_rect(x + 4, y + 4, w, h, 0.0, 0.0, 0.0, 0.35)
+  ge.draw_rect(x, y, w, h, p[1], p[2], p[3], p[4] or 1)
+  ge.draw_rect(x, y, w, 2, PAL.border[1], PAL.border[2], PAL.border[3], 1)
+  ge.draw_rect(x, y + h - 2, w, 2, PAL.border[1], PAL.border[2], PAL.border[3], 1)
+  ge.draw_rect(x, y, 2, h, PAL.border[1], PAL.border[2], PAL.border[3], 1)
+  ge.draw_rect(x + w - 2, y, 2, h, PAL.border[1], PAL.border[2], PAL.border[3], 1)
+  -- pixel corner studs
+  local c = PAL.borderHi
+  ge.draw_rect(x, y, 6, 6, c[1], c[2], c[3], 0.9)
+  ge.draw_rect(x + w - 6, y, 6, 6, c[1], c[2], c[3], 0.9)
+  ge.draw_rect(x, y + h - 6, 6, 6, c[1], c[2], c[3], 0.9)
+  ge.draw_rect(x + w - 6, y + h - 6, 6, 6, c[1], c[2], c[3], 0.9)
+end
+
+local function draw_button(x, y, w, h, label, primary, disabled)
+  local hov = mouse_over(x, y, w, h) and not disabled
+  local bg = primary and {0.12, 0.24, 0.34, 0.96} or {0.09, 0.075, 0.16, 0.96}
+  if hov then bg = primary and {0.17, 0.36, 0.50, 1} or {0.15, 0.12, 0.27, 1} end
+  if disabled then bg = {0.07, 0.07, 0.1, 0.8} end
+  ge.draw_rect(x + 3, y + 3, w, h, 0, 0, 0, 0.35)
+  ge.draw_rect(x, y, w, h, bg[1], bg[2], bg[3], bg[4])
+  local b = hov and PAL.borderHi or (primary and PAL.cyan or PAL.border)
+  ge.draw_rect(x, y, w, 2, b[1], b[2], b[3], 1)
+  ge.draw_rect(x, y + h - 2, w, 2, b[1], b[2], b[3], 1)
+  ge.draw_rect(x, y, 2, h, b[1], b[2], b[3], 1)
+  ge.draw_rect(x + w - 2, y, 2, h, b[1], b[2], b[3], 1)
+  local tw = ge.text_width(label, 24)
+  ge.draw_text(label, x + (w - tw) * 0.5, y + (h - 29) * 0.5, 24, 0.95, 0.97, 1.0, disabled and 0.5 or 1)
+end
+
+local function spr(frame, x, y, size, r, g, b, a, rot, flipX)
+  if not TEX.atlas or TEX.atlas < 0 then return end
+  ge.draw_sheet(TEX.atlas, x, y, size, size, 16, 2, frame,
+                r or 1, g or 1, b or 1, a or 1, rot or 0, flipX or false, false)
+end
+
+local function tile_x(c) return (c - (COLS - 1) * 0.5) * TILE end
+local function tile_y(r) return ((ROWS - 1) * 0.5 - r) * TILE end
+local function key_of(gx, gy) return gx .. "," .. gy end
+
+-- -------------------------------------------------------------------------------------------
+--  Upgrades
+-- -------------------------------------------------------------------------------------------
+local UPGRADES = {
+  {id="blade", name="锋利符文", icon=23, max=6, desc="所有攻击伤害 +25%",
+    apply=function(p) p.dmg = p.dmg * 1.25 end},
+  {id="rapid", name="迅捷箭袋", icon=29, max=5, desc="射击间隔 -16%",
+    apply=function(p) p.fireRate = math.max(0.075, p.fireRate * 0.84) end},
+  {id="boots", name="疾风长靴", icon=25, max=4, desc="移动速度 +12%",
+    apply=function(p) p.speed = math.min(7.8, p.speed * 1.12) end},
+  {id="vitality", name="生命晶核", icon=28, max=6, desc="最大生命 +2 并回复 2 点",
+    apply=function(p) p.maxHp = p.maxHp + 2; p.hp = math.min(p.maxHp, p.hp + 2) end},
+  {id="multi", name="分裂射击", icon=27, max=3, desc="每次多发射 1 枚弹丸",
+    apply=function(p) p.shots = p.shots + 1 end},
+  {id="pierce", name="穿甲之矢", icon=23, max=3, desc="子弹可额外穿透 1 个敌人",
+    apply=function(p) p.pierce = p.pierce + 1 end},
+  {id="crit", name="猎手之眼", icon=27, max=5, desc="暴击率 +15%（暴击双倍伤害）",
+    apply=function(p) p.crit = math.min(0.85, p.crit + 0.15) end},
+  {id="frost", name="寒霜附魔", icon=31, max=2, desc="子弹命中使敌人减速 45%",
+    apply=function(p) p.slowPower = p.slowPower + 1 end},
+  {id="shield", name="守护壁垒", icon=24, max=3, desc="护盾上限 +1，每层开始回满",
+    apply=function(p) p.maxShield = p.maxShield + 1; p.shield = p.maxShield end},
+  {id="aoe", name="爆裂核心", icon=26, max=3, desc="子弹命中产生范围爆炸",
+    apply=function(p) p.aoe = p.aoe + 0.5 end},
+  {id="leech", name="嗜血徽记", icon=10, max=3, desc="每击杀 6 个敌人回复 1 点生命",
+    apply=function(p) p.lifesteal = p.lifesteal + 1 end},
+  {id="magnet", name="磁力护符", icon=30, max=3, desc="拾取范围大幅提升",
+    apply=function(p) p.magnet = p.magnet + 1.3 end},
+  {id="dash", name="影步引擎", icon=25, max=3, desc="冲刺冷却 -22%，冲刺可伤害敌人",
+    apply=function(p) p.dashCd = math.max(0.5, p.dashCd * 0.78); p.dashDmg = p.dashDmg + 2 end},
+  {id="armor", name="秘银甲片", icon=24, max=3, desc="受到伤害额外降低 12%",
+    apply=function(p) p.armor = math.min(0.65, p.armor + 0.12) end},
+}
+
+-- -------------------------------------------------------------------------------------------
+--  State initialization
+-- -------------------------------------------------------------------------------------------
+local function new_state()
+  local seed = (os.time() % 900000) + math.floor((os.clock() * 100000) % 100000)
+  S = {
+    state = "title", prevState = "title",
+    time = 0, frame = 0,
+    soundOn = true, volume = 0.55,
+    difficulty = "normal",       -- normal | hard
+    seed = seed, rng = seed % 4294967295 + 1,
+    stars = {}, embers = {},
+    bestScore = 0, bestFloor = 0, bestClass = "—",
+    fade = 0, shake = 0, hurtFlash = 0,
+    banner = "", bannerT = 0,
+    mouseWorldX = 0, mouseWorldY = 0,
+  }
+  for i = 1, 46 do
+    S.stars[i] = {
+      x = rnd(), y = rnd() * 0.75,
+      s = 2 + rnd_int(4),
+      a = 0.15 + rnd() * 0.45,
+      tw = rnd() * 6.28,
+      sp = 0.15 + rnd() * 0.35,
+    }
+  end
+  for i = 1, 22 do
+    S.embers[i] = {
+      x = rnd(), y = rnd(),
+      s = 2 + rnd_int(3),
+      vy = 0.02 + rnd() * 0.05,
+      vx = -0.01 + rnd() * 0.02,
+      ph = rnd() * 6.28,
+      c = rnd_int(3),
+    }
+  end
+  return S
+end
+
+local function ensure_init()
+  if S then return end
+  new_state()
+  TEX.atlas = ge.load_sprite("assets/textures/pixel_atlas.png")
+  if TEX.atlas == nil then TEX.atlas = -1 end
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Player / run setup
+-- -------------------------------------------------------------------------------------------
+local function class_by_id(id)
+  for _, c in ipairs(CLASSES) do if c.id == id then return c end end
+  return CLASSES[1]
+end
+
+local function make_player(classId)
+  local c = class_by_id(classId)
+  return {
+    classId = c.id, className = c.name, frame = c.frame, color = c.color,
+    x = 0, y = 0, r = 0.28,
+    hp = c.hp, maxHp = c.hp,
+    speed = c.speed, baseSpeed = c.speed,
+    dmg = c.dmg, fireRate = c.interval, fireTimer = 0,
+    bulletSpeed = c.bspeed, shots = c.shots, pierce = c.pierce,
+    crit = c.crit, armor = c.armor, aoe = c.aoe,
+    maxShield = c.shield, shield = c.shield,
+    slowPower = (c.id == "mage") and 1 or 0, lifesteal = 0, magnet = 1.25, dashDmg = 0,
+    dashCd = 1.25, dashCdTimer = 0, dashT = 0, dashDx = 0, dashDy = 0,
+    invuln = 0, aim = 0, shootFlash = 0, killCounter = 0,
+  }
+end
+
+local function new_floor(floorNo)
+  local rooms = {}
+  local start = {gx = 4, gy = 4, type = "start", visited = false, cleared = true, spawned = true}
+  rooms[key_of(4, 4)] = start
+  local cx, cy = 4, 4
+  local target = 6 + math.min(floorNo, 3)
+  local count = 1
+  local guard = 0
+  while count < target and guard < 500 do
+    guard = guard + 1
+    local d = DIRS[DIR_ORDER[rnd_int(4) + 1]]
+    local nx, ny = cx + d.dx, cy + d.dy
+    if nx >= 1 and nx <= 7 and ny >= 1 and ny <= 7 then
+      local k = key_of(nx, ny)
+      if not rooms[k] then
+        rooms[k] = {gx = nx, gy = ny, type = "combat", visited = false, cleared = false, spawned = false}
+        count = count + 1
+      end
+      cx, cy = nx, ny
+    end
+  end
+  -- BFS distances from start; farthest room becomes exit/boss.
+  local dist = {[key_of(4, 4)] = 0}
+  local queue = {start}
+  local qi = 1
+  local farthest = start
+  while qi <= #queue do
+    local cur = queue[qi]; qi = qi + 1
+    local cd = dist[key_of(cur.gx, cur.gy)]
+    for _, dn in ipairs(DIR_ORDER) do
+      local d = DIRS[dn]
+      local nk = key_of(cur.gx + d.dx, cur.gy + d.dy)
+      local nb = rooms[nk]
+      if nb and dist[nk] == nil then
+        dist[nk] = cd + 1
+        queue[#queue + 1] = nb
+        if cd + 1 > dist[key_of(farthest.gx, farthest.gy)] then farthest = nb end
+      end
+    end
+  end
+  farthest.type = (floorNo >= 5) and "boss" or "exit"
+  -- One treasure room among the non-start, non-exit rooms.
+  local candidates = {}
+  for _, r in pairs(rooms) do
+    if r.type == "combat" then candidates[#candidates + 1] = r end
+  end
+  if #candidates > 0 then
+    candidates[rnd_int(#candidates) + 1].type = "treasure"
+  end
+  return {floorNo = floorNo, rooms = rooms, startKey = key_of(4, 4), exitKey = key_of(farthest.gx, farthest.gy)}
+end
+
+local function room_neighbor(room, dir)
+  local d = DIRS[dir]
+  return S.floorData.rooms[key_of(room.gx + d.dx, room.gy + d.dy)]
+end
+
+local function enemy_stats(kind, floorNo, hard)
+  local hpMul = hard and 1.32 or 1.0
+  local spdMul = hard and 1.10 or 1.0
+  local dmgAdd = hard and 1 or 0
+  if kind == "slime" then
+    return {frame=3, r=0.34, hp=math.floor((6 + floorNo * 2) * hpMul), speed=(1.45 + floorNo * 0.06) * spdMul, dmg=1 + dmgAdd, xp=2, coin=1}
+  elseif kind == "bat" then
+    return {frame=4, r=0.28, hp=math.floor((4 + floorNo * 1.5) * hpMul), speed=(2.85 + floorNo * 0.05) * spdMul, dmg=1 + dmgAdd, xp=2, coin=1}
+  elseif kind == "skeleton" then
+    return {frame=5, r=0.34, hp=math.floor((9 + floorNo * 3) * hpMul), speed=(1.75 + floorNo * 0.04) * spdMul, dmg=1 + dmgAdd, xp=4, coin=2}
+  elseif kind == "wraith" then
+    return {frame=6, r=0.34, hp=math.floor((7 + floorNo * 2.5) * hpMul), speed=(1.55 + floorNo * 0.04) * spdMul, dmg=1 + dmgAdd, xp=4, coin=2}
+  elseif kind == "boss" then
+    return {frame=7, r=0.62, hp=math.floor((150 + floorNo * 18) * hpMul), speed=1.55 * spdMul, dmg=2 + dmgAdd, xp=30, coin=30, isBoss=true}
+  end
+  return {frame=3, r=0.34, hp=5, speed=1.4, dmg=1, xp=1, coin=1}
+end
+
+local function spawn_enemy(kind, x, y)
+  local st = enemy_stats(kind, S.floor, S.difficulty == "hard")
+  S.nextEnemyId = (S.nextEnemyId or 0) + 1
+  local e = {
+    id = S.nextEnemyId, kind = kind, frame = st.frame, r = st.r,
+    x = x, y = y, hp = st.hp, maxHp = st.hp, speed = st.speed,
+    dmg = st.dmg, xp = st.xp, coin = st.coin, isBoss = st.isBoss or false,
+    shootTimer = rnd_range(0.8, 1.8), slowT = 0, flash = 0, bob = rnd() * 6.28,
+    attackCd = 0, state = "idle", chargeT = 0, chargeDx = 0, chargeDy = 0,
+    chargeTimer = 3.2, summonTimer = 4.5, spin = rnd() * 6.28,
+  }
+  S.enemies[#S.enemies + 1] = e
+  return e
+end
+
+local function spawn_room_enemies(room)
+  local floorNo = S.floor
+  local hard = S.difficulty == "hard"
+  local function rand_pos()
+    for _ = 1, 20 do
+      local x = rnd_range(-4.2, 4.2)
+      local y = rnd_range(-2.1, 2.1)
+      if dist2(x, y, S.p.x, S.p.y) > 4.0 then return x, y end
+    end
+    return rnd_range(-4.0, 4.0), rnd_range(-2.0, 2.0)
+  end
+  if room.type == "boss" then
+    spawn_enemy("boss", 0, 1.15)
+    for _ = 1, 2 do local x, y = rand_pos(); spawn_enemy("slime", x, y) end
+    return
+  elseif room.type == "exit" then
+    local n = 2 + math.min(2, math.floor(floorNo / 2))
+    for i = 1, n do
+      local x, y = rand_pos()
+      local kind = "skeleton"
+      if i == 1 and floorNo >= 2 then kind = "wraith" end
+      if i == n and floorNo >= 3 then kind = "skeleton" end
+      spawn_enemy(kind, x, y)
+    end
+    return
+  end
+  local base = 2 + math.floor(floorNo * 0.75) + (room.type == "treasure" and -1 or 0)
+  local n = math.max(2, base + rnd_int(2))
+  if hard then n = n + 1 end
+  for _ = 1, n do
+    local x, y = rand_pos()
+    local roll = rnd()
+    local kind = "slime"
+    if floorNo == 1 then
+      if roll < 0.42 then kind = "slime" elseif roll < 0.78 then kind = "bat" else kind = "skeleton" end
+    elseif floorNo == 2 then
+      if roll < 0.30 then kind = "slime" elseif roll < 0.55 then kind = "bat" elseif roll < 0.82 then kind = "skeleton" else kind = "wraith" end
+    else
+      if roll < 0.18 then kind = "slime" elseif roll < 0.38 then kind = "bat" elseif roll < 0.68 then kind = "skeleton" else kind = "wraith" end
+    end
+    spawn_enemy(kind, x, y)
+  end
+end
+
+local function room_label(room)
+  if room.type == "start" then return "入口营地" end
+  if room.type == "treasure" then return "秘宝密室" end
+  if room.type == "exit" then return "下一层入口" end
+  if room.type == "boss" then return "深渊王座 · BOSS" end
+  return "幽暗战斗房"
+end
+
+local function enter_room(room, fromDir)
+  S.room = room
+  S.enemies = {}
+  S.pbullets = {}
+  S.ebullets = {}
+  S.drops = {}
+  S.parts = {}
+  S.floats = {}
+  S.roomTime = 0
+  S.fade = 1.0
+  S.banner = room_label(room)
+  S.bannerT = 1.6
+  if not room.visited then
+    room.visited = true
+    S.roomsVisited = S.roomsVisited + 1
+  end
+  if not room.spawned then
+    room.spawned = true
+    if room.type == "treasure" then
+      room.chest = {x = 0, y = 0.45, opened = false}
+    elseif room.type == "exit" or room.type == "boss" then
+      room.stairs = {x = 0, y = 0.55}
+    end
+    if room.type ~= "start" then
+      spawn_room_enemies(room)
+    else
+      room.cleared = true
+    end
+  end
+  -- Position the player next to the door used to enter.
+  if fromDir == "W" then S.p.x, S.p.y = ROOM_HW - 0.85, 0
+  elseif fromDir == "E" then S.p.x, S.p.y = -ROOM_HW + 0.85, 0
+  elseif fromDir == "N" then S.p.x, S.p.y = 0, -ROOM_HH + 0.8
+  elseif fromDir == "S" then S.p.x, S.p.y = 0, ROOM_HH - 0.8
+  else S.p.x, S.p.y = 0, 0 end
+  -- Reset shield at the start of every room (roguelike floor-perk).
+  if S.p then S.p.shield = S.p.maxShield end
+  sfx("wave", 0.18)
+end
+
+local function generate_floor(floorNo)
+  S.floor = floorNo
+  S.floorData = new_floor(floorNo)
+  S.p.x, S.p.y = 0, 0
+  enter_room(S.floorData.rooms[S.floorData.startKey], nil)
+  S.p.x, S.p.y = 0, 0
+end
+
+local function start_run(classId)
+  local keepSound, keepVolume, keepDiff = S.soundOn, S.volume, S.difficulty
+  local prevBest, prevFloor, prevClass = S.bestScore or 0, S.bestFloor or 0, S.bestClass or "—"
+  S = new_state()
+  S.soundOn, S.volume, S.difficulty = keepSound, keepVolume, keepDiff
+  S.bestScore, S.bestFloor, S.bestClass = prevBest, prevFloor, prevClass
+  S.seed = (os.time() % 900000) + math.floor((os.clock() * 100000) % 100000) + S.frame
+  S.rng = S.seed % 4294967295 + 1
+  S.p = make_player(classId)
+  S.pSlug = classId
+  S.state = "playing"
+  S.floor = 1
+  S.level = 1
+  S.xp = 0
+  S.xpNeed = 5
+  S.pendingChoices = 0
+  S.upgrades = {}
+  S.kills = 0
+  S.coins = 0
+  S.score = 0
+  S.roomsCleared = 0
+  S.roomsVisited = 0
+  S.enemies = {}
+  S.pbullets = {}
+  S.ebullets = {}
+  S.drops = {}
+  S.parts = {}
+  S.floats = {}
+  S.cards = nil
+  S.cardSource = nil
+  S.runTime = 0
+  S.nextEnemyId = 0
+  S.taskMarker = 0
+  generate_floor(1)
+  S.p.x, S.p.y = 0, 0
+  S.banner = "第 1 层 · 入口营地"
+  S.bannerT = 2.0
+  S.fade = 1.0
+  sfx("wave", 0.35)
+  ge.log(string.format("[PIXEL CRYPT] run start class=%s difficulty=%s seed=%d", classId, S.difficulty, S.seed))
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Combat helpers
+-- -------------------------------------------------------------------------------------------
+local function add_particle(x, y, vx, vy, life, size, r, g, b, a)
+  if #S.parts > 260 then return end
+  S.parts[#S.parts + 1] = {x=x, y=y, vx=vx, vy=vy, life=life, maxLife=life, size=size, r=r, g=g, b=b, a=a or 1}
+end
+
+local function burst(x, y, count, color, speed, size, life)
+  for i = 1, count do
+    local ang = rnd() * 6.283
+    local sp = speed * (0.35 + rnd() * 0.8)
+    add_particle(x, y, math.cos(ang) * sp, math.sin(ang) * sp,
+                 life * (0.6 + rnd() * 0.7), size * (0.6 + rnd() * 0.7),
+                 color[1], color[2], color[3], 1)
+  end
+end
+
+local function add_float(x, y, text, color)
+  if #S.floats > 32 then return end
+  S.floats[#S.floats + 1] = {x=x, y=y, text=text, color=color or PAL.white, life=0.6, maxLife=0.6}
+end
+
+local function drop_loot(e)
+  local total = e.xp
+  local orbs = clamp(1 + math.floor(total / 3), 1, 4)
+  for i = 1, orbs do
+    local ang = rnd() * 6.283
+    local sp = rnd_range(0.8, 2.4)
+    S.drops[#S.drops + 1] = {x=e.x, y=e.y, vx=math.cos(ang) * sp, vy=math.sin(ang) * sp,
+                             type="xp", value=math.max(1, math.floor(total / orbs)), life=18, r=0.16}
+  end
+  if e.isBoss then
+    for i = 1, 2 do
+      local ang = rnd() * 6.283
+      S.drops[#S.drops + 1] = {x=e.x, y=e.y, vx=math.cos(ang) * 1.6, vy=math.sin(ang) * 1.6,
+                               type="heart", value=2, life=30, r=0.22}
+    end
+  else
+    if rnd() < 0.42 then
+      local ang = rnd() * 6.283
+      S.drops[#S.drops + 1] = {x=e.x, y=e.y, vx=math.cos(ang) * 1.5, vy=math.sin(ang) * 1.5,
+                               type="coin", value=1, life=22, r=0.16}
+    end
+    if rnd() < 0.085 and S.p.hp < S.p.maxHp then
+      S.drops[#S.drops + 1] = {x=e.x, y=e.y, vx=0, vy=1.2,
+                               type="heart", value=2, life=26, r=0.22}
+    end
+  end
+end
+
+local function kill_enemy(e)
+  e.dead = true
+  S.kills = S.kills + 1
+  local baseScore = e.isBoss and 500 or (10 + S.floor * 4)
+  S.score = S.score + math.floor(baseScore * (S.difficulty == "hard" and 1.5 or 1.0))
+  drop_loot(e)
+  local c = {0.95, 0.5, 0.55}
+  if e.kind == "slime" then c = {0.36, 0.9, 0.45}
+  elseif e.kind == "bat" then c = {0.68, 0.42, 0.95}
+  elseif e.kind == "wraith" then c = {0.35, 0.85, 1.0}
+  elseif e.kind == "skeleton" then c = {0.9, 0.88, 0.78}
+  elseif e.kind == "boss" then c = {1.0, 0.35, 0.28} end
+  burst(e.x, e.y, e.isBoss and 46 or 10, c, e.isBoss and 5.5 or 3.2, 0.1, 0.5)
+  S.shake = math.max(S.shake, e.isBoss and 1.0 or 0.12)
+  if e.isBoss then
+    sfx("victory", 0.55)
+    S.banner = "深渊领主被击败！进入传送门"
+    S.bannerT = 4.0
+  else
+    sfx("hit", 0.25)
+  end
+  -- Lifesteal: every 6 kills heals 1 per stack.
+  if S.p.lifesteal > 0 then
+    S.p.killCounter = S.p.killCounter + 1
+    if S.p.killCounter >= 6 then
+      S.p.killCounter = S.p.killCounter - 6
+      local heal = S.p.lifesteal
+      if S.p.hp < S.p.maxHp then
+        S.p.hp = math.min(S.p.maxHp, S.p.hp + heal)
+        add_float(S.p.x, S.p.y + 0.6, "+" .. heal, PAL.green)
+      end
+    end
+  end
+end
+
+local function damage_enemy(e, dmg, crit, sourceX, sourceY, isAoe)
+  if e.dead then return end
+  local final = dmg
+  if crit then final = final * 2 end
+  e.hp = e.hp - final
+  e.flash = 0.11
+  if S.p.slowPower > 0 then e.slowT = 1.1 end
+  local col = crit and PAL.gold or PAL.white
+  add_float(e.x, e.y + 0.28, crit and ("暴击 " .. tostring(math.floor(final))) or tostring(math.floor(final)), col)
+  burst(e.x, e.y, isAoe and 3 or 4, crit and {1, 0.85, 0.35} or {1, 0.6, 0.65}, 2.2, 0.08, 0.25)
+  if e.hp <= 0 then kill_enemy(e) end
+end
+
+local function hurt_player(amount)
+  local p = S.p
+  if p.invuln > 0 or S.state ~= "playing" then return end
+  local dmg = math.max(0.5, amount * (1.0 - p.armor))
+  if p.shield and p.shield > 0 then
+    p.shield = p.shield - 1
+    p.invuln = 0.75
+    S.shake = math.max(S.shake, 0.35)
+    burst(p.x, p.y, 14, {0.4, 0.9, 1.0}, 3.5, 0.1, 0.4)
+    add_float(p.x, p.y + 0.65, "护盾破碎", PAL.cyan)
+    sfx("hit", 0.35)
+    return
+  end
+  p.hp = p.hp - dmg
+  p.invuln = 1.0
+  S.shake = math.max(S.shake, 0.55)
+  S.hurtFlash = 1.0
+  burst(p.x, p.y, 12, {1.0, 0.35, 0.4}, 3.2, 0.1, 0.45)
+  add_float(p.x, p.y + 0.65, "-" .. string.format("%.1f", dmg), PAL.red)
+  sfx("hurt", 0.45)
+  if p.hp <= 0 then
+    p.hp = 0
+    S.state = "dead"
+    S.bestScore = math.max(S.bestScore or 0, S.score)
+    if S.floor > (S.bestFloor or 0) then S.bestFloor = S.floor end
+    S.bestClass = p.className
+    sfx("death", 0.55)
+    ge.log(string.format("[PIXEL CRYPT] run dead floor=%d level=%d kills=%d score=%d", S.floor, S.level, S.kills, S.score))
+  end
+end
+
+local function fire_bullet(angle, patternOffset)
+  local p = S.p
+  local spread = 0.10
+  local count = p.shots
+  local mid = (count - 1) * 0.5
+  for i = 0, count - 1 do
+    local ang = angle + (i - mid) * spread + (patternOffset or 0)
+    local sp = p.bulletSpeed
+    S.pbullets[#S.pbullets + 1] = {
+      x = p.x + math.cos(ang) * 0.34,
+      y = p.y + math.sin(ang) * 0.34,
+      vx = math.cos(ang) * sp, vy = math.sin(ang) * sp,
+      dmg = p.dmg, crit = rnd() < p.crit,
+      pierce = p.pierce, aoe = p.aoe, life = 1.15, r = 0.13,
+      ang = ang, hit = {},
+    }
+  end
+  p.shootFlash = 0.08
+  sfx("shoot", 0.22)
+end
+
+local function explode_at(x, y, radius, dmg, sourceId)
+  burst(x, y, 16, {1.0, 0.62, 0.3}, 4.0, 0.12, 0.35)
+  for _, e in ipairs(S.enemies) do
+    if not e.dead and e.id ~= sourceId and dist2(x, y, e.x, e.y) <= (radius + e.r) * (radius + e.r) then
+      damage_enemy(e, dmg * 0.55, false, x, y, true)
+    end
+  end
+end
+
+local function apply_upgrade(def)
+  local level = (S.upgrades[def.id] or 0) + 1
+  S.upgrades[def.id] = level
+  def.apply(S.p)
+  S.score = S.score + 15
+  ge.log(string.format("[PIXEL CRYPT] upgrade %s -> Lv.%d", def.id, level))
+end
+
+local function roll_cards()
+  local pool = {}
+  for _, def in ipairs(UPGRADES) do
+    if (S.upgrades[def.id] or 0) < def.max then pool[#pool + 1] = def end
+  end
+  shuffle(pool)
+  local cards = {}
+  for i = 1, math.min(3, #pool) do cards[i] = pool[i] end
+  return cards
+end
+
+local function enter_levelup(source)
+  S.cardSource = source or "xp"
+  S.cards = roll_cards()
+  if #S.cards == 0 then
+    S.pendingChoices = 0
+    S.state = "playing"
+    return
+  end
+  S.state = "levelup"
+  sfx("click", 0.4)
+end
+
+local function choose_card(index)
+  if S.state ~= "levelup" or not S.cards then return end
+  local def = S.cards[index]
+  if not def then return end
+  apply_upgrade(def)
+  S.pendingChoices = math.max(0, (S.pendingChoices or 1) - 1)
+  sfx("pickup", 0.45)
+  burst(S.p.x, S.p.y, 18, {1.0, 0.85, 0.35}, 3.0, 0.1, 0.6)
+  if S.pendingChoices > 0 then
+    S.cards = roll_cards()
+    if #S.cards == 0 then
+      S.pendingChoices = 0
+      S.state = "playing"
+      S.cards = nil
+    end
+  else
+    S.cards = nil
+    S.state = "playing"
+  end
+end
+
+local function gain_xp(v)
+  S.xp = S.xp + v
+  while S.xp >= S.xpNeed do
+    S.xp = S.xp - S.xpNeed
+    S.level = S.level + 1
+    S.xpNeed = 5 + (S.level - 1) * 3 + math.floor((S.level - 1) * (S.level - 1) * 0.35)
+    S.pendingChoices = (S.pendingChoices or 0) + 1
+    S.score = S.score + 40
+    sfx("wave", 0.35)
+    add_float(S.p.x, S.p.y + 0.9, "升级！Lv." .. S.level, PAL.gold)
+    burst(S.p.x, S.p.y, 26, {1, 0.85, 0.35}, 4.0, 0.11, 0.8)
+  end
+  if S.state == "playing" and (S.pendingChoices or 0) > 0 then
+    enter_levelup("xp")
+  end
+end
+
+local function check_room_clear()
+  if S.room and not S.room.cleared and #S.enemies == 0 then
+    S.room.cleared = true
+    S.roomsCleared = S.roomsCleared + 1
+    S.score = S.score + 25 + S.floor * 10
+    if S.room.type == "boss" then
+      S.room.portal = true
+      S.banner = "BOSS 已击败 · 触摸传送门按 E 通关"
+      S.bannerT = 4.0
+      S.room.stairs = {x = 0, y = 0.55}
+    elseif S.room.type == "exit" then
+      S.banner = "守卫已清除 · 按 E 前往下一层"
+      S.bannerT = 3.0
+      sfx("wave", 0.4)
+    else
+      S.banner = "房间肃清"
+      S.bannerT = 1.6
+      sfx("wave", 0.35)
+    end
+  end
+end
+
+local function travel_room(dir)
+  local nb = room_neighbor(S.room, dir)
+  if not nb then return end
+  local opp = DIRS[dir].opp
+  enter_room(nb, dir)
+end
+
+local function next_floor()
+  if S.floor >= 5 then
+    S.state = "victory"
+    S.bestScore = math.max(S.bestScore or 0, S.score)
+    S.bestFloor = math.max(S.bestFloor or 0, S.floor)
+    S.bestClass = S.p.className
+    sfx("victory", 0.6)
+    ge.log(string.format("[PIXEL CRYPT] run victory floor=%d level=%d kills=%d score=%d", S.floor, S.level, S.kills, S.score))
+    return
+  end
+  local heal = 2
+  S.p.hp = math.min(S.p.maxHp, S.p.hp + heal)
+  S.p.x, S.p.y = 0, 0
+  generate_floor(S.floor + 1)
+  S.p.x, S.p.y = 0, 0
+  S.banner = "第 " .. S.floor .. " 层"
+  S.bannerT = 2.0
+  S.fade = 1.0
+  sfx("wave", 0.4)
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Update: playing
+-- -------------------------------------------------------------------------------------------
+local function update_playing(dt)
+  local p = S.p
+  S.runTime = S.runTime + dt
+  S.roomTime = S.roomTime + dt
+  p.invuln = math.max(0, p.invuln - dt)
+  p.dashCdTimer = math.max(0, p.dashCdTimer - dt)
+  p.fireTimer = math.max(0, p.fireTimer - dt)
+  p.shootFlash = math.max(0, p.shootFlash - dt)
+
+  -- Mouse aim.
+  local mx, my = ge.mouse_position()
+  local wx, wy = screen_to_world(mx, my)
+  S.mouseWorldX, S.mouseWorldY = wx, wy
+  p.aim = atan2(wy - p.y, wx - p.x)
+
+  -- Movement input (manual only).
+  local ix, iy = 0, 0
+  if ge.is_key_down("A") or ge.is_key_down("Left") then ix = ix - 1 end
+  if ge.is_key_down("D") or ge.is_key_down("Right") then ix = ix + 1 end
+  if ge.is_key_down("W") or ge.is_key_down("Up") then iy = iy + 1 end
+  if ge.is_key_down("S") or ge.is_key_down("Down") then iy = iy - 1 end
+  local ilen = math.sqrt(ix * ix + iy * iy)
+  if ilen > 0 then ix, iy = ix / ilen, iy / ilen end
+
+  -- Dash (manual).
+  if (ge.is_key_pressed("Space") or ge.is_key_pressed("LeftShift") or ge.is_key_pressed("RightShift")) and p.dashCdTimer <= 0 then
+    local dx, dy = ix, iy
+    if dx == 0 and dy == 0 then dx, dy = math.cos(p.aim), math.sin(p.aim) end
+    p.dashDx, p.dashDy = dx, dy
+    p.dashT = 0.16
+    p.dashCdTimer = p.dashCd
+    p.invuln = math.max(p.invuln, 0.25)
+    burst(p.x, p.y, 12, {0.4, 0.9, 1.0}, 3.0, 0.1, 0.32)
+    sfx("click", 0.35)
+  end
+
+  if p.dashT > 0 then
+    p.dashT = p.dashT - dt
+    local dsp = 15.5
+    p.x = p.x + p.dashDx * dsp * dt
+    p.y = p.y + p.dashDy * dsp * dt
+    if p.dashDmg > 0 then
+      S.dashHitCd = (S.dashHitCd or 0) - dt
+      if S.dashHitCd <= 0 then
+        for _, e in ipairs(S.enemies) do
+          if not e.dead and dist2(p.x, p.y, e.x, e.y) <= (0.55 + e.r) * (0.55 + e.r) then
+            damage_enemy(e, p.dashDmg, false, p.x, p.y, false)
+            S.dashHitCd = 0.18
+          end
+        end
+      end
+    end
+    add_particle(p.x, p.y, 0, 0, 0.22, 0.3, 0.35, 0.85, 1.0, 0.55)
+  else
+    local sp = p.speed
+    p.x = p.x + ix * sp * dt
+    p.y = p.y + iy * sp * dt
+  end
+
+  -- Room boundaries and door transitions.
+  local room = S.room
+  local allowN = room.cleared and room_neighbor(room, "N") ~= nil and math.abs(p.x) < 0.72
+  local allowS = room.cleared and room_neighbor(room, "S") ~= nil and math.abs(p.x) < 0.72
+  local allowW = room.cleared and room_neighbor(room, "W") ~= nil and math.abs(p.y) < 0.72
+  local allowE = room.cleared and room_neighbor(room, "E") ~= nil and math.abs(p.y) < 0.72
+  local minX = allowW and -5.65 or -NEAR_X
+  local maxX = allowE and 5.65 or NEAR_X
+  local minY = allowS and -3.45 or -NEAR_Y
+  local maxY = allowN and 3.45 or NEAR_Y
+  p.x = clamp(p.x, minX, maxX)
+  p.y = clamp(p.y, minY, maxY)
+  if allowE and p.x > 5.48 then travel_room("E"); return end
+  if allowW and p.x < -5.48 then travel_room("W"); return end
+  if allowN and p.y > 3.32 then travel_room("N"); return end
+  if allowS and p.y < -3.32 then travel_room("S"); return end
+
+  -- Manual shooting: hold left mouse button.
+  if ge.is_mouse_down("left") and p.fireTimer <= 0 then
+    fire_bullet(p.aim)
+    p.fireTimer = p.fireRate
+  end
+
+  -- Interact with chest / stairs / portal (E).
+  if ge.is_key_pressed("E") then
+    if room.chest and not room.chest.opened and dist2(p.x, p.y, room.chest.x, room.chest.y) < 1.1 * 1.1 then
+      room.chest.opened = true
+      S.coins = S.coins + 5
+      S.score = S.score + 60
+      S.pendingChoices = (S.pendingChoices or 0) + 1
+      burst(room.chest.x, room.chest.y, 22, {1, 0.85, 0.35}, 3.4, 0.1, 0.6)
+      sfx("pickup", 0.5)
+      enter_levelup("chest")
+      return
+    elseif room.stairs and room.cleared and dist2(p.x, p.y, room.stairs.x, room.stairs.y) < 1.25 * 1.25 then
+      if S.floor >= 5 then
+        next_floor()
+      else
+        next_floor()
+      end
+      return
+    end
+  end
+
+  -- Player bullets.
+  local bi = 1
+  while bi <= #S.pbullets do
+    local b = S.pbullets[bi]
+    b.x = b.x + b.vx * dt
+    b.y = b.y + b.vy * dt
+    b.life = b.life - dt
+    local remove = b.life <= 0 or math.abs(b.x) > ROOM_HW + 0.4 or math.abs(b.y) > ROOM_HH + 0.4
+    if not remove then
+      for _, e in ipairs(S.enemies) do
+        if not e.dead and not b.hit[e.id] then
+          local rr = b.r + e.r
+          if dist2(b.x, b.y, e.x, e.y) <= rr * rr then
+            b.hit[e.id] = true
+            damage_enemy(e, b.dmg, b.crit, b.x, b.y, false)
+            if b.aoe > 0 then explode_at(b.x, b.y, b.aoe, b.dmg, e.id) end
+            if b.pierce > 0 then
+              b.pierce = b.pierce - 1
+            else
+              remove = true
+            end
+            if remove then break end
+          end
+        end
+      end
+    end
+    if remove then
+      S.pbullets[bi] = S.pbullets[#S.pbullets]
+      S.pbullets[#S.pbullets] = nil
+    else
+      bi = bi + 1
+    end
+  end
+
+  -- Enemies.
+  local ei = 1
+  while ei <= #S.enemies do
+    local e = S.enemies[ei]
+    if e.dead then
+      S.enemies[ei] = S.enemies[#S.enemies]
+      S.enemies[#S.enemies] = nil
+    else
+      e.flash = math.max(0, e.flash - dt)
+      e.slowT = math.max(0, e.slowT - dt)
+      local slow = (S.p.slowPower > 0 and e.slowT > 0) and 0.55 or 1.0
+      local dx, dy = p.x - e.x, p.y - e.y
+      local d = math.sqrt(dx * dx + dy * dy)
+      if d > 0.001 then dx, dy = dx / d, dy / d else dx, dy = 1, 0 end
+      e.bob = e.bob + dt * 6.0
+
+      if e.isBoss then
+        e.chargeTimer = e.chargeTimer - dt
+        e.summonTimer = e.summonTimer - dt
+        if e.chargeT > 0 then
+          e.chargeT = e.chargeT - dt
+          e.x = e.x + e.chargeDx * 6.2 * slow * dt
+          e.y = e.y + e.chargeDy * 6.2 * slow * dt
+          if rnd() < 0.55 then add_particle(e.x + rnd_range(-0.4, 0.4), e.y + rnd_range(-0.4, 0.4), 0, 0, 0.3, 0.16, 1, 0.3, 0.25, 0.6) end
+        else
+          e.x = e.x + dx * e.speed * slow * dt
+          e.y = e.y + dy * e.speed * slow * dt
+          if e.chargeTimer <= 0 and d < 8 then
+            e.chargeTimer = 4.4
+            e.chargeT = 0.52
+            e.chargeDx, e.chargeDy = dx, dy
+            S.banner = "深渊领主蓄力冲撞！"
+            S.bannerT = 0.9
+            sfx("wave", 0.3)
+          end
+        end
+        if e.summonTimer <= 0 then
+          e.summonTimer = 6.2
+          local adds = 0
+          for _, o in ipairs(S.enemies) do if o.kind == "slime" and not o.dead then adds = adds + 1 end end
+          if adds < 4 then
+            spawn_enemy("slime", clamp(e.x + 0.85, -4.4, 4.4), clamp(e.y + 0.4, -2.1, 2.1))
+            spawn_enemy("slime", clamp(e.x - 0.85, -4.4, 4.4), clamp(e.y - 0.4, -2.1, 2.1))
+            burst(e.x, e.y, 14, {0.7, 0.2, 0.35}, 3.5, 0.12, 0.5)
+          end
+        end
+        e.shootTimer = e.shootTimer - dt
+        if e.shootTimer <= 0 then
+          e.shootTimer = 2.15
+          local n = (S.difficulty == "hard") and 14 or 11
+          for k = 0, n - 1 do
+            local ang = e.spin + k * (6.283 / n)
+            S.ebullets[#S.ebullets + 1] = {x=e.x, y=e.y, vx=math.cos(ang) * 4.6, vy=math.sin(ang) * 4.6,
+                                           dmg=1 + (S.difficulty == "hard" and 1 or 0), r=0.13, life=4.0, kind="orb"}
+          end
+          e.spin = e.spin + 0.35
+          sfx("shoot", 0.18)
+        end
+        -- Contact damage.
+        local rr = e.r + p.r
+        if dist2(e.x, e.y, p.x, p.y) <= rr * rr then hurt_player(e.dmg + 1) end
+      else
+        -- Regular enemies: chase and attack.
+        local mvx, mvy = dx, dy
+        if e.kind == "bat" then
+          local px, py = -dy, dx
+          local s = math.sin(e.bob) * 0.65
+          mvx = dx + px * s; mvy = dy + py * s
+          local l = math.sqrt(mvx * mvx + mvy * mvy)
+          if l > 0.001 then mvx, mvy = mvx / l, mvy / l end
+          e.x = e.x + mvx * e.speed * slow * dt
+          e.y = e.y + mvy * e.speed * slow * dt
+        else
+          e.x = e.x + mvx * e.speed * slow * dt
+          e.y = e.y + mvy * e.speed * slow * dt
+        end
+        if e.kind == "skeleton" or e.kind == "wraith" then
+          e.shootTimer = e.shootTimer - dt
+          if e.shootTimer <= 0 and d < 9 then
+            local baseAng = atan2(dy, dx)
+            if e.kind == "skeleton" then
+              e.shootTimer = rnd_range(1.9, 2.6)
+              S.ebullets[#S.ebullets + 1] = {x=e.x, y=e.y, vx=math.cos(baseAng) * 6.0, vy=math.sin(baseAng) * 6.0,
+                                             dmg=1 + (S.difficulty == "hard" and 1 or 0), r=0.12, life=3.0, kind="bone"}
+            else
+              e.shootTimer = rnd_range(2.4, 3.1)
+              for k = -1, 1 do
+                local ang = baseAng + k * 0.30
+                S.ebullets[#S.ebullets + 1] = {x=e.x, y=e.y, vx=math.cos(ang) * 4.5, vy=math.sin(ang) * 4.5,
+                                               dmg=1 + (S.difficulty == "hard" and 1 or 0), r=0.12, life=3.4, kind="orb"}
+              end
+            end
+          end
+        end
+        local rr = e.r + p.r
+        if dist2(e.x, e.y, p.x, p.y) <= rr * rr then hurt_player(e.dmg) end
+      end
+      e.x = clamp(e.x, -(ROOM_HW - e.r - 0.08), ROOM_HW - e.r - 0.08)
+      e.y = clamp(e.y, -(ROOM_HH - e.r - 0.08), ROOM_HH - e.r - 0.08)
+      ei = ei + 1
+    end
+  end
+
+  -- Simple separation so enemies don't stack completely.
+  for i = 1, #S.enemies do
+    local a = S.enemies[i]
+    if not a.dead then
+      for j = i + 1, #S.enemies do
+        local b = S.enemies[j]
+        if not b.dead then
+          local dx, dy = b.x - a.x, b.y - a.y
+          local minD = a.r + b.r
+          local d2v = dx * dx + dy * dy
+          if d2v > 0.0001 and d2v < minD * minD then
+            local d = math.sqrt(d2v)
+            local push = (minD - d) * 0.5
+            local ux, uy = dx / d, dy / d
+            a.x = a.x - ux * push; a.y = a.y - uy * push
+            b.x = b.x + ux * push; b.y = b.y + uy * push
+          end
+        end
+      end
+    end
+  end
+
+  -- Enemy bullets.
+  local ebi = 1
+  while ebi <= #S.ebullets do
+    local b = S.ebullets[ebi]
+    b.x = b.x + b.vx * dt
+    b.y = b.y + b.vy * dt
+    b.life = b.life - dt
+    local remove = b.life <= 0 or math.abs(b.x) > ROOM_HW + 0.4 or math.abs(b.y) > ROOM_HH + 0.4
+    if not remove then
+      local rr = b.r + p.r * 0.82
+      if dist2(b.x, b.y, p.x, p.y) <= rr * rr then
+        if p.invuln <= 0 then
+          hurt_player(b.dmg)
+          remove = true
+        end
+      end
+    end
+    if remove then
+      S.ebullets[ebi] = S.ebullets[#S.ebullets]
+      S.ebullets[#S.ebullets] = nil
+    else
+      ebi = ebi + 1
+    end
+  end
+
+  -- Loot drops / XP / coins / hearts.
+  local di = 1
+  while di <= #S.drops do
+    local d = S.drops[di]
+    d.life = d.life - dt
+    local dx, dy = p.x - d.x, p.y - d.y
+    local dd = math.sqrt(dx * dx + dy * dy)
+    local mag = d.type == "xp" and (p.magnet + 1.0) or p.magnet
+    if dd > 0.001 and dd < mag then
+      local pull = (d.type == "xp" and 9.0 or 6.0)
+      d.vx = d.vx + (dx / dd) * pull * dt
+      d.vy = d.vy + (dy / dd) * pull * dt
+      local damp = math.max(0, 1.0 - 3.0 * dt)
+      d.vx = d.vx * damp; d.vy = d.vy * damp
+    else
+      d.vx = d.vx * math.max(0, 1.0 - 2.5 * dt)
+      d.vy = d.vy * math.max(0, 1.0 - 2.5 * dt)
+    end
+    d.x = d.x + d.vx * dt
+    d.y = d.y + d.vy * dt
+    d.x = clamp(d.x, -ROOM_HW + 0.2, ROOM_HW - 0.2)
+    d.y = clamp(d.y, -ROOM_HH + 0.2, ROOM_HH - 0.2)
+    local collect = dd < 0.42
+    if collect then
+      if d.type == "xp" then
+        gain_xp(d.value)
+        S.score = S.score + 2
+        add_particle(d.x, d.y, 0, 0.6, 0.25, 0.12, 0.4, 1.0, 0.9, 0.8)
+      elseif d.type == "coin" then
+        S.coins = S.coins + d.value
+        S.score = S.score + d.value * 12
+        sfx("pickup", 0.2)
+      elseif d.type == "heart" then
+        if p.hp < p.maxHp then
+          p.hp = math.min(p.maxHp, p.hp + d.value)
+          add_float(p.x, p.y + 0.7, "+" .. d.value, PAL.green)
+        else
+          S.score = S.score + 15
+        end
+        sfx("pickup", 0.32)
+      end
+      S.drops[di] = S.drops[#S.drops]
+      S.drops[#S.drops] = nil
+      if S.state ~= "playing" then break end
+    elseif d.life <= 0 then
+      S.drops[di] = S.drops[#S.drops]
+      S.drops[#S.drops] = nil
+    else
+      di = di + 1
+    end
+  end
+
+  if S.state ~= "playing" then return end
+
+  -- Room clear check after kills.
+  check_room_clear()
+
+  -- Particles and floating combat text.
+  local pi = 1
+  while pi <= #S.parts do
+    local q = S.parts[pi]
+    q.life = q.life - dt
+    if q.life <= 0 then
+      S.parts[pi] = S.parts[#S.parts]
+      S.parts[#S.parts] = nil
+    else
+      q.x = q.x + q.vx * dt
+      q.y = q.y + q.vy * dt
+      q.vx = q.vx * math.max(0, 1.0 - 2.2 * dt)
+      q.vy = q.vy * math.max(0, 1.0 - 2.2 * dt)
+      pi = pi + 1
+    end
+  end
+  local fi = 1
+  while fi <= #S.floats do
+    local f = S.floats[fi]
+    f.life = f.life - dt
+    f.y = f.y + 0.65 * dt
+    if f.life <= 0 then
+      S.floats[fi] = S.floats[#S.floats]
+      S.floats[#S.floats] = nil
+    else
+      fi = fi + 1
+    end
+  end
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Update: global state/menus
+-- -------------------------------------------------------------------------------------------
+local function title_layout()
+  local w, h = viewport()
+  local bw, bh, gap = 380, 56, 14
+  local x = (w - bw) * 0.5
+  local y0 = h * 0.44
+  return x, y0, bw, bh, gap
+end
+
+local function class_layout()
+  local w, h = viewport()
+  local cw, ch, gap = 300, 430, 24
+  local x0 = (w - (cw * 3 + gap * 2)) * 0.5
+  local y0 = (h - ch) * 0.5 - 6
+  return x0, y0, cw, ch, gap
+end
+
+local function overlay_pause_layout()
+  local w, h = viewport()
+  local pw, ph = 520, 480
+  return (w - pw) * 0.5, (h - ph) * 0.5, pw, ph
+end
+
+local function overlay_result_layout()
+  local w, h = viewport()
+  local pw, ph = 640, 560
+  return (w - pw) * 0.5, (h - ph) * 0.5, pw, ph
+end
+
+local function levelup_layout()
+  local w, h = viewport()
+  local cw, ch, gap = 300, 370, 24
+  local x0 = (w - (cw * 3 + gap * 2)) * 0.5
+  local y0 = (h - ch) * 0.5 + 10
+  return x0, y0, cw, ch, gap
+end
+
+local function update_ui(dt)
+  -- animated backdrop values always tick
+  S.time = S.time + dt
+  S.fade = math.max(0, S.fade - dt * 3.2)
+  S.shake = math.max(0, S.shake - dt * 2.6)
+  S.hurtFlash = math.max(0, S.hurtFlash - dt * 2.4)
+  S.bannerT = math.max(0, S.bannerT - dt)
+  for _, st in ipairs(S.stars) do
+    st.y = st.y + dt * 0.008 * st.sp
+    if st.y > 1.0 then st.y = 0.0 end
+    st.tw = st.tw + dt * 1.6
+  end
+  for _, em in ipairs(S.embers) do
+    em.x = em.x + dt * em.vx
+    em.y = em.y - dt * em.vy
+    if em.y < -0.05 then em.y = 1.05; em.x = rnd() end
+    if em.x < -0.05 then em.x = 1.05 end
+  end
+
+  local state = S.state
+  if state == "title" then
+    local x, y0, bw, bh, gap = title_layout()
+    if mouse_clicked(x, y0, bw, bh) or ge.is_key_pressed("Enter") then
+      S.state = "class"; sfx("click", 0.4)
+    elseif mouse_clicked(x, y0 + (bh + gap), bw, bh) then
+      S.state = "help"; S.prevState = "title"; sfx("click", 0.4)
+    elseif mouse_clicked(x, y0 + (bh + gap) * 2, bw, bh) then
+      S.difficulty = (S.difficulty == "normal") and "hard" or "normal"
+      sfx("click", 0.4)
+    elseif mouse_clicked(x, y0 + (bh + gap) * 3, bw, bh) then
+      S.soundOn = not S.soundOn
+      sfx("click", 0.4)
+    end
+  elseif state == "help" then
+    local w, h = viewport()
+    local bx, by, bw, bh = (w - 240) * 0.5, h - 70, 240, 50
+    if mouse_clicked(bx, by, bw, bh) or ge.is_key_pressed("Escape") or ge.is_key_pressed("Enter") then
+      S.state = S.prevState or "title"; sfx("click", 0.4)
+    end
+  elseif state == "class" then
+    local x0, y0, cw, ch, gap = class_layout()
+    for i = 1, 3 do
+      local x = x0 + (i - 1) * (cw + gap)
+      if mouse_clicked(x, y0, cw, ch) or ge.is_key_pressed(tostring(i)) then
+        sfx("click", 0.45)
+        start_run(CLASSES[i].id)
+        return
+      end
+    end
+    local w, h = viewport()
+    if mouse_clicked((w - 220) * 0.5, y0 + ch + 16, 220, 46) or ge.is_key_pressed("Escape") then
+      S.state = "title"; sfx("click", 0.4)
+    end
+  elseif state == "playing" then
+    if ge.is_key_pressed("P") or ge.is_key_pressed("Escape") then
+      S.state = "paused"; sfx("click", 0.3)
+      return
+    end
+    update_playing(dt)
+  elseif state == "paused" then
+    if ge.is_key_pressed("P") or ge.is_key_pressed("Escape") then
+      S.state = "playing"; sfx("click", 0.3); return
+    end
+    local px, py, pw, ph = overlay_pause_layout()
+    local bx, bw, bh = px + 100, 320, 52
+    if mouse_clicked(bx, py + 228, bw, bh) then
+      S.state = "playing"; sfx("click", 0.4)
+    elseif mouse_clicked(bx, py + 294, bw, bh) then
+      local cid = S.pSlug or "knight"
+      start_run(cid)
+    elseif mouse_clicked(bx, py + 360, bw, bh) then
+      S.state = "title"; sfx("click", 0.4)
+    end
+  elseif state == "levelup" then
+    local x0, y0, cw, ch, gap = levelup_layout()
+    for i = 1, 3 do
+      local x = x0 + (i - 1) * (cw + gap)
+      if mouse_clicked(x, y0, cw, ch) or ge.is_key_pressed(tostring(i)) then
+        choose_card(i)
+        return
+      end
+    end
+  elseif state == "dead" or state == "victory" then
+    local px, py, pw, ph = overlay_result_layout()
+    local bw, bh = 320, 52
+    local bx = px + (pw - bw) * 0.5
+    local y1 = py + 320
+    local y2 = y1 + 68
+    if state == "dead" then
+      if mouse_clicked(bx, y1, bw, bh) or ge.is_key_pressed("R") then
+        local cid = S.pSlug or "knight"
+        start_run(cid)
+      elseif mouse_clicked(bx, y2, bw, bh) then
+        S.state = "class"; sfx("click", 0.4)
+      elseif mouse_clicked(bx, y2 + 68, bw, bh) then
+        S.state = "title"; sfx("click", 0.4)
+      end
+    else
+      if mouse_clicked(bx, y1, bw, bh) or ge.is_key_pressed("R") then
+        local cid = S.pSlug or "knight"
+        start_run(cid)
+      elseif mouse_clicked(bx, y2, bw, bh) then
+        S.state = "title"; sfx("click", 0.4)
+      end
+    end
+  end
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Rendering helpers
+-- -------------------------------------------------------------------------------------------
+local function draw_backdrop()
+  local w, h = viewport()
+  -- The full-screen background is the camera clear color; world sprites (title mascots)
+  -- render under the HUD layer, so no opaque HUD rect may cover them here.
+  for _, st in ipairs(S.stars) do
+    local a = st.a * (0.65 + 0.35 * math.sin(st.tw))
+    local c = st.s % 3 == 0 and {0.45, 0.8, 1.0} or {0.85, 0.78, 1.0}
+    ge.draw_rect(st.x * w, st.y * h, st.s, st.s, c[1], c[2], c[3], a)
+  end
+  for _, em in ipairs(S.embers) do
+    local c = em.c == 0 and {1.0, 0.62, 0.25} or (em.c == 1 and {0.4, 0.9, 1.0} or {0.75, 0.5, 1.0})
+    local a = 0.25 + 0.25 * math.sin(em.ph + S.time * 2.2)
+    ge.draw_rect(em.x * w, em.y * h, em.s, em.s, c[1], c[2], c[3], a)
+  end
+end
+
+local function draw_sprite_screen(frame, sx, sy, worldSize)
+  local wx, wy = screen_to_world(sx, sy)
+  spr(frame, wx, wy, worldSize)
+end
+
+local function draw_title()
+  local w, h = viewport()
+  draw_backdrop()
+  -- big decorative pixel sprites
+  draw_sprite_screen(7, w * 0.13, h * 0.30, 2.3)
+  draw_sprite_screen(0, w * 0.24, h * 0.42, 1.5)
+  draw_sprite_screen(1, w * 0.76, h * 0.42, 1.5)
+  draw_sprite_screen(2, w * 0.87, h * 0.30, 1.9)
+  local title = "晶石地牢"
+  local tw = ge.text_width(title, 86)
+  ge.draw_text(title, (w - tw) * 0.5 + 4, 74 + 4, 86, 0.08, 0.04, 0.16, 0.9)
+  ge.draw_text(title, (w - tw) * 0.5, 74, 86, 1.0, 0.86, 0.42, 1.0)
+  local sub = "P I X E L   C R Y P T   ·   像 素 肉 鸽"
+  local sw = ge.text_width(sub, 22)
+  ge.draw_text(sub, (w - sw) * 0.5, 184, 22, 0.45, 0.88, 1.0, 0.95)
+  local tag = "程序地牢 · 三职业 · 秘宝升级 · 五层 BOSS · 全程手动操作"
+  local gw = ge.text_width(tag, 18)
+  ge.draw_text(tag, (w - gw) * 0.5, 232, 18, 0.70, 0.68, 0.84, 1)
+  if (S.bestScore or 0) > 0 then
+    local b = string.format("最佳战绩：%s  ·  %d 分  ·  第 %d 层", S.bestClass or "—", S.bestScore, S.bestFloor or 1)
+    local bw2 = ge.text_width(b, 17)
+    ge.draw_text(b, (w - bw2) * 0.5, 264, 17, 1.0, 0.82, 0.4, 0.95)
+  end
+  local x, y0, bw, bh, gap = title_layout()
+  draw_button(x, y0, bw, bh, "开始冒险", true)
+  draw_button(x, y0 + (bh + gap), bw, bh, "操作说明")
+  draw_button(x, y0 + (bh + gap) * 2, bw, bh, "难度：" .. (S.difficulty == "hard" and "困难" or "普通"))
+  draw_button(x, y0 + (bh + gap) * 3, bw, bh, "音效：" .. (S.soundOn and "开启" or "关闭"))
+  local hint = "鼠标点击按钮 · 回车快速开始 · 所有战斗均需玩家手动瞄准与射击"
+  local hw2 = ge.text_width(hint, 16)
+  ge.draw_text(hint, (w - hw2) * 0.5, h - 42, 16, 0.55, 0.55, 0.72, 0.9)
+end
+
+local function draw_help()
+  local w, h = viewport()
+  draw_backdrop()
+  local pw, ph = 880, 570
+  local px, py = (w - pw) * 0.5, (h - ph) * 0.5 - 16
+  draw_panel(px, py, pw, ph)
+  local title = "操作说明与冒险指南"
+  ge.draw_text(title, px + (pw - ge.text_width(title, 32)) * 0.5, py + 22, 32, 0.95, 0.86, 0.5, 1)
+  local lines = {
+    {"移动", "W A S D 或方向键移动，鼠标位置决定瞄准方向，按住鼠标左键手动射击。"},
+    {"冲刺", "空格 / 左 Shift / 右 Shift 冲刺，冲刺瞬间无敌，冷却 1.25 秒。"},
+    {"互动", "靠近宝箱或楼梯按 E 开启 / 前往下一层，每个房间需清空敌人才能开门。"},
+    {"暂停", "P 或 Esc 暂停 / 继续；结算界面按 R 可快速再来一局。"},
+    {"职业", "铁甲骑士：高生命、减伤、开局护盾；暗影游侠：高射速、高暴击；星辉法师：法球爆炸、清场。"},
+    {"升级", "击杀敌人掉落经验晶石，升级后从三张强化卡中选一张；宝箱房也会给一次强化。"},
+    {"房间", "战斗房、秘宝房、守卫出口房；第 5 层击败深渊领主后进入传送门通关。"},
+    {"提示", "红色弹幕是敌方攻击；蓝色护盾可抵挡一次伤害；每进一个房间护盾回满。"},
+  }
+  local ly = py + 78
+  for i, row in ipairs(lines) do
+    ge.draw_rect(px + 34, ly + 4, 76, 28, 0.12, 0.18, 0.28, 0.9)
+    ge.draw_rect(px + 34, ly + 4, 3, 28, 0.42, 0.9, 1.0, 1)
+    ge.draw_text(row[1], px + 46, ly + 8, 17, 0.95, 0.86, 0.5, 1)
+    ge.draw_text(row[2], px + 124, ly + 8, 17, 0.88, 0.88, 0.96, 1)
+    ly = ly + 52
+  end
+  local bx, by, bw, bh = (w - 240) * 0.5, h - 70, 240, 50
+  draw_button(bx, by, bw, bh, "返回主菜单", true)
+end
+
+local function draw_card_shell(x, y, w, h, windowH, hover, accent)
+  -- Top `windowH` pixels stay transparent so the world-layer pixel sprite (class hero / upgrade
+  -- icon) behind the card remains visible; only the lower body gets the opaque panel fill.
+  local p = hover and {0.075, 0.08, 0.16, 0.98} or {0.05, 0.043, 0.1, 0.98}
+  ge.draw_rect(x, y + windowH, w, h - windowH, p[1], p[2], p[3], p[4])
+  local b = PAL.border
+  ge.draw_rect(x, y, w, 2, b[1], b[2], b[3], 1)
+  ge.draw_rect(x, y + h - 2, w, 2, b[1], b[2], b[3], 1)
+  ge.draw_rect(x, y, 2, h, b[1], b[2], b[3], 1)
+  ge.draw_rect(x + w - 2, y, 2, h, b[1], b[2], b[3], 1)
+  ge.draw_rect(x + 2, y + windowH, w - 4, 2, b[1], b[2], b[3], 0.9)
+  local c = PAL.borderHi
+  ge.draw_rect(x, y, 6, 6, c[1], c[2], c[3], 0.95)
+  ge.draw_rect(x + w - 6, y, 6, 6, c[1], c[2], c[3], 0.95)
+  ge.draw_rect(x, y + h - 6, 6, 6, c[1], c[2], c[3], 0.95)
+  ge.draw_rect(x + w - 6, y + h - 6, 6, 6, c[1], c[2], c[3], 0.95)
+  if hover and accent then
+    ge.draw_rect(x, y, w, 3, accent[1], accent[2], accent[3], 1)
+    ge.draw_rect(x + 2, y + h - 3, w - 4, 3, accent[1], accent[2], accent[3], 1)
+  end
+end
+
+local function draw_class_select()
+  local w, h = viewport()
+  draw_backdrop()
+  local title = "选择你的冒险者"
+  ge.draw_text(title, (w - ge.text_width(title, 36)) * 0.5, 44, 36, 0.95, 0.86, 0.5, 1)
+  local sub = "难度：" .. (S.difficulty == "hard" and "困难（敌人更强，分数 ×1.5）" or "普通") .. "   ·   点击卡片或按 1 / 2 / 3"
+  ge.draw_text(sub, (w - ge.text_width(sub, 18)) * 0.5, 96, 18, 0.68, 0.72, 0.88, 1)
+  local x0, y0, cw, ch, gap = class_layout()
+  for i, c in ipairs(CLASSES) do
+    local x = x0 + (i - 1) * (cw + gap)
+    local hov = mouse_over(x, y0, cw, ch)
+    local windowH = 142
+    draw_card_shell(x, y0, cw, ch, windowH, hov, c.color)
+    draw_sprite_screen(c.frame, x + cw * 0.5, y0 + 74, 1.5)
+    local nw = ge.text_width(c.name, 28)
+    ge.draw_text(c.name, x + (cw - nw) * 0.5, y0 + 150, 28, c.color[1], c.color[2], c.color[3], 1)
+    local tgw = ge.text_width(c.tag, 15)
+    ge.draw_text(c.tag, x + (cw - tgw) * 0.5, y0 + 188, 15, 0.98, 0.86, 0.52, 1)
+    local stats = string.format("生命 %d   速度 %.1f", c.hp, c.speed)
+    local stw = ge.text_width(stats, 17)
+    ge.draw_text(stats, x + (cw - stw) * 0.5, y0 + 220, 17, 0.9, 0.93, 1, 1)
+    local stats2 = string.format("伤害 %.0f   间隔 %.2fs   暴击 %d%%", c.dmg, c.interval, math.floor(c.crit * 100 + 0.5))
+    local s2w = ge.text_width(stats2, 14)
+    ge.draw_text(stats2, x + (cw - s2w) * 0.5, y0 + 247, 14, 0.72, 0.82, 0.96, 1)
+    local lines = wrap_text(c.desc, 16)
+    local dy = y0 + 282
+    for _, ln in ipairs(lines) do
+      ge.draw_text(ln, x + (cw - ge.text_width(ln, 15)) * 0.5, dy, 15, 0.82, 0.82, 0.92, 1)
+      dy = dy + 23
+    end
+    local keyHint = "按 " .. tostring(i) .. " 或点击选择"
+    local khw = ge.text_width(keyHint, 15)
+    ge.draw_text(keyHint, x + (cw - khw) * 0.5, y0 + 384, 15, c.color[1], c.color[2], c.color[3], 0.95)
+  end
+  local backY = y0 + ch + 16
+  draw_button((w - 220) * 0.5, backY, 220, 46, "返回主菜单")
+  if S.difficulty == "hard" then
+    local warn = "困难模式：敌人生命 +32%、移速 +10%、伤害 +1、数量 +1"
+    ge.draw_text(warn, (w - ge.text_width(warn, 16)) * 0.5, h - 38, 16, 1.0, 0.45, 0.45, 0.95)
+  end
+end
+
+local function draw_minimap(w)
+  local floorData = S.floorData
+  if not floorData then return end
+  local mw, mh = 224, 138
+  local mx, my = w - mw - 18, 16
+  draw_panel(mx, my, mw, mh, PAL.panel2)
+  local title = string.format("第 %d / 5 层", S.floor)
+  ge.draw_text(title, mx + 10, my + 8, 15, 1.0, 0.84, 0.45, 1)
+  local cellW, cellH, gx0, gy0 = 15, 11, mx + 54, my + 33
+  -- connections first
+  for _, room in pairs(floorData.rooms) do
+    if room.visited then
+      local rx = gx0 + (room.gx - 1) * 19
+      local ry = gy0 + (room.gy - 1) * 14
+      for _, dn in ipairs(DIR_ORDER) do
+        local nb = room_neighbor(room, dn)
+        if nb and nb.visited then
+          local nx = gx0 + (nb.gx - 1) * 19 + cellW * 0.5
+          local ny = gy0 + (nb.gy - 1) * 14 + cellH * 0.5
+          if dn == "E" then
+            ge.draw_rect(rx + cellW - 1, ry + cellH * 0.5 - 1, 6, 2, 0.45, 0.42, 0.65, 0.85)
+          elseif dn == "S" then
+            ge.draw_rect(rx + cellW * 0.5 - 1, ry + cellH - 1, 2, 5, 0.45, 0.42, 0.65, 0.85)
+          end
+        end
+      end
+    end
+  end
+  for _, room in pairs(floorData.rooms) do
+    if room.visited then
+      local rx = gx0 + (room.gx - 1) * 19
+      local ry = gy0 + (room.gy - 1) * 14
+      local c = {0.35, 0.28, 0.55}
+      if room.type == "start" then c = {0.32, 0.55, 0.95}
+      elseif room.type == "treasure" then c = {1.0, 0.82, 0.35}
+      elseif room.type == "exit" then c = {0.35, 0.92, 0.55}
+      elseif room.type == "boss" then c = {1.0, 0.3, 0.36} end
+      if not room.cleared then c = {c[1] * 0.62, c[2] * 0.62, c[3] * 0.62} end
+      ge.draw_rect(rx, ry, cellW, cellH, c[1], c[2], c[3], 0.95)
+      if room == S.room then
+        ge.draw_rect(rx - 2, ry - 2, cellW + 4, 2, 1, 1, 1, 1)
+        ge.draw_rect(rx - 2, ry + cellH, cellW + 4, 2, 1, 1, 1, 1)
+        ge.draw_rect(rx - 2, ry - 2, 2, cellH + 4, 1, 1, 1, 1)
+        ge.draw_rect(rx + cellW, ry - 2, 2, cellH + 4, 1, 1, 1, 1)
+        ge.draw_rect(rx + cellW * 0.5 - 2, ry + cellH * 0.5 - 2, 4, 4, 1, 1, 1, 1)
+      end
+    end
+  end
+  -- legend (spread across the wider minimap footer)
+  local ly = my + mh - 25
+  ge.draw_text("当前", mx + 12, ly, 12, 0.95, 0.95, 1, 0.9)
+  ge.draw_rect(mx + 46, ly + 3, 8, 8, 1, 1, 1, 1)
+  ge.draw_text("出口", mx + 80, ly, 12, 0.45, 0.92, 0.6, 0.95)
+  ge.draw_rect(mx + 114, ly + 3, 8, 8, 0.35, 0.92, 0.55, 1)
+  ge.draw_text("宝箱", mx + 148, ly, 12, 1, 0.82, 0.4, 0.95)
+  ge.draw_rect(mx + 182, ly + 3, 8, 8, 1, 0.82, 0.35, 1)
+end
+
+local function draw_room()
+  local room = S.room
+  -- floor tiles
+  for r = 0, ROWS - 1 do
+    for c = 0, COLS - 1 do
+      local f = (((c + r) % 2) == 0) and 17 or 18
+      spr(f, tile_x(c), tile_y(r), TILE * 1.03)
+    end
+  end
+  -- surrounding walls
+  for c = -1, COLS do
+    spr(16, tile_x(c), tile_y(-1), TILE * 1.34)
+    spr(16, tile_x(c), tile_y(ROWS), TILE * 1.34)
+  end
+  for r = 0, ROWS - 1 do
+    spr(16, tile_x(-1), tile_y(r), TILE * 1.34)
+    spr(16, tile_x(COLS), tile_y(r), TILE * 1.34)
+  end
+  -- corner pillars + torches
+  spr(21, tile_x(-1), tile_y(-1), TILE * 1.7)
+  spr(21, tile_x(COLS), tile_y(-1), TILE * 1.7)
+  spr(21, tile_x(-1), tile_y(ROWS), TILE * 1.7)
+  spr(21, tile_x(COLS), tile_y(ROWS), TILE * 1.7)
+  local torchPos = {
+    {tile_x(2), tile_y(-1)}, {tile_x(12), tile_y(-1)},
+    {tile_x(-1), tile_y(2)}, {tile_x(-1), tile_y(6)},
+    {tile_x(COLS), tile_y(2)}, {tile_x(COLS), tile_y(6)},
+  }
+  for i, tp in ipairs(torchPos) do
+    local fl = 0.75 + 0.25 * math.sin(S.time * 11 + i * 1.7)
+    ge.draw_quad(tp[1], tp[2], 2.6, 2.6, 1.0, 0.55, 0.2, 0.055 * fl, 0)
+    ge.draw_quad(tp[1], tp[2], 1.4, 1.4, 1.0, 0.7, 0.3, 0.08 * fl, 0)
+    spr(15, tp[1], tp[2], TILE * 1.25, 1, 1, 1, 1, 0, false)
+    spr(15, tp[1] + 0.02 * math.sin(S.time * 17 + i), tp[2] + 0.05, 0.14, 1, 0.8, 0.4, 0.85)
+  end
+  -- doors on wall midpoints
+  local doors = {
+    {dir="N", x=tile_x(7), y=tile_y(-1)},
+    {dir="S", x=tile_x(7), y=tile_y(ROWS)},
+    {dir="W", x=tile_x(-1), y=tile_y(4)},
+    {dir="E", x=tile_x(COLS), y=tile_y(4)},
+  }
+  for _, dd in ipairs(doors) do
+    if room_neighbor(room, dd.dir) then
+      local open = room.cleared
+      local f = open and 19 or 20
+      spr(f, dd.x, dd.y, TILE * 1.45)
+      if open then
+        local pulse = 0.55 + 0.45 * math.sin(S.time * 4 + dd.x)
+        ge.draw_quad(dd.x, dd.y, 0.26, 0.26, 0.45, 0.95, 1.0, 0.35 * pulse, 0)
+      end
+    end
+  end
+end
+
+local function draw_world_entities()
+  local room = S.room
+  local p = S.p
+  -- chest / stairs / portal
+  if room.chest then
+    local frame = room.chest.opened and 9 or 8
+    local bob = room.chest.opened and 0 or math.sin(S.time * 3) * 0.03
+    spr(frame, room.chest.x, room.chest.y + bob, 1.0)
+    if not room.chest.opened then
+      ge.draw_quad(room.chest.x, room.chest.y, 1.25, 1.25, 1, 0.8, 0.3, 0.06, 0)
+    end
+  end
+  if room.stairs and room.cleared then
+    if room.portal then
+      local pulse = 0.8 + 0.2 * math.sin(S.time * 4)
+      ge.draw_quad(room.stairs.x, room.stairs.y, 1.9 * pulse, 1.9 * pulse, 0.55, 0.35, 1.0, 0.12, S.time * 0.8)
+      spr(14, room.stairs.x, room.stairs.y, 1.45, 1, 1, 1, 0.95, S.time * 0.5)
+    else
+      spr(13, room.stairs.x, room.stairs.y, 1.05)
+      ge.draw_quad(room.stairs.x, room.stairs.y, 1.0, 0.12, 0.35, 0.9, 1.0, 0.28 + 0.15 * math.sin(S.time * 4), 0)
+    end
+  end
+
+  -- drops
+  for _, d in ipairs(S.drops) do
+    local bob = math.sin(S.time * 5 + d.x * 3) * 0.05
+    local f = d.type == "xp" and 12 or (d.type == "coin" and 11 or 10)
+    local size = d.type == "heart" and 0.62 or 0.48
+    ge.draw_quad(d.x, d.y, size * 0.8, size * 0.35, 0, 0, 0, 0.25, 0)
+    spr(f, d.x, d.y + bob, size)
+    if d.life < 3.0 then
+      local a = 0.5 + 0.5 * math.sin(S.time * 16)
+      ge.draw_quad(d.x, d.y + bob, size * 1.15, size * 1.15, 1, 1, 1, 0.08 * a, 0)
+    end
+  end
+
+  -- enemy bullets (pixel diamonds)
+  for _, b in ipairs(S.ebullets) do
+    local c = b.kind == "bone" and {0.95, 0.92, 0.75} or {1.0, 0.36, 0.55}
+    local ang = atan2(b.vy, b.vx)
+    ge.draw_quad(b.x, b.y, 0.32, 0.32, c[1], c[2], c[3], 0.22, ang + 0.78)
+    ge.draw_quad(b.x, b.y, 0.19, 0.19, c[1], c[2], c[3], 1.0, ang + 0.78)
+    ge.draw_quad(b.x, b.y, 0.10, 0.10, 1, 1, 1, 0.85, ang + 0.78)
+  end
+
+  -- enemies
+  for _, e in ipairs(S.enemies) do
+    if not e.dead then
+      local size = e.isBoss and 1.95 or 0.86
+      local bob = math.sin(e.bob or 0) * 0.035
+      ge.draw_quad(e.x, e.y - size * 0.32, size * 0.72, size * 0.24, 0, 0, 0, 0.32, 0)
+      local r, g, b = 1, 1, 1
+      if e.flash > 0 then r, g, b = 2.2, 2.2, 2.2
+      elseif e.slowT > 0 then r, g, b = 0.55, 0.85, 1.25 end
+      local flip = (p.x < e.x)
+      if e.isBoss then
+        local pulse = 1.0 + 0.03 * math.sin(S.time * 6)
+        spr(e.frame, e.x, e.y + bob, size * pulse, r, g, b, 1, 0, flip)
+      else
+        spr(e.frame, e.x, e.y + bob, size, r, g, b, 1, math.sin(e.bob * 0.5) * 0.04, flip)
+      end
+      if e.slowT > 0 then
+        ge.draw_quad(e.x, e.y, size * 0.95, size * 0.95, 0.4, 0.85, 1, 0.10, 0)
+      end
+      if e.isBoss or e.hp < e.maxHp then
+        local bw = e.isBoss and 1.9 or 0.78
+        local by = e.y + size * 0.56
+        local ratio = clamp(e.hp / e.maxHp, 0, 1)
+        ge.draw_quad(e.x, by, bw, 0.085, 0.04, 0.03, 0.06, 0.9, 0)
+        ge.draw_quad(e.x - bw * (1 - ratio) * 0.5, by, bw * ratio, 0.065, 1.0, 0.3, 0.38, 0.95, 0)
+      end
+    end
+  end
+
+  -- player shadow + sprite
+  local psize = 0.92
+  ge.draw_quad(p.x, p.y - 0.34, 0.68, 0.22, 0, 0, 0, 0.36, 0)
+  local alpha = 1.0
+  if p.invuln > 0 then alpha = 0.55 + 0.45 * math.sin(S.time * 35) end
+  local flip = math.cos(p.aim) < 0
+  spr(p.frame, p.x, p.y, psize, 1, 1, 1, alpha, 0, flip)
+  if p.shootFlash > 0 then
+    local fx = p.x + math.cos(p.aim) * 0.42
+    local fy = p.y + math.sin(p.aim) * 0.42
+    ge.draw_quad(fx, fy, 0.26, 0.16, 1.0, 0.9, 0.5, 0.85, p.aim)
+  end
+  -- shield pips orbiting
+  for i = 1, p.shield do
+    local ang = S.time * 2.8 + (i - 1) * (6.283 / math.max(1, p.shield))
+    local sx = p.x + math.cos(ang) * 0.52
+    local sy = p.y + math.sin(ang) * 0.52
+    ge.draw_quad(sx, sy, 0.16, 0.16, 0.38, 0.9, 1.0, 0.75, ang)
+    ge.draw_quad(sx, sy, 0.08, 0.08, 0.9, 1.0, 1.0, 0.95, ang)
+  end
+  if p.dashT > 0 then
+    for i = 1, 3 do
+      ge.draw_quad(p.x - p.dashDx * i * 0.18, p.y - p.dashDy * i * 0.18, 0.5, 0.36, 0.35, 0.85, 1.0, 0.16 / i, 0)
+    end
+  end
+
+  -- player bullets
+  for _, b in ipairs(S.pbullets) do
+    local c = b.crit and {1.0, 0.88, 0.35} or {0.55, 0.95, 1.0}
+    ge.draw_quad(b.x, b.y, 0.44, 0.18, c[1], c[2], c[3], 0.25, b.ang)
+    ge.draw_quad(b.x, b.y, 0.28, 0.11, c[1], c[2], c[3], 1.0, b.ang)
+    ge.draw_quad(b.x, b.y, 0.12, 0.06, 1, 1, 1, 0.95, b.ang)
+  end
+
+  -- particles
+  for _, q in ipairs(S.parts) do
+    local t = clamp(q.life / q.maxLife, 0, 1)
+    ge.draw_quad(q.x, q.y, q.size * (0.5 + 0.5 * t), q.size * (0.5 + 0.5 * t), q.r, q.g, q.b, q.a * t, 0)
+  end
+
+  -- floating combat text
+  for _, f in ipairs(S.floats) do
+    local sx, sy = world_to_screen(f.x, f.y)
+    local a = clamp(f.life / f.maxLife, 0, 1)
+    ge.draw_text(f.text, sx - ge.text_width(f.text, 14) * 0.5, sy - 14, 14, f.color[1], f.color[2], f.color[3], a)
+  end
+end
+
+local function draw_hud()
+  local w, h = viewport()
+  local p = S.p
+  local room = S.room
+  -- top-left player panel
+  local px, py, pw, ph = 16, 14, 360, 108
+  draw_panel(px, py, pw, ph, PAL.panel2)
+  ge.draw_text(p.className .. "  Lv." .. S.level, px + 14, py + 8, 19, p.color[1], p.color[2], p.color[3], 1)
+  ge.draw_text(string.format("生命 %.0f / %.0f", math.ceil(p.hp), p.maxHp), px + 14, py + 34, 15, 0.92, 0.94, 1, 1)
+  local barX, barY, barW, barH = px + 132, py + 36, 190, 16
+  ge.draw_rect(barX, barY, barW, barH, 0.03, 0.025, 0.06, 0.95)
+  local ratio = clamp(p.hp / p.maxHp, 0, 1)
+  local hc = ratio > 0.35 and {0.9, 0.28, 0.36} or {1.0, 0.2, 0.22}
+  ge.draw_rect(barX + 2, barY + 2, (barW - 4) * ratio, barH - 4, hc[1], hc[2], hc[3], 1)
+  ge.draw_rect(barX, barY, barW, 2, 0.4, 0.3, 0.55, 1)
+  ge.draw_rect(barX, barY + barH - 2, barW, 2, 0.4, 0.3, 0.55, 1)
+  if p.maxShield > 0 then
+    for i = 1, p.maxShield do
+      local sx = px + 232 + (i - 1) * 20
+      local on = i <= p.shield
+      ge.draw_rect(sx, py + 58, 14, 12, 0.2, 0.6, 0.8, on and 0.95 or 0.22)
+      ge.draw_rect(sx + 2, py + 60, 10, 8, 0.55, 0.95, 1.0, on and 0.95 or 0.16)
+    end
+  end
+  -- XP bar (narrow, beside the shot xp label)
+  local xpRatio = clamp(S.xp / S.xpNeed, 0, 1)
+  local xpBarX, xpBarY, xpBarW, xpBarH = px + 132, py + 74, 190, 12
+  ge.draw_rect(xpBarX, xpBarY, xpBarW, xpBarH, 0.03, 0.025, 0.06, 0.95)
+  ge.draw_rect(xpBarX + 2, xpBarY + 2, (xpBarW - 4) * xpRatio, xpBarH - 4, 0.3, 0.85, 0.95, 1)
+  ge.draw_text(string.format("经验 %d/%d", S.xp, S.xpNeed), px + 14, py + 69, 14, 0.72, 0.9, 1, 1)
+  -- Dash bar / prompt
+  local dashReady = p.dashCdTimer <= 0
+  ge.draw_text(dashReady and "冲刺就绪 [空格]" or "冲刺冷却中", px + 14, py + 89, 12, dashReady and 0.45 or 0.62, dashReady and 1.0 or 0.68, dashReady and 0.9 or 0.78, 1)
+
+  local playing = (S.state == "playing")
+  -- top-center room / floor status
+  local enemyCount = #S.enemies
+  if playing then
+    local status = room.cleared and (room.portal and "传送门已开启 · 按 E 通关" or (room.stairs and "按 E 前往下一层" or "房间已肃清")) or string.format("敌人剩余 %d", enemyCount)
+    local stw = ge.text_width(status, 19)
+    ge.draw_rect((w - stw) * 0.5 - 22, 14, stw + 44, 44, 0.04, 0.032, 0.075, 0.9)
+    ge.draw_rect((w - stw) * 0.5 - 22, 14, stw + 44, 2, 0.42, 0.86, 1, 0.7)
+    ge.draw_rect((w - stw) * 0.5 - 22, 56, stw + 44, 2, 0.42, 0.86, 1, 0.7)
+    ge.draw_text(status, (w - stw) * 0.5, 24, 19, 0.82, 0.94, 1, 1)
+  end
+
+  -- top-right minimap
+  draw_minimap(w)
+
+  -- bottom-left upgrade chips + stats
+  ge.draw_text(string.format("击杀 %d   金币 %d   分数 %d", S.kills, S.coins, S.score), 18, h - 56, 17, 1.0, 0.86, 0.45, 1)
+  ge.draw_text("WASD 移动 · 鼠标瞄准 · 左键射击 · 空格冲刺 · E 互动 · P 暂停", 18, h - 30, 14, 0.7, 0.72, 0.88, 0.95)
+
+  -- owned upgrade icons bottom center (compact)
+  local ux, uy = w * 0.5 - 90, h - 50
+  local count = 0
+  for _, def in ipairs(UPGRADES) do
+    local lv = S.upgrades[def.id] or 0
+    if lv > 0 and count < 10 then
+      local sx = ux + count * 34
+      -- Border-only chip: the world-layer icon sprite shows through the transparent center.
+      ge.draw_rect(sx, uy, 28, 2, 0.45, 0.85, 1, 0.85)
+      ge.draw_rect(sx, uy + 26, 28, 2, 0.45, 0.85, 1, 0.85)
+      ge.draw_rect(sx, uy, 2, 28, 0.45, 0.85, 1, 0.85)
+      ge.draw_rect(sx + 26, uy, 2, 28, 0.45, 0.85, 1, 0.85)
+      draw_sprite_screen(def.icon, sx + 14, uy + 13, 0.34)
+      ge.draw_text(tostring(lv), sx + 19, uy + 15, 12, 1, 0.9, 0.5, 1)
+      count = count + 1
+    end
+  end
+
+  -- interaction prompt near center bottom
+  local prompt = nil
+  if room.chest and not room.chest.opened and dist2(p.x, p.y, room.chest.x, room.chest.y) < 1.35 * 1.35 then
+    prompt = "按 E 开启秘宝宝箱"
+  elseif room.stairs and room.cleared and dist2(p.x, p.y, room.stairs.x, room.stairs.y) < 1.5 * 1.5 then
+    prompt = room.portal and "按 E 穿过传送门，通关地牢！" or "按 E 前往下一层"
+  end
+  if playing then
+    if prompt then
+    local pw2 = ge.text_width(prompt, 20) + 40
+    ge.draw_rect((w - pw2) * 0.5, h - 106, pw2, 40, 0.05, 0.06, 0.12, 0.92)
+    ge.draw_rect((w - pw2) * 0.5, h - 106, pw2, 2, 1.0, 0.84, 0.38, 0.9)
+    ge.draw_text(prompt, (w - ge.text_width(prompt, 20)) * 0.5, h - 98, 20, 1.0, 0.88, 0.5, 1)
+    end
+
+    -- Boss HP bar
+    if enemyCount > 0 then
+      local boss = nil
+      for _, e in ipairs(S.enemies) do if e.isBoss and not e.dead then boss = e break end end
+      if boss then
+        local bw2, bh2 = 520, 20
+        local bx2, by2 = (w - bw2) * 0.5, 74
+        ge.draw_rect(bx2 - 4, by2 - 22, bw2 + 8, bh2 + 46, 0.03, 0.02, 0.05, 0.85)
+        ge.draw_text("深渊领主", (w - ge.text_width("深渊领主", 17)) * 0.5, by2 - 20, 17, 1.0, 0.48, 0.42, 1)
+        ge.draw_rect(bx2, by2, bw2, bh2, 0.08, 0.03, 0.05, 0.95)
+        local r2 = clamp(boss.hp / boss.maxHp, 0, 1)
+        ge.draw_rect(bx2 + 2, by2 + 2, (bw2 - 4) * r2, bh2 - 4, 0.95, 0.24, 0.32, 1)
+        ge.draw_rect(bx2, by2, bw2, 2, 0.55, 0.2, 0.3, 1)
+        ge.draw_rect(bx2, by2 + bh2 - 2, bw2, 2, 0.55, 0.2, 0.3, 1)
+      end
+    end
+
+    -- room banner
+    if S.bannerT > 0 and S.banner ~= "" then
+      local a = clamp(S.bannerT / 0.5, 0, 1)
+      local btw = ge.text_width(S.banner, 26)
+      local by3 = h * 0.16
+      ge.draw_rect((w - btw) * 0.5 - 24, by3 - 8, btw + 48, 46, 0.03, 0.025, 0.06, 0.7 * a)
+      ge.draw_text(S.banner, (w - btw) * 0.5, by3, 26, 1.0, 0.88, 0.5, a)
+    end
+
+    -- Crosshair at mouse position (manual aim indicator)
+    local mx, my = ge.mouse_position()
+    local nearEnemy = false
+    local mwx, mwy = screen_to_world(mx, my)
+    for _, e in ipairs(S.enemies) do
+      if not e.dead and dist2(mwx, mwy, e.x, e.y) < (e.r + 0.25) * (e.r + 0.25) then nearEnemy = true break end
+    end
+    local cc = nearEnemy and {1.0, 0.35, 0.4} or {0.55, 0.95, 1.0}
+    ge.draw_line(mx - 12, my, mx - 4, my, 2, cc[1], cc[2], cc[3], 0.95)
+    ge.draw_line(mx + 4, my, mx + 12, my, 2, cc[1], cc[2], cc[3], 0.95)
+    ge.draw_line(mx, my - 12, mx, my - 4, 2, cc[1], cc[2], cc[3], 0.95)
+    ge.draw_line(mx, my + 4, mx, my + 12, 2, cc[1], cc[2], cc[3], 0.95)
+    ge.draw_rect(mx - 1, my - 1, 2, 2, 1, 1, 1, 0.9)
+  end
+end
+
+local function draw_levelup_overlay()
+  local w, h = viewport()
+  local x0, y0, cw, ch, gap = levelup_layout()
+  local totalW = cw * 3 + gap * 2
+  -- Dim everything EXCEPT the three card rectangles: their top window stays clear so the
+  -- world-layer upgrade icon behind the card is shown at full brightness.
+  local dim = {0.015, 0.01, 0.03, 0.78}
+  ge.draw_rect(0, 0, w, y0, dim[1], dim[2], dim[3], dim[4])
+  ge.draw_rect(0, y0 + ch, w, h - y0 - ch, dim[1], dim[2], dim[3], dim[4])
+  if x0 > 0 then ge.draw_rect(0, y0, x0, ch, dim[1], dim[2], dim[3], dim[4]) end
+  local rightX = x0 + totalW
+  if rightX < w then ge.draw_rect(rightX, y0, w - rightX, ch, dim[1], dim[2], dim[3], dim[4]) end
+  ge.draw_rect(x0 + cw, y0, gap, ch, dim[1], dim[2], dim[3], dim[4])
+  ge.draw_rect(x0 + cw * 2 + gap, y0, gap, ch, dim[1], dim[2], dim[3], dim[4])
+
+  local title = S.cardSource == "chest" and "宝箱开启 · 选择一项秘宝" or "升级！选择一项强化"
+  ge.draw_text(title, (w - ge.text_width(title, 34)) * 0.5, 44, 34, 1.0, 0.86, 0.42, 1)
+  local sub = (S.pendingChoices or 0) > 1 and ("还有 " .. tostring((S.pendingChoices or 1) - 1) .. " 次选择") or "点击卡片或按 1 / 2 / 3 选择"
+  ge.draw_text(sub, (w - ge.text_width(sub, 17)) * 0.5, 92, 17, 0.72, 0.78, 0.95, 0.95)
+  local gold = {1.0, 0.84, 0.38}
+  for i, def in ipairs(S.cards or {}) do
+    local x = x0 + (i - 1) * (cw + gap)
+    local hov = mouse_over(x, y0, cw, ch)
+    draw_card_shell(x, y0, cw, ch, 128, hov, gold)
+    local lv = S.upgrades[def.id] or 0
+    ge.draw_text(string.format("%d", i), x + 14, y0 + 10, 20, 1.0, 0.84, 0.42, 1)
+    draw_sprite_screen(def.icon, x + cw * 0.5, y0 + 66, 1.38)
+    local nw = ge.text_width(def.name, 25)
+    ge.draw_text(def.name, x + (cw - nw) * 0.5, y0 + 146, 25, 1.0, 0.9, 0.55, 1)
+    local lvText = lv == 0 and "新强化" or ("当前 Lv." .. lv .. " → Lv." .. (lv + 1))
+    ge.draw_text(lvText, x + (cw - ge.text_width(lvText, 15)) * 0.5, y0 + 186, 15, 0.55, 0.88, 1.0, 1)
+    local lines = wrap_text(def.desc, 13)
+    local dy = y0 + 222
+    for _, ln in ipairs(lines) do
+      ge.draw_text(ln, x + (cw - ge.text_width(ln, 17)) * 0.5, dy, 17, 0.9, 0.9, 0.97, 1)
+      dy = dy + 25
+    end
+    local hint = "按 " .. i .. " 选择"
+    ge.draw_text(hint, x + (cw - ge.text_width(hint, 15)) * 0.5, y0 + ch - 32, 15, 0.62, 0.8, 0.95, 0.95)
+  end
+end
+
+local function draw_pause_overlay()
+  local w, h = viewport()
+  ge.draw_rect(0, 0, w, h, 0.015, 0.01, 0.03, 0.72)
+  local px, py, pw, ph = overlay_pause_layout()
+  draw_panel(px, py, pw, ph)
+  local title = "暂 停"
+  ge.draw_text(title, px + (pw - ge.text_width(title, 40)) * 0.5, py + 28, 40, 1.0, 0.86, 0.42, 1)
+  local sub = string.format("%s · 第 %d 层 · Lv.%d", S.p.className, S.floor, S.level)
+  ge.draw_text(sub, px + (pw - ge.text_width(sub, 18)) * 0.5, py + 92, 18, 0.75, 0.85, 1, 1)
+  local stat = string.format("击杀 %d   金币 %d   分数 %d", S.kills, S.coins, S.score)
+  ge.draw_text(stat, px + (pw - ge.text_width(stat, 17)) * 0.5, py + 132, 17, 1, 0.86, 0.45, 1)
+  local upgradeCount = 0
+  for _, def in ipairs(UPGRADES) do if (S.upgrades[def.id] or 0) > 0 then upgradeCount = upgradeCount + 1 end end
+  local upg = "已获得强化种类：" .. upgradeCount
+  ge.draw_text(upg, px + (pw - ge.text_width(upg, 16)) * 0.5, py + 164, 16, 0.78, 0.8, 0.94, 1)
+  local bx, bw, bh = px + 100, 320, 52
+  draw_button(bx, py + 228, bw, bh, "继续冒险", true)
+  draw_button(bx, py + 294, bw, bh, "重新开始")
+  draw_button(bx, py + 360, bw, bh, "返回主菜单")
+  local tip = "P / Esc 继续"
+  ge.draw_text(tip, px + (pw - ge.text_width(tip, 15)) * 0.5, py + ph - 34, 15, 0.62, 0.64, 0.8, 0.9)
+end
+
+local function draw_result_overlay(victory)
+  local w, h = viewport()
+  ge.draw_rect(0, 0, w, h, 0.015, 0.01, 0.03, 0.76)
+  local px, py, pw, ph = overlay_result_layout()
+  draw_panel(px, py, pw, ph)
+  local title = victory and "地牢通关！" or "冒险失败"
+  local tc = victory and {1.0, 0.86, 0.4} or {1.0, 0.36, 0.42}
+  ge.draw_text(title, px + (pw - ge.text_width(title, 48)) * 0.5, py + 26, 48, tc[1], tc[2], tc[3], 1)
+  local sub = victory and "你击败了深渊领主，带着晶石走出了地牢" or ("止步于第 " .. S.floor .. " 层")
+  ge.draw_text(sub, px + (pw - ge.text_width(sub, 19)) * 0.5, py + 92, 19, 0.85, 0.88, 1, 1)
+  local rows = {
+    {"职业", S.p.className .. "  ·  Lv." .. S.level},
+    {"层数", string.format("第 %d / 5 层", S.floor)},
+    {"击杀", tostring(S.kills)},
+    {"金币", tostring(S.coins)},
+    {"最终得分", tostring(S.score) .. (S.difficulty == "hard" and "（困难）" or "")},
+    {"种子", tostring(S.seed)},
+  }
+  local ly = py + 132
+  for _, row in ipairs(rows) do
+    ge.draw_text(row[1], px + 132, ly, 18, 0.65, 0.68, 0.85, 1)
+    ge.draw_text(row[2], px + 286, ly, 18, 0.98, 0.96, 1, 1)
+    ly = ly + 30
+  end
+  local bw, bh = 320, 52
+  local bx = px + (pw - bw) * 0.5
+  local y1 = py + 330
+  local y2 = y1 + 68
+  draw_button(bx, y1, bw, bh, "再来一局", true)
+  if victory then
+    draw_button(bx, y2, bw, bh, "返回主菜单")
+  else
+    draw_button(bx, y2, bw, bh, "更换职业")
+    draw_button(bx, y2 + 68, bw, bh, "返回主菜单")
+  end
+  local hint = victory and "R 快速重开" or "R 快速重开 · 每次失败都会变得更强"
+  ge.draw_text(hint, px + (pw - ge.text_width(hint, 15)) * 0.5, py + ph - 34, 15, 0.62, 0.64, 0.8, 0.9)
+end
+
+local function draw_play()
+  local w, h = viewport()
+  draw_room()
+  draw_world_entities()
+  draw_hud()
+  if S.hurtFlash > 0 then
+    ge.draw_rect(0, 0, w, h, 0.95, 0.12, 0.18, 0.22 * S.hurtFlash)
+  end
+  if S.fade > 0 then
+    ge.draw_rect(0, 0, w, h, 0.01, 0.008, 0.02, clamp(S.fade, 0, 1))
+  end
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Lifecycle
+-- -------------------------------------------------------------------------------------------
+function OnAwake(self)
+  ensure_init()
+  if __PRShotSetup then __PRShotSetup() end
+  ge.log("[PIXEL CRYPT] ready (manual combat only, no auto-aim/auto-fire/demo)")
+end
+
+function OnStart(self)
+  ensure_init()
+end
+
+function OnUpdate(self, dt)
+  ensure_init()
+  if not dt or dt <= 0 or dt > 0.1 then dt = 1 / 60 end
+  S.frame = S.frame + 1
+  update_ui(dt)
+end
+
+function OnRender(self)
+  ensure_init()
+  if S.state == "title" then
+    draw_title()
+  elseif S.state == "help" then
+    draw_help()
+  elseif S.state == "class" then
+    draw_class_select()
+  elseif S.state == "playing" then
+    draw_play()
+  elseif S.state == "paused" then
+    draw_play()
+    draw_pause_overlay()
+  elseif S.state == "levelup" then
+    draw_play()
+    draw_levelup_overlay()
+  elseif S.state == "dead" then
+    draw_play()
+    draw_result_overlay(false)
+  elseif S.state == "victory" then
+    draw_play()
+    draw_result_overlay(true)
+  else
+    draw_title()
+  end
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Opt-in QA hooks (only active when PR_SHOT / PR_QA env vars are set; normal play unaffected).
+--  Used by the automated verification harness to snapshot states and exercise the real update
+--  loop with simulated player input; never runs automatically in a normal game session.
+-- -------------------------------------------------------------------------------------------
+function __PRShotSetup()
+  _G.PR_QA = {
+    state = function() return S end,
+    start_run = start_run,
+    enter_room = enter_room,
+    choose_card = choose_card,
+    enter_levelup = enter_levelup,
+    next_floor = next_floor,
+    step = function(dt) S.frame = S.frame + 1; update_ui(dt or (1 / 60)) end,
+    spawn_enemy = spawn_enemy,
+    rooms = function() return S.floorData and S.floorData.rooms or {} end,
+    key = key_of,
+    room_neighbor = room_neighbor,
+    travel_room = travel_room,
+    new_floor = new_floor,
+    make_player = make_player,
+  }
+  if not ge.getenv then return end
+  local shot = ge.getenv("PR_SHOT")
+  local qa = ge.getenv("PR_QA")
+  if shot == "" then shot = nil end
+  if qa == "" then qa = nil end
+  if not shot and not qa then return end
+  if shot == "help" then
+    S.state = "help"; S.prevState = "title"; return
+  elseif shot == "class" then
+    S.state = "class"; return
+  end
+  local combatRoom = nil
+  start_run(shot == "combat_pause" and "ranger" or (shot == "levelup" and "mage" or "knight"))
+  for _, r in pairs(S.floorData.rooms) do
+    if r.type == "combat" then combatRoom = r break end
+  end
+  if shot == "combat" or shot == "combat_pause" or shot == "levelup" or shot == "dead" or shot == "victory" then
+    if combatRoom then enter_room(combatRoom, "W") end
+    if shot == "combat" then
+      S.p.x, S.p.y = 0, 0
+      -- Seed the screenshot with a few real projectiles/particles so the frame shows combat VFX.
+      S.p.aim = 0.25
+      fire_bullet(0.25)
+      S.pbullets[#S.pbullets + 1] = {x=1.4, y=0.5, vx=0, vy=0, dmg=3, crit=true, pierce=0, aoe=0, life=9, r=0.13, ang=0.4, hit={}}
+      burst(1.8, -0.5, 10, {0.4, 0.9, 1.0}, 0.01, 0.1, 8.0)
+    elseif shot == "combat_pause" then
+      S.p.x, S.p.y = 0, 0
+      S.state = "paused"
+    elseif shot == "levelup" then
+      S.pendingChoices = 1
+      enter_levelup("xp")
+    elseif shot == "dead" then
+      S.floor = 3; S.level = 4; S.kills = 7; S.coins = 12; S.score = 430; S.runTime = 185
+      S.state = "dead"
+    elseif shot == "victory" then
+      S.floor = 5; S.level = 6; S.kills = 58; S.coins = 96; S.score = 3260; S.runTime = 612
+      S.state = "victory"
+    end
+  end
+end

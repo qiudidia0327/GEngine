@@ -72,7 +72,9 @@ GE_TEST(lua_editor, completion_from_lua_api_registry) {
     GE_CHECK_EQ(partial.replaceStart, 10);
     GE_CHECK_EQ(partial.replaceEnd, static_cast<int>(line.size()));
     GE_CHECK(HasItem(partial.items, "ge.log"));
-    GE_CHECK_EQ(static_cast<int>(partial.items.size()), 1);
+    GE_CHECK(HasItem(partial.items, "ge.load_scene"));
+    GE_CHECK(HasItem(partial.items, "ge.load_sprite"));
+    GE_CHECK_EQ(static_cast<int>(partial.items.size()), 3);
 
     const LuaCompletionResult keyApi = LuaCompletion::Compute("ge.is_key_", 10, false);
     GE_CHECK(keyApi.valid);

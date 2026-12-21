@@ -3,6 +3,7 @@
 #include "components/Component.h"
 #include "math/Math.h"
 
+#include <cstdint>
 #include <functional>
 
 class b2Body;
@@ -22,6 +23,10 @@ public:
     float density = 1.0f;
     float friction = 0.3f;
     float restitution = 0.0f;
+    // Collision filtering (Box2D filter bits): this collider belongs to `category` and only
+    // collides with colliders whose category intersects `mask`.
+    uint16_t category = 0x0001;
+    uint16_t mask = 0xFFFF;
 
     bool IsTrigger() const { return trigger; }
 

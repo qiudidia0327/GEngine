@@ -1,0 +1,16 @@
+{
+  "ui.menu.workspace": "工作区",
+  "ui.toolbar.more": "更多工作区",
+  "ui.placeholder.hint": "该工作区编辑器未安装或正在加载，请确认对应模块已启用。",
+  "ui.placeholder.sheet": "事件表工作区",
+  "ui.placeholder.animation": "动画编辑器",
+  "ui.placeholder.audio": "音效创作台",
+  "ui.placeholder.tilemap": "瓦片地图创作器",
+  "ui.welcome.quick_title": "创作工作台 · 快速进入",
+  "ui.welcome.quick_anim_desc": "关键帧、时间轴与精灵动画",
+  "ui.welcome.quick_audio_desc": "波形合成、包络与 WAV 导出",
+  "ui.welcome.quick_tilemap_desc": "图块笔刷、图层与碰撞",
+  "ui.reset_layout_confirm": "确定恢复默认停靠布局吗？当前自定义的面板布局将被重置。",
+  "ui.common.confirm": "确定",
+  "ui.common.cancel": "取消"
+}

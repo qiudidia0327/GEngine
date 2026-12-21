@@ -1,0 +1,64 @@
+{
+  "format_version": 1,
+  "name": "BoltPlayer",
+  "root": {
+    "name": "BoltPlayer",
+    "kind": "Node",
+    "uid": "c1000000-0000-4000-8000-000000000150",
+    "active": true,
+    "transform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.17,
+        0.17,
+        0.17
+      ]
+    },
+    "components": [
+      {
+        "type": "MeshComponent",
+        "mesh": "assets/models/sphere.obj",
+        "color": [
+          0.32,
+          0.95,
+          1,
+          1
+        ],
+        "visible": true
+      },
+      {
+        "type": "MaterialComponent",
+        "material": "",
+        "shader": "",
+        "albedoTint": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "tiling": [
+          1,
+          1
+        ],
+        "uvOffset": [
+          0,
+          0
+        ],
+        "metallic": 0.1,
+        "roughness": 0.2,
+        "emissive": 4,
+        "albedoTexture": ""
+      }
+    ],
+    "children": []
+  }
+}

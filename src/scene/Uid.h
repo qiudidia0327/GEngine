@@ -1,9 +1,14 @@
 #pragma once
 
+#include <cstdint>
 #include <ostream>
 #include <string>
 
 namespace ge {
+
+// Per-process entropy seed for Uid::Generate(): clock ticks, random_device, pid, address and a
+// call counter. Exposed so tests can verify successive seeds actually differ.
+uint64_t UidEntropySeed();
 
 // String UUID (RFC 4122 v4 shaped): "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".
 class Uid {

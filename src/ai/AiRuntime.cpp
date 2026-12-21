@@ -8,7 +8,39 @@
 #include "platform/Paths.h"
 #include "scene/Scene.h"
 
+#include <atomic>
+#include <chrono>
+#include <sstream>
+
 namespace ge::ai {
+
+namespace {
+
+std::string BuildInlinePrompt(const std::string& instruction, const InlineEditContext& ctx) {
+    std::ostringstream out;
+    out << "You are an inline code-edit assistant inside the GEngine editor.\n"
+           "Return ONLY the replacement source code for the target line/selection. "
+           "Do not explain, do not add markdown fences unless the language is not code.\n\n";
+    out << "File: " << (ctx.file.empty() ? "<untitled>" : ctx.file) << "\n";
+    out << "Language: " << (ctx.language.empty() ? "unknown" : ctx.language) << "\n";
+    out << "Target line (0-based): " << ctx.line << "\n";
+    if (!ctx.lineText.empty()) out << "Current line: " << ctx.lineText << "\n";
+    if (!ctx.selectionText.empty()) out << "Selected text:\n" << ctx.selectionText << "\n";
+    if (!ctx.beforeLines.empty()) out << "Lines before target:\n" << ctx.beforeLines << "\n";
+    if (!ctx.afterLines.empty()) out << "Lines after target:\n" << ctx.afterLines << "\n";
+    out << "\nUser instruction: " << instruction << "\n";
+    return out.str();
+}
+
+} // namespace
+
+struct AiRuntime::InlineJob {
+    std::thread thread;
+    std::atomic<bool> done{false};
+    std::atomic<bool> cancel{false};
+    InlineEditResult result;
+    InlineEditCallback callback;
+};
 
 AiRuntime::AiRuntime() = default;
 
@@ -52,6 +84,7 @@ bool AiRuntime::Initialize(Scene* scene, EditorFacade* facade, const std::string
     m_core.SetContextProvider([this]() { return BuildContextText(); });
 
     RebuildProvider();
+    m_mcpMonitor = std::make_unique<McpMonitor>();
     m_initialized = true;
     m_lastError.clear();
 
@@ -73,6 +106,12 @@ bool AiRuntime::Initialize(Scene* scene, EditorFacade* facade, const std::string
 }
 
 void AiRuntime::Shutdown() {
+    if (m_inlineJob) {
+        m_inlineJob->cancel.store(true);
+        if (m_inlineJob->thread.joinable()) m_inlineJob->thread.join();
+        m_inlineJob.reset();
+    }
+    m_mcpMonitor.reset();
     if (m_bridge) {
         m_bridge->Stop();
         m_bridge.reset();
@@ -98,6 +137,13 @@ void AiRuntime::Update() {
         joinTestThread = m_testState != AiConnectionTestState::Running && m_testThread.joinable();
     }
     if (joinTestThread) m_testThread.join();
+    if (m_inlineJob && m_inlineJob->done.load()) {
+        if (m_inlineJob->thread.joinable()) m_inlineJob->thread.join();
+        InlineEditCallback callback = std::move(m_inlineJob->callback);
+        InlineEditResult result = m_inlineJob->result;
+        m_inlineJob.reset();
+        if (callback) callback(result);
+    }
     AgentTurnResult result;
     if (m_core.PollTurn(result)) {
         if (!result.ok && !result.cancelled && !result.errorMessage.empty()) {
@@ -318,6 +364,71 @@ void AiRuntime::SendErrorToChat(const std::string& logLine) {
     const std::string message =
         "请解释下面这条引擎日志错误，并给出修复建议（如需修改脚本请使用提案）：\n" + logLine;
     (void)SendUserMessage(message);
+}
+
+bool AiRuntime::RequestInlineEdit(const std::string& instruction, const InlineEditContext& context,
+                                  InlineEditCallback callback) {
+    if (!m_initialized) {
+        m_lastError = "AI runtime not initialized";
+        return false;
+    }
+    if (m_inlineJob) {
+        m_lastError = "inline edit already running";
+        return false;
+    }
+    std::shared_ptr<AIProvider> provider = m_core.Provider();
+    if (!provider) provider = m_mock;
+    if (!provider) {
+        m_lastError = "no AI provider configured";
+        return false;
+    }
+
+    AiChatRequest request;
+    AiChatMessage systemMessage;
+    systemMessage.role = AiRole::System;
+    systemMessage.content =
+        "You are an inline code-edit assistant. Return only the replacement source code.";
+    AiChatMessage userMessage;
+    userMessage.role = AiRole::User;
+    userMessage.content = BuildInlinePrompt(instruction, context);
+    request.messages = {systemMessage, userMessage};
+
+    auto job = std::make_unique<InlineJob>();
+    job->callback = std::move(callback);
+    InlineJob* jobPtr = job.get();
+    job->thread = std::thread([provider, request, jobPtr]() {
+        AiChatResponse response = provider->Chat(request, &jobPtr->cancel);
+        if (jobPtr->cancel.load()) {
+            jobPtr->result.cancelled = true;
+            jobPtr->result.ok = false;
+            jobPtr->result.errorMessage = "cancelled";
+        } else if (response.ok) {
+            jobPtr->result.ok = true;
+            jobPtr->result.reply = response.content;
+        } else {
+            jobPtr->result.ok = false;
+            jobPtr->result.errorMessage =
+                response.errorMessage.empty() ? "inline AI request failed" : response.errorMessage;
+        }
+        jobPtr->done.store(true);
+    });
+    m_inlineJob = std::move(job);
+    m_audit.Log("inline_edit_request", {{"file", context.file}, {"chars", instruction.size()}});
+    return true;
+}
+
+void AiRuntime::CancelInlineEdit() {
+    if (m_inlineJob) m_inlineJob->cancel.store(true);
+}
+
+bool AiRuntime::IsInlineEditRunning() const { return m_inlineJob != nullptr; }
+
+void AiRuntime::EnqueueInlineMockReply(const std::string& reply) {
+    if (m_mock) {
+        if (auto mock = std::dynamic_pointer_cast<MockProvider>(m_mock)) {
+            mock->EnqueueText(reply);
+        }
+    }
 }
 
 } // namespace ge::ai

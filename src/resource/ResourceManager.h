@@ -167,6 +167,7 @@ ResourceType ResourceManager::TypeOf() {
     if constexpr (std::is_same_v<T, TextureData>) return ResourceType::Texture;
     else if constexpr (std::is_same_v<T, MeshData>) return ResourceType::Mesh;
     else if constexpr (std::is_same_v<T, AudioData>) return ResourceType::Audio;
+    else if constexpr (std::is_same_v<T, FontData>) return ResourceType::Font;
     else return ResourceType::Unknown;
 }
 

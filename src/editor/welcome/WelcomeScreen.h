@@ -21,4 +21,14 @@ void RememberRecentProject(const std::string& projectDir);
 // when the user enters the editor (or opens another project through ctx.openProject).
 void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome);
 
+// ---- personalization: welcome tagline typewriter (persisted in user_settings.json) ----
+struct WelcomeTypewriterSettings {
+    bool enabled = true;
+    float speed = 1.0f; // 0.5 = slow .. 2.0 = fast
+};
+WelcomeTypewriterSettings GetWelcomeTypewriterSettings();
+void SetWelcomeTypewriterSettings(bool enabled, float speed);
+// Restarts the tagline typewriter from its first character (call when re-entering the hub).
+void ResetWelcomeTypewriter();
+
 } // namespace ge::editor

@@ -2,8 +2,14 @@
 
 #include "blueprint/BlueprintLuaInterop.h"
 #include "blueprint/BlueprintVM.h"
+#include "audio/AudioSystem.h"
 #include "core/ErrorCode.h"
 #include "log/Logger.h"
+#include "platform/Input.h"
+#include "resource/ResourceManager.h"
+#include "scene/Node.h"
+#include "scene/Prefab.h"
+#include "scene/Scene.h"
 #include "scripting/LuaVM.h"
 
 #include <cmath>
@@ -62,11 +68,29 @@ BlueprintNodeDef MakePureDef(const char* type, const char* category, const char*
     return def;
 }
 
+// The running scene behind the active LuaVM (gameplay blueprint nodes operate on it).
+Scene* ActiveBlueprintScene() {
+    LuaVM* vm = BlueprintLuaRuntime::Get().ActiveVM();
+    return vm != nullptr ? vm->GetScene() : nullptr;
+}
+
+Node* FindBlueprintSceneNode(const std::string& nodeName) {
+    Scene* scene = ActiveBlueprintScene();
+    if (scene == nullptr || nodeName.empty()) return nullptr;
+    return scene->FindNodeByName(nodeName);
+}
+
 } // namespace
 
 void RegisterBuiltinBlueprintNodes(BlueprintNodeRegistry& reg) {
     // ---- flow ----
     reg.Register(MakeExecDef("flow.start", "flow", "Start", "Entry point of the blueprint event flow.",
+                             {}, {Out("then", PinType::Exec)},
+                             [](BlueprintExecContext&, BlueprintNode&) {}));
+
+    // Per-frame event entry (fires its "then" pin on every BlueprintVM::Update tick).
+    reg.Register(MakeExecDef("flow.update", "flow", "Update (Every Frame)",
+                             "Fires every frame; use it for movement, input and timers.",
                              {}, {Out("then", PinType::Exec)},
                              [](BlueprintExecContext&, BlueprintNode&) {}));
 
@@ -315,6 +339,260 @@ void RegisterBuiltinBlueprintNodes(BlueprintNodeRegistry& reg) {
             setOutput("error", BlueprintValue::String(ok ? std::string() : error));
             ctx.Continue(node, "then");
         }));
+
+    // ---- extra math (unary + modulo) ----
+    auto unaryMath = [&reg](const char* type, const char* title, const char* description,
+                            double (*fn)(double)) {
+        reg.Register(MakePureDef(type, "math", title, description,
+                                 {In("a", PinType::Float, BlueprintValue::Float(0.0))},
+                                 {Out("result", PinType::Float)},
+                                 [fn](BlueprintExecContext& ctx, BlueprintNode& node,
+                                      const std::string&) {
+                                     return BlueprintValue::Float(fn(ctx.GetInput(node, "a").AsFloat()));
+                                 }));
+    };
+    unaryMath("math.sin", "Sine", "sin(a) in radians", [](double a) { return std::sin(a); });
+    unaryMath("math.cos", "Cosine", "cos(a) in radians", [](double a) { return std::cos(a); });
+    unaryMath("math.sqrt", "Square Root", "sqrt(a); returns 0 for negative input",
+              [](double a) { return a < 0.0 ? 0.0 : std::sqrt(a); });
+    unaryMath("math.abs", "Absolute", "|a|", [](double a) { return std::fabs(a); });
+    reg.Register(MakePureDef(
+        "math.mod", "math", "Modulo", "Floating point remainder a mod b (0 when b == 0).",
+        {In("a", PinType::Float, BlueprintValue::Float(0.0)),
+         In("b", PinType::Float, BlueprintValue::Float(1.0))},
+        {Out("result", PinType::Float)},
+        [](BlueprintExecContext& ctx, BlueprintNode& node, const std::string&) {
+            const double b = ctx.GetInput(node, "b").AsFloat();
+            if (std::fabs(b) < 1e-12) {
+                GE_WARN("blueprint", ErrorCode::InvalidArgument, "math.mod with zero divisor");
+                return BlueprintValue::Float(0.0);
+            }
+            return BlueprintValue::Float(std::fmod(ctx.GetInput(node, "a").AsFloat(), b));
+        }));
+    reg.Register(MakePureDef(
+        "math.clamp", "math", "Clamp", "Clamps value into [min, max].",
+        {In("value", PinType::Float, BlueprintValue::Float(0.0)),
+         In("min", PinType::Float, BlueprintValue::Float(0.0)),
+         In("max", PinType::Float, BlueprintValue::Float(1.0))},
+        {Out("result", PinType::Float)},
+        [](BlueprintExecContext& ctx, BlueprintNode& node, const std::string&) {
+            double lo = ctx.GetInput(node, "min").AsFloat();
+            double hi = ctx.GetInput(node, "max").AsFloat();
+            if (lo > hi) std::swap(lo, hi);
+            const double v = ctx.GetInput(node, "value").AsFloat();
+            return BlueprintValue::Float(v < lo ? lo : (v > hi ? hi : v));
+        }));
+
+    // ---- vec2 helpers (pack / unpack vectors for scene nodes) ----
+    reg.Register(MakePureDef(
+        "vec2.make", "math", "Make Vec2", "Builds a 2D vector from x and y.",
+        {In("x", PinType::Float, BlueprintValue::Float(0.0)),
+         In("y", PinType::Float, BlueprintValue::Float(0.0))},
+        {Out("value", PinType::Vec2)},
+        [](BlueprintExecContext& ctx, BlueprintNode& node, const std::string&) {
+            return BlueprintValue::Vec2Value(Vec2{
+                static_cast<float>(ctx.GetInput(node, "x").AsFloat()),
+                static_cast<float>(ctx.GetInput(node, "y").AsFloat())});
+        }));
+    reg.Register(MakePureDef(
+        "vec2.x", "math", "Vec2 X", "X component of a 2D vector.",
+        {In("p", PinType::Vec2, BlueprintValue::Vec2Value(Vec2{0.0f, 0.0f}))},
+        {Out("result", PinType::Float)},
+        [](BlueprintExecContext& ctx, BlueprintNode& node, const std::string&) {
+            return BlueprintValue::Float(ctx.GetInput(node, "p").vec2Value.x);
+        }));
+    reg.Register(MakePureDef(
+        "vec2.y", "math", "Vec2 Y", "Y component of a 2D vector.",
+        {In("p", PinType::Vec2, BlueprintValue::Vec2Value(Vec2{0.0f, 0.0f}))},
+        {Out("result", PinType::Float)},
+        [](BlueprintExecContext& ctx, BlueprintNode& node, const std::string&) {
+            return BlueprintValue::Float(ctx.GetInput(node, "p").vec2Value.y);
+        }));
+
+    // ---- gameplay helpers: they reach the running scene/input/audio through the active LuaVM ----
+    // ---- input ----
+    reg.Register(MakePureDef(
+        "input.key_down", "input", "Key Down", "Whether a keyboard key is currently held (\"A\", \"Space\", \"Left\"...).",
+        {In("key", PinType::String, BlueprintValue::String(""))},
+        {Out("result", PinType::Bool)},
+        [](BlueprintExecContext& ctx, BlueprintNode& node, const std::string&) {
+            const Key key = Input::KeyFromName(ctx.GetInput(node, "key").AsString());
+            return BlueprintValue::Bool(key != Key::Unknown && Input::Get().KeyDown(key));
+        }));
+    reg.Register(MakePureDef(
+        "input.key_pressed", "input", "Key Pressed", "Whether a keyboard key was pressed this frame.",
+        {In("key", PinType::String, BlueprintValue::String(""))},
+        {Out("result", PinType::Bool)},
+        [](BlueprintExecContext& ctx, BlueprintNode& node, const std::string&) {
+            const Key key = Input::KeyFromName(ctx.GetInput(node, "key").AsString());
+            return BlueprintValue::Bool(key != Key::Unknown && Input::Get().KeyPressed(key));
+        }));
+    reg.Register(MakePureDef(
+        "input.mouse_down", "input", "Mouse Down", "Whether a mouse button is held (\"left\"/\"right\"/\"middle\").",
+        {In("button", PinType::String, BlueprintValue::String("left"))},
+        {Out("result", PinType::Bool)},
+        [](BlueprintExecContext& ctx, BlueprintNode& node, const std::string&) {
+            const MouseButton button =
+                Input::MouseButtonFromName(ctx.GetInput(node, "button").AsString());
+            return BlueprintValue::Bool(Input::Get().MouseDown(button));
+        }));
+
+    // ---- scene / node gameplay nodes ----
+    reg.Register(MakePureDef(
+        "scene.get_position", "scene", "Get Node Position", "World position (x, y) of a node found by name.",
+        {In("node", PinType::String, BlueprintValue::String(""))},
+        {Out("position", PinType::Vec2)},
+        [](BlueprintExecContext& ctx, BlueprintNode& node, const std::string&) {
+            Node* target = FindBlueprintSceneNode(ctx.GetInput(node, "node").AsString());
+            if (target == nullptr) return BlueprintValue::Vec2Value(Vec2{0.0f, 0.0f});
+            const Vec3 p = target->WorldPosition();
+            return BlueprintValue::Vec2Value(Vec2{p.x, p.y});
+        }));
+    reg.Register(MakeExecDef(
+        "scene.set_position", "scene", "Set Node Position", "Moves a node (found by name) to (x, y).",
+        {In("node", PinType::String, BlueprintValue::String("")),
+         In("position", PinType::Vec2, BlueprintValue::Vec2Value(Vec2{0.0f, 0.0f}))},
+        {Out("then", PinType::Exec)},
+        [](BlueprintExecContext& ctx, BlueprintNode& node) {
+            const std::string nodeName = ctx.GetInput(node, "node").AsString();
+            Node* target = FindBlueprintSceneNode(nodeName);
+            if (target == nullptr) {
+                GE_WARNF("blueprint", ErrorCode::NodeNotFound,
+                         "scene.set_position: node '%s' not found", nodeName.c_str());
+            } else {
+                const Vec2 p = ctx.GetInput(node, "position").vec2Value;
+                Vec3 pos = target->Position();
+                pos.x = p.x;
+                pos.y = p.y;
+                target->SetPosition(pos);
+            }
+            ctx.Continue(node, "then");
+        }));
+    reg.Register(MakeExecDef(
+        "scene.set_active", "scene", "Set Node Active", "Activates or deactivates a node (found by name).",
+        {In("node", PinType::String, BlueprintValue::String("")),
+         In("active", PinType::Bool, BlueprintValue::Bool(true))},
+        {Out("then", PinType::Exec)},
+        [](BlueprintExecContext& ctx, BlueprintNode& node) {
+            const std::string nodeName = ctx.GetInput(node, "node").AsString();
+            Node* target = FindBlueprintSceneNode(nodeName);
+            if (target == nullptr) {
+                GE_WARNF("blueprint", ErrorCode::NodeNotFound,
+                         "scene.set_active: node '%s' not found", nodeName.c_str());
+            } else {
+                target->SetActive(ctx.GetInput(node, "active").AsBool());
+            }
+            ctx.Continue(node, "then");
+        }));
+    reg.Register(MakeExecDef(
+        "scene.translate_node", "scene", "Move Node By",
+        "Moves a node (found by name) by an (dx, dy) offset — handy with input.key_down.",
+        {In("node", PinType::String, BlueprintValue::String("")),
+         In("dx", PinType::Float, BlueprintValue::Float(0.0)),
+         In("dy", PinType::Float, BlueprintValue::Float(0.0))},
+        {Out("then", PinType::Exec)},
+        [](BlueprintExecContext& ctx, BlueprintNode& node) {
+            const std::string nodeName = ctx.GetInput(node, "node").AsString();
+            Node* target = FindBlueprintSceneNode(nodeName);
+            if (target == nullptr) {
+                GE_WARNF("blueprint", ErrorCode::NodeNotFound,
+                         "scene.translate_node: node '%s' not found", nodeName.c_str());
+            } else {
+                Vec3 pos = target->Position();
+                pos.x += static_cast<float>(ctx.GetInput(node, "dx").AsFloat());
+                pos.y += static_cast<float>(ctx.GetInput(node, "dy").AsFloat());
+                target->SetPosition(pos);
+            }
+            ctx.Continue(node, "then");
+        }));
+    reg.Register(MakePureDef(
+        "scene.is_active", "scene", "Is Node Active", "Whether a node (found by name) is active in the hierarchy.",
+        {In("node", PinType::String, BlueprintValue::String(""))},
+        {Out("result", PinType::Bool)},
+        [](BlueprintExecContext& ctx, BlueprintNode& node, const std::string&) {
+            Node* target = FindBlueprintSceneNode(ctx.GetInput(node, "node").AsString());
+            return BlueprintValue::Bool(target != nullptr && target->IsActiveInHierarchy());
+        }));
+    reg.Register(MakeExecDef(
+        "scene.instantiate", "scene", "Spawn Prefab", "Instantiates a .geprefab into the running scene at (x, y).",
+        {In("prefab", PinType::String, BlueprintValue::String("")),
+         In("position", PinType::Vec2, BlueprintValue::Vec2Value(Vec2{0.0f, 0.0f}))},
+        {Out("then", PinType::Exec), Out("spawned", PinType::String, BlueprintValue::String(""))},
+        [](BlueprintExecContext& ctx, BlueprintNode& node) {
+            const std::string prefabPath = ctx.GetInput(node, "prefab").AsString();
+            std::string spawnedName;
+            Scene* scene = ActiveBlueprintScene();
+            if (scene == nullptr || scene->Root() == nullptr) {
+                GE_WARN("blueprint", ErrorCode::PrefabParseFailed,
+                        "scene.instantiate: no active scene");
+            } else if (!prefabPath.empty()) {
+                ErrorCode err = ErrorCode::Ok;
+                Node* spawned = Prefab::Instantiate(*scene, prefabPath, scene->Root(), "", &err);
+                if (spawned == nullptr) {
+                    GE_WARNF("blueprint", ErrorCode::PrefabParseFailed,
+                             "scene.instantiate: failed to spawn '%s' (code %d)", prefabPath.c_str(),
+                             ToInt(err));
+                } else {
+                    const Vec2 p = ctx.GetInput(node, "position").vec2Value;
+                    Vec3 pos = spawned->Position();
+                    pos.x = p.x;
+                    pos.y = p.y;
+                    spawned->SetPosition(pos);
+                    spawnedName = spawned->Name();
+                }
+            }
+            if (BlueprintPin* pin = node.FindOutput("spawned")) {
+                pin->value = BlueprintValue::String(spawnedName);
+            }
+            ctx.Continue(node, "then");
+        }));
+
+    // ---- audio ----
+    reg.Register(MakeExecDef(
+        "audio.play", "audio", "Play Sound", "Plays an audio asset (.wav/.ogg); the handle can be passed to audio.stop.",
+        {In("path", PinType::String, BlueprintValue::String("")),
+         In("loop", PinType::Bool, BlueprintValue::Bool(false)),
+         In("volume", PinType::Float, BlueprintValue::Float(1.0))},
+        {Out("then", PinType::Exec), Out("handle", PinType::Int, BlueprintValue::Int(0))},
+        [](BlueprintExecContext& ctx, BlueprintNode& node) {
+            int64_t handle = 0;
+            const std::string path = ctx.GetInput(node, "path").AsString();
+            AudioSystem& audio = AudioSystem::Get();
+            if (!audio.IsInitialized()) {
+                GE_WARN("blueprint", ErrorCode::AudioInitFailed,
+                        "audio.play: AudioSystem is not initialized");
+            } else if (!path.empty()) {
+                ResourceHandle<AudioData> clip = ResourceManager::Get().Load<AudioData>(path);
+                if (clip.IsValid()) {
+                    handle = static_cast<int64_t>(audio.PlayShared(
+                        path, *clip.Get(), ctx.GetInput(node, "loop").AsBool(),
+                        static_cast<float>(ctx.GetInput(node, "volume").AsFloat())));
+                } else {
+                    GE_WARNF("blueprint", ErrorCode::ResourceNotFound,
+                             "audio.play: could not load '%s'", path.c_str());
+                }
+            }
+            if (BlueprintPin* pin = node.FindOutput("handle")) {
+                pin->value = BlueprintValue::Int(handle);
+            }
+            ctx.Continue(node, "then");
+        }));
+    reg.Register(MakeExecDef(
+        "audio.stop", "audio", "Stop Sound", "Stops a playing sound by handle.",
+        {In("handle", PinType::Int, BlueprintValue::Int(0))}, {Out("then", PinType::Exec)},
+        [](BlueprintExecContext& ctx, BlueprintNode& node) {
+            const int64_t handle = ctx.GetInput(node, "handle").AsInt();
+            if (handle > 0) AudioSystem::Get().Stop(static_cast<uint64_t>(handle));
+            ctx.Continue(node, "then");
+        }));
+
+    // ---- time ----
+    reg.Register(MakePureDef("time.elapsed", "time", "Elapsed Time",
+                             "Seconds elapsed in the blueprint VM since it started ticking.",
+                             {}, {Out("seconds", PinType::Float)},
+                             [](BlueprintExecContext& ctx, BlueprintNode&, const std::string&) {
+                                 return BlueprintValue::Float(ctx.VM().Time());
+                             }));
 }
 
 } // namespace ge

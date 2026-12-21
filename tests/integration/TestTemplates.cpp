@@ -54,6 +54,7 @@ struct ProjectRootGuard {
 GE_TEST(templates, list_and_create_projects_from_templates) {
     const std::vector<ProjectTemplateInfo> templates = ProjectTemplate::ListTemplates();
     GE_CHECK_GE(templates.size(), static_cast<size_t>(2));
+    GE_CHECK_EQ(templates.front().id, std::string("blank"));
     bool hasPlatformer = false;
     bool hasFps = false;
     for (const auto& t : templates) {
@@ -150,6 +151,16 @@ GE_TEST(templates, list_and_create_projects_from_templates) {
     GE_CHECK(fs::Exists(fs::JoinPath(f.projectDir, "assets/scripts/fps_controller.gelua")));
     GE_CHECK(fs::Exists(fs::JoinPath(f.projectDir, "assets/models/cube.obj")));
     GE_CHECK(fs::Exists(fs::JoinPath(f.projectDir, "assets/models/sphere.obj")));
+
+    // ---- create a clean blank project without gameplay assets ----
+    TemplateCreateResult b = ProjectTemplate::CreateProject(
+        "blank", "Blank Project", fs::JoinPath(rootDir, "blank"));
+    GE_CHECK_MSG(b.ok, b.message.c_str());
+    GE_CHECK_EQ(b.projectName, std::string("Blank Project"));
+    GE_CHECK_EQ(b.startScene, std::string("assets/scenes/main.gescene"));
+    GE_CHECK(fs::Exists(fs::JoinPath(b.projectDir, "assets/scenes/main.gescene")));
+    GE_CHECK_FALSE(fs::Exists(fs::JoinPath(b.projectDir, "assets/scripts")));
+    GE_CHECK_FALSE(fs::Exists(fs::JoinPath(b.projectDir, "assets/prefabs")));
     fs::RemoveDirectoryRecursive(rootDir);
 }
 

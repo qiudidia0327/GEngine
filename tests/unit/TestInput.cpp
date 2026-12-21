@@ -63,3 +63,18 @@ GE_TEST(input, mouse_and_text) {
     GE_CHECK(in.TextInput().empty());
     in.Reset();
 }
+
+GE_TEST(input, key_names_cover_punctuation) {
+    GE_CHECK(Input::KeyFromName("leftbracket") == Key::LeftBracket);
+    GE_CHECK(Input::KeyFromName("[") == Key::LeftBracket);
+    GE_CHECK(Input::KeyFromName("RightBracket") == Key::RightBracket);
+    GE_CHECK(Input::KeyFromName("]") == Key::RightBracket);
+    GE_CHECK(Input::KeyFromName("backslash") == Key::Backslash);
+    GE_CHECK(Input::KeyFromName("semicolon") == Key::Semicolon);
+    GE_CHECK(Input::KeyFromName(";") == Key::Semicolon);
+    GE_CHECK(Input::KeyFromName("apostrophe") == Key::Apostrophe);
+    GE_CHECK(Input::KeyFromName("grave") == Key::Grave);
+    GE_CHECK(Input::KeyFromName("`") == Key::Grave);
+    GE_CHECK(Input::KeyFromName("f12") == Key::F12);
+    GE_CHECK(Input::KeyFromName("nope") == Key::Unknown);
+}

@@ -3,6 +3,8 @@
 #include "core/IModule.h"
 #include "scene/Scene.h"
 
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -10,6 +12,7 @@ namespace ge {
 
 class Application;
 class SceneRenderer;
+class SpriteBatchRenderer;
 
 // Engine module that owns the active scene and drives physics, scripting hooks, audio update
 // and scene lifecycle in sync with the Application main loop.
@@ -39,6 +42,20 @@ public:
     bool IsSimulationPaused() const { return m_simPaused; }
     // Stops simulation, clears the scene and reloads the scene file (editor Stop button).
     void ResetScene();
+    // Replaces the active scene with the given scene file (relative paths resolve against the
+    // project root). Increments SceneGeneration() so scripting can restart its scene state.
+    bool LoadSceneFile(const std::string& scenePath);
+    // Deferred scene switch (safe to call from inside a Lua callback): the load is applied at
+    // the start of the next SceneModule::OnUpdate. Returns false if the file cannot be found.
+    bool RequestSceneLoad(const std::string& scenePath);
+    // Bumped whenever the active scene is replaced/reloaded (SetScene/ResetScene/OpenProject/
+    // LoadSceneFile).
+    uint64_t SceneGeneration() const { return m_sceneGeneration; }
+    // Runs inside SceneModule::OnRender before the queued world/HUD draw lists are flushed.
+    // ScriptModule installs the Lua OnRender pass here so script draw calls are submitted and
+    // rendered in the same frame (instead of one frame late as a later module's OnRender would).
+    void SetPreRenderHook(std::function<void(Scene&)> hook) { m_preRenderHook = std::move(hook); }
+
     // Switches the active project in-process: sets ProjectRoot, re-initializes resources and
     // loads the project's start scene (project.geproj) into the existing Scene instance.
     bool OpenProject(const std::string& projectDir);
@@ -53,6 +70,10 @@ private:
     Application* m_app = nullptr;
     bool m_runtimeRender = false;
     std::unique_ptr<SceneRenderer> m_sceneRenderer;
+    std::unique_ptr<SpriteBatchRenderer> m_spriteBatch;
+    std::string m_pendingScenePath;
+    std::function<void(Scene&)> m_preRenderHook;
+    uint64_t m_sceneGeneration = 0;
 };
 
 // Registers the standard engine modules (SceneModule) on an Application.

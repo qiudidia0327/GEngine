@@ -59,6 +59,12 @@ public:
     // ---- prefabs (stage 13) ----
     // Instantiates a .geprefab under `parent` (default: root) as one undoable command.
     Node* InstantiatePrefab(const std::string& path, Node* parent = nullptr);
+    // Loads a .gescene file and adds its root subtree as one undoable child node under `parent`
+    // (fresh Uids, named after the scene file). Returns the created node.
+    Node* InstantiateSceneFile(const std::string& path, Node* parent = nullptr);
+    // Duplicates every selected non-root node (fresh Uids, unique child names, small offset).
+    // Each duplicate is an undoable Add Node command; the copies become the new selection.
+    std::vector<Node*> DuplicateSelected();
     // Reloads the prefab source, applies template changes, keeps overrides; undoable.
     bool SyncPrefabInstance(Node* instanceRoot);
     bool DisconnectPrefabInstance(Node* instanceRoot);

@@ -42,6 +42,10 @@ static fs_std::path ToPath(const std::string& p) {
     return fs_std::u8path(p);
 }
 
+std::filesystem::path ToNativePath(const std::string& p) {
+    return ToPath(p);
+}
+
 static std::string FromPath(const fs_std::path& p) {
     return p.generic_u8string();
 }

@@ -422,7 +422,9 @@ bool ShaderDefinition::ParseFromString(const std::string& text, ShaderDefinition
     }
 
     ShaderDefinition def;
-    def.name = doc.value("name", std::string("shader"));
+    def.name = (doc.contains("name") && doc["name"].is_string())
+                   ? doc["name"].get<std::string>()
+                   : std::string("shader");
     if (!doc.contains("vertex") || !doc["vertex"].is_string() || !doc.contains("fragment") ||
         !doc["fragment"].is_string()) {
         GE_ERROR("shader", ErrorCode::ShaderParseFailed,
@@ -436,20 +438,28 @@ bool ShaderDefinition::ParseFromString(const std::string& text, ShaderDefinition
         for (const auto& pj : doc["params"]) {
             if (!pj.is_object()) continue;
             ShaderParamDef param;
-            param.name = pj.value("name", std::string());
+            if (pj.contains("name") && pj["name"].is_string()) {
+                param.name = pj["name"].get<std::string>();
+            }
             if (param.name.empty()) {
                 GE_WARN("shader", ErrorCode::ShaderParseFailed, "Skipping shader param without name");
                 continue;
             }
+            std::string typeName = "float";
+            if (pj.contains("type") && pj["type"].is_string()) {
+                typeName = pj["type"].get<std::string>();
+            }
             bool typeOk = false;
-            param.type = ShaderParamTypeFromName(pj.value("type", std::string("float")), &typeOk);
+            param.type = ShaderParamTypeFromName(typeName, &typeOk);
             if (!typeOk) {
                 GE_WARNF("shader", ErrorCode::ShaderParseFailed,
-                         "Unknown shader param type '%s' for '%s'; using float",
-                         pj.value("type", std::string()).c_str(), param.name.c_str());
+                         "Unknown shader param type '%s' for '%s'; using float", typeName.c_str(),
+                         param.name.c_str());
             }
             param.defaultValue = pj.contains("default") ? pj["default"] : json(0.0);
-            param.description = pj.value("description", std::string());
+            if (pj.contains("description") && pj["description"].is_string()) {
+                param.description = pj["description"].get<std::string>();
+            }
             def.params.push_back(std::move(param));
         }
     }

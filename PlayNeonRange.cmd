@@ -15,7 +15,7 @@ if not exist "build_agent\bin\libstdc++-6.dll" (
   if exist ".toolchain\mingw64\bin\libwinpthread-1.dll" copy /y ".toolchain\mingw64\bin\libwinpthread-1.dll" "build_agent\bin\" >nul
 )
 echo Launching Neon Range 3D FPS...
-echo Controls: WASD move, arrow keys look, Space / Left click shoot, R reset targets, Esc quit.
+echo Controls: click to lock mouse, WASD move, Shift sprint, Mouse/Arrows look, LMB/Space fire, R restart, Esc release (Esc again quits).
 "build_agent\bin\GERuntime.exe" --no-agent --project "%~dp0templates\fps_target"
 set RC=%ERRORLEVEL%
 if not "%RC%"=="0" (

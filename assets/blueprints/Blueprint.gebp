@@ -1,0 +1,27 @@
+{
+  "format_version": 1,
+  "links": [],
+  "name": "Blueprint",
+  "nodes": [
+    {
+      "id": "n1",
+      "inputs": {},
+      "type": "flow.start",
+      "x": -16.666671752929688,
+      "y": 190.0
+    },
+    {
+      "id": "n2",
+      "inputs": {
+        "message": {
+          "type": "String",
+          "value": ""
+        }
+      },
+      "type": "debug.log",
+      "x": 128.0,
+      "y": 144.0
+    }
+  ],
+  "variables": []
+}

@@ -5,10 +5,23 @@
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
 
+#include <algorithm>
+#include <cctype>
+#include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <set>
 #include <string>
 #include <vector>
+
+// Build-time generated glyph set (scripts/collect_font_glyphs.py scans
+// src/, assets/i18n/ and templates/ for every character that may be shown).
+// The header is optional so a plain CMake configure without the generator
+// still compiles (the runtime common + i18n sets remain as a fallback).
+#if __has_include("font_glyphs_generated.h")
+#include "font_glyphs_generated.h"
+#define GE_HAS_GENERATED_GLYPHS 1
+#endif
 
 namespace ge::editor::theme {
 
@@ -18,6 +31,12 @@ ImVec4 Hex(unsigned int rgb, float alpha = 1.0f) {
                   static_cast<float>((rgb >> 8) & 0xFF) / 255.0f,
                   static_cast<float>(rgb & 0xFF) / 255.0f, alpha);
 }
+
+ImVec4 MixRgb(const ImVec4& a, const ImVec4& b, float t) {
+    return ImVec4(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, 1.0f);
+}
+
+ImVec4 WithAlpha(const ImVec4& c, float a) { return ImVec4(c.x, c.y, c.z, a); }
 
 void AddUtf8Codepoints(const std::string& text, std::set<unsigned int>& out) {
     size_t i = 0;
@@ -84,6 +103,16 @@ const ImWchar* UiGlyphRanges() {
         "分辨率游戏引擎难点消失工程管理器欢迎启动最近工程模板创建打开返回"
         "网格视图选择移动旋转缩放播放暂停停止运行错误警告信息成功状态",
         cps);
+#ifdef GE_HAS_GENERATED_GLYPHS
+    // Every literal / i18n value / template metadata scanned at build time,
+    // including rare characters (e.g. template descriptions) absent from the
+    // 2500-character common table. ImWchar is 16-bit in this build, so skip
+    // extension-B codepoints (>0xFFFF) which cannot be encoded.
+    for (std::size_t i = 0; i < ge::editor::font_glyphs::kCodepointCount; ++i) {
+        const unsigned int cp = ge::editor::font_glyphs::kCodepoints[i];
+        if (cp >= 0x20 && cp <= 0xFFFFu) cps.insert(cp);
+    }
+#endif
     ranges.clear();
     auto it = cps.begin();
     while (it != cps.end()) {
@@ -102,70 +131,159 @@ const ImWchar* UiGlyphRanges() {
 }
 
 ImFont* g_titleFont = nullptr;
+bool g_lightTheme = false;
+bool g_accentOverride = false;
+ImVec4 g_accentRgb(0.306f, 0.533f, 0.780f, 1.0f);
 } // namespace
 
-ImVec4 GodotTheme::BaseColor() { return Hex(0x1b2027); }
-ImVec4 GodotTheme::PanelColor() { return Hex(0x232a33); }
-ImVec4 GodotTheme::PanelHeaderColor() { return Hex(0x2a323d); }
-ImVec4 GodotTheme::AccentColor() { return Hex(0x4e88c7); }
-ImVec4 GodotTheme::AccentHover() { return Hex(0x5e97d6); }
-ImVec4 GodotTheme::AccentActive() { return Hex(0x3f76b3); }
-ImVec4 GodotTheme::TextColor() { return Hex(0xd5dde8); }
-ImVec4 GodotTheme::TextDimColor() { return Hex(0x8c98a9); }
-ImVec4 GodotTheme::BorderColor() { return Hex(0x12161c); }
-ImVec4 GodotTheme::SuccessColor() { return Hex(0x6fbf73); }
-ImVec4 GodotTheme::WarnColor() { return Hex(0xe0b04a); }
-ImVec4 GodotTheme::ErrorColor() { return Hex(0xe06c75); }
-ImVec4 GodotTheme::SelectionColor() { return Hex(0x4e88c7, 0.35f); }
-ImVec4 GodotTheme::SeparatorColor() { return Hex(0x1e242c); }
+bool GodotTheme::IsLightTheme() { return g_lightTheme; }
+void GodotTheme::SetLightTheme(bool light) { g_lightTheme = light; }
+
+ImVec4 GodotTheme::BaseColor() { return g_lightTheme ? Hex(0xe9edf3) : Hex(0x1b2027); }
+ImVec4 GodotTheme::PanelColor() { return g_lightTheme ? Hex(0xf7f9fc) : Hex(0x232a33); }
+ImVec4 GodotTheme::PanelHeaderColor() { return g_lightTheme ? Hex(0xe1e7f0) : Hex(0x2b3542); }
+ImVec4 GodotTheme::AccentColor() {
+    if (g_accentOverride) return g_accentRgb;
+    return g_lightTheme ? Hex(0x3b78bf) : Hex(0x4e88c7);
+}
+ImVec4 GodotTheme::AccentHover() {
+    if (g_accentOverride) return MixRgb(g_accentRgb, ImVec4(1, 1, 1, 1), 0.18f);
+    return g_lightTheme ? Hex(0x4a88d2) : Hex(0x5f99da);
+}
+ImVec4 GodotTheme::AccentActive() {
+    if (g_accentOverride) return MixRgb(g_accentRgb, ImVec4(0, 0, 0, 1), 0.22f);
+    return g_lightTheme ? Hex(0x2f66a8) : Hex(0x3f76b3);
+}
+ImVec4 GodotTheme::TextColor() { return g_lightTheme ? Hex(0x1d2633) : Hex(0xdde5f0); }
+ImVec4 GodotTheme::TextDimColor() { return g_lightTheme ? Hex(0x5c6b7e) : Hex(0x93a0b3); }
+ImVec4 GodotTheme::BorderColor() { return g_lightTheme ? Hex(0xb9c4d2) : Hex(0x0e1218); }
+ImVec4 GodotTheme::SuccessColor() { return g_lightTheme ? Hex(0x2f9e55) : Hex(0x6fbf73); }
+ImVec4 GodotTheme::WarnColor() { return g_lightTheme ? Hex(0xb97a16) : Hex(0xe6b654); }
+ImVec4 GodotTheme::ErrorColor() { return g_lightTheme ? Hex(0xc7384a) : Hex(0xe8737c); }
+ImVec4 GodotTheme::SelectionColor() {
+    if (g_accentOverride) return WithAlpha(g_accentRgb, g_lightTheme ? 0.24f : 0.32f);
+    return g_lightTheme ? Hex(0x3b78bf, 0.22f) : Hex(0x4e88c7, 0.32f);
+}
+ImVec4 GodotTheme::SeparatorColor() { return g_lightTheme ? Hex(0xcfd8e4) : Hex(0x2c3644); }
+ImVec4 GodotTheme::PanelAltColor() { return g_lightTheme ? Hex(0xeef2f8) : Hex(0x19202a); }
+ImVec4 GodotTheme::HoverColor() { return g_lightTheme ? Hex(0xe4eaf3) : Hex(0x303c4b); }
+ImVec4 GodotTheme::AccentTextColor() {
+    if (g_accentOverride) {
+        return g_lightTheme ? MixRgb(g_accentRgb, ImVec4(0, 0, 0, 1), 0.25f)
+                            : MixRgb(g_accentRgb, ImVec4(1, 1, 1, 1), 0.32f);
+    }
+    return g_lightTheme ? Hex(0x255f9f) : Hex(0x7db1ee);
+}
+
+void GodotTheme::SetAccentColor(const ImVec4& rgb) {
+    g_accentRgb = ImVec4(std::clamp(rgb.x, 0.0f, 1.0f), std::clamp(rgb.y, 0.0f, 1.0f),
+                         std::clamp(rgb.z, 0.0f, 1.0f), 1.0f);
+    g_accentOverride = true;
+}
+
+void GodotTheme::ClearAccentColor() { g_accentOverride = false; }
+
+bool GodotTheme::HasAccentOverride() { return g_accentOverride; }
+
+std::string GodotTheme::AccentColorHex() {
+    if (!g_accentOverride) return std::string();
+    char buf[8];
+    std::snprintf(buf, sizeof(buf), "%02x%02x%02x",
+                  static_cast<int>(std::lround(g_accentRgb.x * 255.0f)),
+                  static_cast<int>(std::lround(g_accentRgb.y * 255.0f)),
+                  static_cast<int>(std::lround(g_accentRgb.z * 255.0f)));
+    return std::string(buf);
+}
+
+bool GodotTheme::SetAccentColorHex(const std::string& hex) {
+    std::string s = hex;
+    if (!s.empty() && s[0] == '#') s.erase(0, 1);
+    if (s.empty()) {
+        ClearAccentColor();
+        return true;
+    }
+    bool valid = s.size() == 6;
+    unsigned int value = 0;
+    for (char ch : s) {
+        if (!std::isxdigit(static_cast<unsigned char>(ch))) {
+            valid = false;
+            break;
+        }
+        value = (value << 4) | static_cast<unsigned int>(std::isdigit(static_cast<unsigned char>(ch))
+                                                             ? ch - '0'
+                                                             : (std::tolower(static_cast<unsigned char>(ch)) - 'a' + 10));
+    }
+    if (!valid) {
+        GE_WARNF("theme", ErrorCode::InvalidArgument,
+                 "accent_color '%s' is not RRGGBB hex; using default palette", hex.c_str());
+        ClearAccentColor();
+        return false;
+    }
+    SetAccentColor(Hex(value));
+    return true;
+}
 
 void GodotTheme::Apply(float uiScale) {
     ImGuiStyle& style = ImGui::GetStyle();
     style.WindowRounding = kWindowRounding;
-    style.FrameRounding = kFrameRounding;
     style.ChildRounding = kChildRounding;
+    style.PopupRounding = 8.0f;
+    style.FrameRounding = kFrameRounding;
     style.GrabRounding = kGrabRounding;
     style.TabRounding = kTabRounding;
-    style.WindowPadding = ImVec2(kPanelPadding, kPanelPadding);
+    style.ScrollbarRounding = 10.0f;
+    style.WindowPadding = ImVec2(kPanelPadding, 10.0f);
     style.FramePadding = ImVec2(kFramePaddingX, kFramePaddingY);
     style.ItemSpacing = ImVec2(kItemSpacingX, kItemSpacingY);
+    style.ItemInnerSpacing = ImVec2(6.0f, 5.0f);
+    style.CellPadding = ImVec2(6.0f, 4.0f);
     style.ScrollbarSize = kScrollbarSize;
+    style.GrabMinSize = 10.0f;
+    style.IndentSpacing = 18.0f;
     style.WindowBorderSize = 1.0f;
     style.FrameBorderSize = 1.0f;
     style.PopupBorderSize = 1.0f;
     style.TabBorderSize = 0.0f;
     style.TabBarBorderSize = 0.0f;
-    style.TabBarOverlineSize = 2.0f;
-    style.DockingSeparatorSize = 2.0f;
+    style.TabBarOverlineSize = 2.5f;
+    style.DockingSeparatorSize = 3.0f;
     style.SeparatorTextBorderSize = 1.0f;
-    style.IndentSpacing = 16.0f;
+    style.SeparatorTextPadding = ImVec2(10.0f, 5.0f);
+    style.DisabledAlpha = 0.45f;
+    style.WindowTitleAlign = ImVec2(0.0f, 0.5f);
+    // NOTE: do not raise WindowMinSize here — the fixed-height toolbar (44px) and status bar
+    // (24px) windows are sized below it and ImGui would silently clamp them, covering the docks.
 
     ImVec4* colors = style.Colors;
+    const bool light = g_lightTheme;
     colors[ImGuiCol_Text] = TextColor();
     colors[ImGuiCol_TextDisabled] = TextDimColor();
     colors[ImGuiCol_WindowBg] = PanelColor();
     colors[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);
-    colors[ImGuiCol_PopupBg] = PanelHeaderColor();
+    colors[ImGuiCol_PopupBg] =
+        light ? ImVec4(PanelColor().x, PanelColor().y, PanelColor().z, 0.99f)
+              : ImVec4(0.145f, 0.184f, 0.235f, 0.985f);
     colors[ImGuiCol_Border] = BorderColor();
-    colors[ImGuiCol_FrameBg] = BaseColor();
-    colors[ImGuiCol_FrameBgHovered] = PanelHeaderColor();
-    colors[ImGuiCol_FrameBgActive] = AccentColor();
+    colors[ImGuiCol_FrameBg] = PanelAltColor();
+    colors[ImGuiCol_FrameBgHovered] = light ? Hex(0xe3eaf4) : Hex(0x283341);
+    colors[ImGuiCol_FrameBgActive] = light ? Hex(0xd3deec) : Hex(0x2f3c4d);
     colors[ImGuiCol_TitleBg] = BaseColor();
     colors[ImGuiCol_TitleBgActive] = PanelHeaderColor();
     colors[ImGuiCol_TitleBgCollapsed] = BaseColor();
     colors[ImGuiCol_MenuBarBg] = BaseColor();
-    colors[ImGuiCol_ScrollbarBg] = BaseColor();
-    colors[ImGuiCol_ScrollbarGrab] = PanelHeaderColor();
-    colors[ImGuiCol_ScrollbarGrabHovered] = AccentHover();
-    colors[ImGuiCol_ScrollbarGrabActive] = AccentActive();
-    colors[ImGuiCol_CheckMark] = AccentColor();
+    colors[ImGuiCol_ScrollbarBg] = ImVec4(0, 0, 0, 0);
+    colors[ImGuiCol_ScrollbarGrab] = light ? Hex(0xb3bed0) : Hex(0x3a4656);
+    colors[ImGuiCol_ScrollbarGrabHovered] = light ? Hex(0x9aa9bf) : Hex(0x4c5c70);
+    colors[ImGuiCol_ScrollbarGrabActive] = AccentColor();
+    colors[ImGuiCol_CheckMark] = AccentHover();
     colors[ImGuiCol_SliderGrab] = AccentColor();
-    colors[ImGuiCol_SliderGrabActive] = AccentActive();
+    colors[ImGuiCol_SliderGrabActive] = AccentHover();
     colors[ImGuiCol_Button] = PanelHeaderColor();
     colors[ImGuiCol_ButtonHovered] = AccentHover();
     colors[ImGuiCol_ButtonActive] = AccentActive();
     colors[ImGuiCol_Header] = SelectionColor();
-    colors[ImGuiCol_HeaderHovered] = ImVec4(AccentHover().x, AccentHover().y, AccentHover().z, 0.45f);
+    colors[ImGuiCol_HeaderHovered] = light ? ImVec4(0.86f, 0.90f, 0.95f, 0.95f)
+                                           : ImVec4(HoverColor().x, HoverColor().y, HoverColor().z, 0.90f);
     colors[ImGuiCol_HeaderActive] = AccentActive();
     colors[ImGuiCol_Separator] = SeparatorColor();
     colors[ImGuiCol_SeparatorHovered] = AccentHover();
@@ -176,19 +294,24 @@ void GodotTheme::Apply(float uiScale) {
     colors[ImGuiCol_Tab] = BaseColor();
     colors[ImGuiCol_TabHovered] = PanelHeaderColor();
     colors[ImGuiCol_TabSelected] = PanelColor();
-    colors[ImGuiCol_TabDimmed] = ImVec4(BaseColor().x, BaseColor().y, BaseColor().z, 0.85f);
-    colors[ImGuiCol_TabDimmedSelected] = PanelHeaderColor();
+    colors[ImGuiCol_TabDimmed] = BaseColor();
+    colors[ImGuiCol_TabDimmedSelected] = PanelColor();
     colors[ImGuiCol_TabSelectedOverline] = AccentColor();
-    colors[ImGuiCol_TabDimmedSelectedOverline] = ImVec4(AccentColor().x, AccentColor().y, AccentColor().z, 0.5f);
+    colors[ImGuiCol_TabDimmedSelectedOverline] = ImVec4(AccentColor().x, AccentColor().y, AccentColor().z, 0.65f);
     colors[ImGuiCol_DockingPreview] = ImVec4(AccentColor().x, AccentColor().y, AccentColor().z, 0.6f);
     colors[ImGuiCol_DockingEmptyBg] = BaseColor();
+    colors[ImGuiCol_DragDropTarget] = AccentHover();
     colors[ImGuiCol_TextSelectedBg] = SelectionColor();
     colors[ImGuiCol_NavCursor] = AccentColor();
+    colors[ImGuiCol_ModalWindowDimBg] = light ? ImVec4(0.1f, 0.13f, 0.18f, 0.28f) : ImVec4(0, 0, 0, 0.55f);
     colors[ImGuiCol_TableHeaderBg] = PanelHeaderColor();
     colors[ImGuiCol_TableRowBg] = ImVec4(0, 0, 0, 0);
-    colors[ImGuiCol_TableRowBgAlt] = ImVec4(1, 1, 1, 0.025f);
+    colors[ImGuiCol_TableRowBgAlt] =
+        light ? ImVec4(0.0f, 0.0f, 0.0f, 0.022f) : ImVec4(1, 1, 1, 0.028f);
     colors[ImGuiCol_TableBorderStrong] = BorderColor();
     colors[ImGuiCol_TableBorderLight] = SeparatorColor();
+    colors[ImGuiCol_PlotHistogram] = AccentColor();
+    colors[ImGuiCol_PlotHistogramHovered] = AccentHover();
 
     if (uiScale > 0.0f && uiScale != 1.0f) {
         style.ScaleAllSizes(uiScale);
@@ -231,8 +354,9 @@ void GodotTheme::LoadFonts(float sizePixels) {
         if (addFont(chosen, sizePixels, ranges) != nullptr) {
             GE_INFOF("editor", ErrorCode::Ok, "UI font loaded: %s (%.0f px)", chosen.c_str(),
                      sizePixels);
-            // ASCII-only display font for large headings (tiny atlas footprint).
-            g_titleFont = addFont(chosen, sizePixels * 2.1f, nullptr);
+            // Large headings use the full glyph range too, so a Chinese title
+            // never renders as '?'. (The ASCII wordmark is unchanged visually.)
+            g_titleFont = addFont(chosen, sizePixels * 2.1f, ranges);
             return;
         }
     }

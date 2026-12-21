@@ -31,6 +31,27 @@ namespace {
 std::string g_logDir;
 bool g_headless = true;
 bool g_installed = false;
+PVOID g_vehHandle = nullptr;
+volatile LONG g_handling = 0;
+
+// Hardware/fatal exception codes we are willing to turn into a crash dump. Everything else
+// (C++ exceptions, breakpoints, first-chance debug events) is left to normal handling.
+bool IsFatalHardwareException(DWORD code) {
+    switch (code) {
+        case EXCEPTION_ACCESS_VIOLATION:
+        case EXCEPTION_ARRAY_BOUNDS_EXCEEDED:
+        case EXCEPTION_DATATYPE_MISALIGNMENT:
+        case EXCEPTION_FLT_DIVIDE_BY_ZERO:
+        case EXCEPTION_ILLEGAL_INSTRUCTION:
+        case EXCEPTION_INT_DIVIDE_BY_ZERO:
+        case EXCEPTION_PRIV_INSTRUCTION:
+        case EXCEPTION_STACK_OVERFLOW:
+        case EXCEPTION_IN_PAGE_ERROR:
+            return true;
+        default:
+            return false;
+    }
+}
 
 std::string BuildStampPath(const char* prefix, const char* ext) {
     std::string ts = Time::NowFileStamp();
@@ -86,14 +107,10 @@ void WriteTailLog(const std::string& path, DWORD exceptionCode, void* address, c
     CloseHandle(h);
 }
 
-LONG WINAPI UnhandledExceptionFilterImpl(EXCEPTION_POINTERS* exceptionPointers) {
-    DWORD code = 0;
-    void* address = nullptr;
-    if (exceptionPointers != nullptr && exceptionPointers->ExceptionRecord != nullptr) {
-        code = exceptionPointers->ExceptionRecord->ExceptionCode;
-        address = exceptionPointers->ExceptionRecord->ExceptionAddress;
-    }
-
+// Writes the minidump + tail log, optional GUI dialog, then terminates with the exception code.
+// Caller must have won the g_handling exchange. Never returns.
+void WriteArtifactsAndExit(DWORD code, void* address, EXCEPTION_POINTERS* exceptionPointers,
+                           const char* reason) {
     std::string dmpPath = BuildStampPath("crash_", ".dmp");
     std::string logPath = BuildStampPath("crash_", ".log");
 
@@ -111,7 +128,7 @@ LONG WINAPI UnhandledExceptionFilterImpl(EXCEPTION_POINTERS* exceptionPointers) 
                           exceptionPointers != nullptr ? &mei : nullptr, nullptr, nullptr);
         CloseHandle(hDump);
     }
-    WriteTailLog(logPath, code, address, "unhandled exception");
+    WriteTailLog(logPath, code, address, reason);
 
     if (!g_headless) {
         // GUI manual mode only. Headless/agent never reaches this branch.
@@ -121,7 +138,33 @@ LONG WINAPI UnhandledExceptionFilterImpl(EXCEPTION_POINTERS* exceptionPointers) 
     }
     // Exit code mirrors the exception code (e.g. 0xC0000005).
     TerminateProcess(GetCurrentProcess(), code != 0 ? code : 0xC0000409u);
+}
+
+LONG WINAPI UnhandledExceptionFilterImpl(EXCEPTION_POINTERS* exceptionPointers) {
+    DWORD code = 0;
+    void* address = nullptr;
+    if (exceptionPointers != nullptr && exceptionPointers->ExceptionRecord != nullptr) {
+        code = exceptionPointers->ExceptionRecord->ExceptionCode;
+        address = exceptionPointers->ExceptionRecord->ExceptionAddress;
+    }
+    if (InterlockedCompareExchange(&g_handling, 1, 0) != 0) return EXCEPTION_CONTINUE_SEARCH;
+    WriteArtifactsAndExit(code, address, exceptionPointers, "unhandled exception");
     return EXCEPTION_EXECUTE_HANDLER;
+}
+
+// MinGW builds do not reliably reach SetUnhandledExceptionFilter on modern Windows (the CRT
+// installs its own top-level filter), so we also register a vectored handler that sees fatal
+// hardware exceptions first-chance. Non-fatal exceptions are passed straight through.
+LONG CALLBACK VectoredExceptionHandler(PEXCEPTION_POINTERS exceptionPointers) {
+    if (exceptionPointers == nullptr || exceptionPointers->ExceptionRecord == nullptr) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    const DWORD code = exceptionPointers->ExceptionRecord->ExceptionCode;
+    if (!IsFatalHardwareException(code)) return EXCEPTION_CONTINUE_SEARCH;
+    if (InterlockedCompareExchange(&g_handling, 1, 0) != 0) return EXCEPTION_CONTINUE_SEARCH;
+    WriteArtifactsAndExit(code, exceptionPointers->ExceptionRecord->ExceptionAddress,
+                          exceptionPointers, "fatal exception");
+    return EXCEPTION_CONTINUE_SEARCH;
 }
 
 } // namespace
@@ -130,8 +173,12 @@ bool CrashHandler::Install(const Options& options) {
     if (!options.enabled) return false;
     g_logDir = options.logDir;
     g_headless = options.headless;
+    g_handling = 0;
     if (!g_logDir.empty()) {
         fs::CreateDirectories(g_logDir);
+    }
+    if (g_vehHandle == nullptr) {
+        g_vehHandle = AddVectoredExceptionHandler(1, &VectoredExceptionHandler);
     }
     SetUnhandledExceptionFilter(&UnhandledExceptionFilterImpl);
     g_installed = true;
@@ -139,6 +186,10 @@ bool CrashHandler::Install(const Options& options) {
 }
 
 void CrashHandler::Uninstall() {
+    if (g_vehHandle != nullptr) {
+        RemoveVectoredExceptionHandler(g_vehHandle);
+        g_vehHandle = nullptr;
+    }
     if (g_installed) {
         SetUnhandledExceptionFilter(nullptr);
         g_installed = false;

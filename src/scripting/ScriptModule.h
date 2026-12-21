@@ -36,6 +36,7 @@ private:
     LuaVM m_vm;
     SceneModule* m_sceneModule = nullptr;
     bool m_sceneStarted = false;
+    uint64_t m_lastSceneGeneration = 0;
 };
 
 // Registers the scripting module on an Application (call after SceneModule is registered).

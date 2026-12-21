@@ -253,9 +253,17 @@ bool ShortcutManager::Trigger(const std::string& id) {
 
 void ShortcutManager::Process() {
     if (!ImGui::GetCurrentContext()) return;
+    if (m_captureMode) return;
     ImGuiIO& io = ImGui::GetIO();
     for (auto& s : m_shortcuts) {
-        if (s.def.panel != "global" && s.def.panel != m_focusedPanel) continue;
+        // The scene workspaces host both the viewport and the scene tree, so shortcuts scoped to
+        // "viewport"/"scene_tree" stay active whenever a scene workspace owns the focus.
+        const bool sceneWorkspace = m_focusedPanel == "scene" || m_focusedPanel == "scene2d" ||
+                                    m_focusedPanel == "scene3d";
+        const bool contextMatches =
+            s.def.panel == "global" || s.def.panel == m_focusedPanel ||
+            (sceneWorkspace && (s.def.panel == "viewport" || s.def.panel == "scene_tree"));
+        if (!contextMatches) continue;
         if (!s.action) continue;
         const ShortcutBinding& b = s.binding;
         // Single-key shortcuts must not fire while typing in a text field.
@@ -265,6 +273,26 @@ void ShortcutManager::Process() {
             s.action();
         }
     }
+}
+
+bool ShortcutManager::PollPressedKey(ShortcutBinding& out, bool& cancel) {
+    cancel = false;
+    if (!ImGui::GetCurrentContext()) return false;
+    ImGuiIO& io = ImGui::GetIO();
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        cancel = true;
+        return false;
+    }
+    for (const auto& e : kKeyNames) {
+        if (e.key == ImGuiKey_Escape) continue;
+        if (!ImGui::IsKeyPressed(e.key, false)) continue;
+        out.key = e.key;
+        out.ctrl = io.KeyCtrl;
+        out.shift = io.KeyShift;
+        out.alt = io.KeyAlt;
+        return true;
+    }
+    return false;
 }
 
 } // namespace ge::editor

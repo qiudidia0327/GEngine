@@ -1,0 +1,8 @@
+{
+  "format_version": 1,
+  "name": "空白工程",
+  "engine_version": "4.0.0",
+  "template": "blank",
+  "description": "纯净空白工程：仅保留场景根节点与正交相机，不含示例玩法、脚本或素材",
+  "start_scene": "assets/scenes/main.gescene"
+}

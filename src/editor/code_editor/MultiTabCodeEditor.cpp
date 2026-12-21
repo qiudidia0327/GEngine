@@ -4,6 +4,7 @@
 #include "editor/i18n/I18n.h"
 #include "editor/shell/EditorContext.h"
 #include "editor/theme/GodotTheme.h"
+#include "editor/ui/Widgets.h"
 #include "log/Logger.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 
 namespace ge::editor {
 
@@ -281,30 +283,49 @@ void MultiTabCodeEditor::DrawTabBar() {
 }
 
 void MultiTabCodeEditor::DrawToolbar(EditorContext& ctx) {
-    if (ImGui::Button(tr("script.new").c_str())) {
+    const float s = ctx.uiScale > 0.0f ? ctx.uiScale : 1.0f;
+    const float btnH = 28.0f * s;
+    auto btnW = [&](const char* label) {
+        return ImGui::CalcTextSize(label).x + ImGui::GetFontSize() * 0.9f + 26.0f * s;
+    };
+    const std::string newLabel = tr("script.new");
+    if (ui::IconTextButton("script_new", ui::Icon::Plus, newLabel.c_str(),
+                           ImVec2(btnW(newLabel.c_str()), btnH))) {
         NewScript();
     }
     ImGui::SameLine();
     CodeEditor* editor = ActiveEditor();
+    const std::string saveLabel = tr("script.save");
+    const std::string findLabel = tr("script.find_btn");
+    const std::string commentLabel = tr("script.comment");
+    const std::string completeLabel = tr("script.complete");
     ImGui::BeginDisabled(editor == nullptr);
-    if (ImGui::Button(tr("script.save").c_str())) {
+    const std::string saveTip = saveLabel + " (Ctrl+S)";
+    if (ui::IconTextButton("script_save", ui::Icon::Save, saveLabel.c_str(),
+                           ImVec2(btnW(saveLabel.c_str()), btnH), false, true, false,
+                           saveTip.c_str())) {
         SaveActive();
         ctx.statusMessage = m_status;
     }
     ImGui::SameLine();
-    if (ImGui::Button(tr("script.find_btn").c_str())) {
+    const std::string findTip = findLabel + " (Ctrl+F)";
+    if (ui::IconTextButton("script_find", ui::Icon::Search, findLabel.c_str(),
+                           ImVec2(btnW(findLabel.c_str()), btnH), false, false, false,
+                           findTip.c_str())) {
         if (editor != nullptr) editor->SuppressInputThisFrame();
         OpenFindBar();
     }
     ImGui::SameLine();
-    if (ImGui::Button(tr("script.comment").c_str())) {
+    if (ui::IconTextButton("script_comment", ui::Icon::Script, commentLabel.c_str(),
+                           ImVec2(btnW(commentLabel.c_str()), btnH))) {
         if (editor != nullptr) {
             editor->SuppressInputThisFrame();
             editor->ToggleLineComment();
         }
     }
     ImGui::SameLine();
-    if (ImGui::Button(tr("script.complete").c_str())) {
+    if (ui::IconTextButton("script_complete", ui::Icon::Sparkle, completeLabel.c_str(),
+                           ImVec2(btnW(completeLabel.c_str()), btnH))) {
         if (editor != nullptr) {
             editor->SuppressInputThisFrame();
             editor->OpenCompletion(true);
@@ -317,13 +338,14 @@ void MultiTabCodeEditor::DrawToolbar(EditorContext& ctx) {
     }
 }
 
-void MultiTabCodeEditor::DrawFindBar(CodeEditor& editor) {
+void MultiTabCodeEditor::DrawFindBar(CodeEditor& editor, float uiScale) {
+    const float s = uiScale > 0.0f ? uiScale : 1.0f;
     ImGui::PushID("find_bar");
-    ImGui::SetNextItemWidth(170.0f);
+    ImGui::SetNextItemWidth(170.0f * s);
     ImGui::InputTextWithHint("##find", tr("script.find").c_str(), m_findText,
                              sizeof(m_findText));
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(170.0f);
+    ImGui::SetNextItemWidth(170.0f * s);
     ImGui::InputTextWithHint("##replace", tr("script.replace").c_str(), m_replaceText,
                              sizeof(m_replaceText));
     ImGui::SameLine();
@@ -346,11 +368,12 @@ void MultiTabCodeEditor::DrawFindBar(CodeEditor& editor) {
     ImGui::PopID();
 }
 
-void MultiTabCodeEditor::DrawGotoBar(CodeEditor& editor) {
+void MultiTabCodeEditor::DrawGotoBar(CodeEditor& editor, float uiScale) {
+    const float s = uiScale > 0.0f ? uiScale : 1.0f;
     ImGui::PushID("goto_bar");
     ImGui::TextUnformatted(tr("script.goto").c_str());
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(90.0f);
+    ImGui::SetNextItemWidth(90.0f * s);
     if (m_gotoLine < 1) m_gotoLine = 1;
     ImGui::InputInt("##goto_line", &m_gotoLine, 1, 10);
     ImGui::SameLine();
@@ -390,8 +413,21 @@ void MultiTabCodeEditor::DrawScriptList(EditorContext& ctx) {
 }
 
 void MultiTabCodeEditor::Draw(EditorContext& ctx) {
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(4.0f, 4.0f));
-    ImGui::BeginChild("##script_list", ImVec2(190.0f, 0.0f), true);
+    const float s = ctx.uiScale > 0.0f ? ctx.uiScale : 1.0f;
+#if defined(GE_ENABLE_AI) && GE_ENABLE_AI
+    // Screenshot/demo hook: GE_DEMO_INLINE_AI=1 opens a sample script so the inline box shows.
+    static bool s_demoScriptOpened = false;
+    if (!s_demoScriptOpened && std::getenv("GE_DEMO_INLINE_AI") != nullptr && m_tabs.empty()) {
+        s_demoScriptOpened = true;
+        NewScript("demo_inline_ai.gelua",
+                  "local player = { hp = 100 }\n"
+                  "function damage(amount)\n"
+                  "    player.hp = player.hp - amount\n"
+                  "end\n");
+    }
+#endif
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.0f * s, 6.0f * s));
+    ImGui::BeginChild("##script_list", ImVec2(190.0f * s, 0.0f), true);
     DrawScriptList(ctx);
     ImGui::EndChild();
     ImGui::PopStyleVar();
@@ -402,14 +438,39 @@ void MultiTabCodeEditor::Draw(EditorContext& ctx) {
     DrawToolbar(ctx);
     CodeEditor* editor = ActiveEditor();
     if (editor != nullptr) {
-        if (m_findOpen) DrawFindBar(*editor);
-        else if (m_gotoOpen) DrawGotoBar(*editor);
+        if (m_findOpen) DrawFindBar(*editor, s);
+        else if (m_gotoOpen) DrawGotoBar(*editor, s);
         editor->DrawContent(ctx);
     } else {
         m_findOpen = false;
         m_gotoOpen = false;
-        ImGui::Spacing();
-        ImGui::TextWrapped("%s", tr("script.no_open").c_str());
+        // Centered empty-state card: clear next step instead of a plain text line in the corner.
+        const ImVec2 avail = ImGui::GetContentRegionAvail();
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        const std::string hint = tr("script.no_open");
+        const float cardW = std::min(avail.x - 24.0f * s, 460.0f * s);
+        const float pad = 18.0f * s;
+        const float textW = std::max(60.0f * s, cardW - pad * 2.0f);
+        const ImVec2 hintSize = ImGui::CalcTextSize(hint.c_str(), nullptr, false, textW);
+        const float iconSize = 26.0f * s;
+        const float cardH = pad + iconSize + 10.0f * s + hintSize.y + pad;
+        if (cardW > 140.0f * s && avail.y > cardH + 16.0f * s) {
+            const ImVec2 p(origin.x + (avail.x - cardW) * 0.5f, origin.y + (avail.y - cardH) * 0.40f);
+            const ImVec2 b(p.x + cardW, p.y + cardH);
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            dl->AddRectFilled(p, b, ui::ColorU32(theme::GodotTheme::PanelAltColor(), 0.75f), 10.0f * s);
+            dl->AddRect(p, b, ui::ColorU32(theme::GodotTheme::BorderColor(), 0.9f), 10.0f * s, 0, 1.0f);
+            ui::DrawIcon(dl, ui::Icon::Script,
+                         ImVec2(p.x + cardW * 0.5f, p.y + pad + iconSize * 0.5f), iconSize,
+                         ui::ColorU32(theme::GodotTheme::AccentColor(), 0.9f));
+            dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(),
+                        ImVec2(p.x + (cardW - hintSize.x) * 0.5f, p.y + pad + iconSize + 10.0f * s),
+                        ui::ColorU32(theme::GodotTheme::TextDimColor()), hint.c_str(), nullptr, textW);
+            ImGui::Dummy(ImVec2(avail.x, avail.y));
+        } else {
+            ImGui::Spacing();
+            ImGui::TextWrapped("%s", hint.c_str());
+        }
     }
     ImGui::EndChild();
 }

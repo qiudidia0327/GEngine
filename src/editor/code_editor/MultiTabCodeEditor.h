@@ -75,8 +75,8 @@ public:
 private:
     void DrawTabBar();
     void DrawToolbar(EditorContext& ctx);
-    void DrawFindBar(CodeEditor& editor);
-    void DrawGotoBar(CodeEditor& editor);
+    void DrawFindBar(CodeEditor& editor, float uiScale);
+    void DrawGotoBar(CodeEditor& editor, float uiScale);
     void DrawScriptList(EditorContext& ctx);
 
     std::vector<std::unique_ptr<CodeEditor>> m_tabs;

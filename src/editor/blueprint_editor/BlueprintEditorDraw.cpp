@@ -134,6 +134,14 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
         }
     }
     ImGui::SameLine();
+    if (IconTextButton("bp_add_comment", Icon::Info, tr("bp.add_comment").c_str(),
+                       ImVec2(122.0f * s, barH))) {
+        const float sc = m_zoom * s;
+        const float wx = (300.0f - m_panX) / std::max(0.01f, sc);
+        const float wy = (140.0f - m_panY) / std::max(0.01f, sc);
+        AddComment(wx, wy);
+    }
+    ImGui::SameLine();
     if (IconTextButton("bp_fit", Icon::Scene, tr("bp.fit").c_str(), ImVec2(108.0f * s, barH))) {
         if (!m_graph.Nodes().empty()) {
             float minX = m_graph.Nodes().front().x;
@@ -159,26 +167,28 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
             m_panY = 0.0f;
         }
     }
-    if (m_graph.Nodes().empty()) {
-        ImGui::SameLine();
-        if (IconTextButton("bp_example", Icon::Sparkle, tr("bp.example").c_str(),
-                           ImVec2(150.0f * s, barH), false, false)) {
-            BlueprintNode* start = AddNode("flow.start", 60.0f, 80.0f);
-            BlueprintNode* print = AddNode("debug.print", 350.0f, 100.0f);
-            if (start != nullptr && print != nullptr) {
-                BlueprintLink link;
-                link.fromNode = start->id;
-                link.fromPin = "then";
-                link.toNode = print->id;
-                link.toPin = "exec";
-                std::string err;
-                if (!AddLink(link)) {
-                    (void)err;
+    ImGui::SameLine();
+    if (IconTextButton("bp_templates", Icon::Sparkle, tr("bp.templates").c_str(),
+                       ImVec2(132.0f * s, barH), false, false)) {
+        ImGui::OpenPopup("##bp_template_popup");
+    }
+    if (ImGui::BeginPopup("##bp_template_popup")) {
+        ImGui::TextColored(GodotTheme::AccentColor(), "%s", tr("bp.templates").c_str());
+        ImGui::TextDisabled("%s", tr("bp.templates_hint").c_str());
+        ImGui::Separator();
+        for (const auto& preset : Presets()) {
+            ImGui::PushID(preset.id.c_str());
+            if (ImGui::Selectable(tr(preset.titleKey).c_str())) {
+                if (InsertPreset(preset.id)) {
+                    ctx.statusMessage = tr(preset.titleKey);
+                    if (m_graph.Nodes().size() <= 48) RunPreview();
                 }
-                SelectNode(print->id);
             }
-            RunPreview();
+            ImGui::TextDisabled("%s", tr(preset.descKey).c_str());
+            ImGui::Spacing();
+            ImGui::PopID();
         }
+        ImGui::EndPopup();
     }
     ImGui::SameLine();
     ImGui::TextColored(GodotTheme::TextColor(), "%s%s", m_graph.Name().c_str(),
@@ -282,29 +292,20 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
             return ImVec2((scr.x - origin.x - m_panX) / scale, (scr.y - origin.y - m_panY) / scale);
         };
 
-        // Pan: middle drag, right drag, Space/Alt + left drag, or left drag on empty canvas.
+        // Pan: middle drag, right drag, or Space/Alt + left drag. (Plain left drag on empty canvas is
+        // a marquee box-selection instead of panning.)
         const ImGuiIO& io = ImGui::GetIO();
         const bool spaceHeld = ImGui::IsKeyDown(ImGuiKey_Space);
         const bool altHeld = ImGui::IsKeyDown(ImGuiKey_LeftAlt) ||
                              ImGui::IsKeyDown(ImGuiKey_RightAlt);
-        const bool basePanning =
+        const bool panning =
             canvasInput &&
             (ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0.0f) ||
              ImGui::IsMouseDragging(ImGuiMouseButton_Right, 0.0f) ||
              ((spaceHeld || altHeld) && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 0.0f)));
-        static bool emptyPanActive = false;
-        const bool panning = basePanning || emptyPanActive;
-        if (basePanning) {
+        if (panning) {
             m_panX += io.MouseDelta.x;
             m_panY += io.MouseDelta.y;
-        }
-        if (emptyPanActive) {
-            if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-                m_panX += io.MouseDelta.x;
-                m_panY += io.MouseDelta.y;
-            } else {
-                emptyPanActive = false;
-            }
         }
         // Zoom around cursor.
         if (canvasHovered && io.MouseWheel != 0.0f) {
@@ -401,6 +402,22 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
             return nullptr;
         };
 
+        // Comment boxes (drawn behind links/nodes).
+        for (const auto& comment : m_comments) {
+            const ImVec2 a = toScreen(comment.x, comment.y);
+            const ImVec2 b = toScreen(comment.x + comment.w, comment.y + comment.h);
+            dl->AddRectFilled(a, b, IM_COL32(230, 180, 60, 26), 8.0f * scale);
+            dl->AddRect(a, b, IM_COL32(230, 180, 60, 140), 8.0f * scale, 0, 1.5f * scale);
+            const float headH = 24.0f * scale;
+            dl->AddRectFilled(a, ImVec2(b.x, a.y + headH), IM_COL32(230, 180, 60, 58), 8.0f * scale,
+                              ImDrawFlags_RoundCornersTop);
+            const std::string fit =
+                FitFontText(font, baseFont * 0.92f, comment.text, b.x - a.x - 16.0f * scale);
+            dl->AddText(font, baseFont * 0.92f,
+                        ImVec2(a.x + 8.0f * scale, a.y + (headH - baseFont * 0.92f) * 0.5f),
+                        IM_COL32(245, 220, 160, 235), fit.c_str());
+        }
+
         // Links (drawn behind nodes).
         for (const auto& link : m_graph.Links()) {
             const PinHit* from = findPin(link.fromNode, link.fromPin, true);
@@ -442,7 +459,7 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
             if (node == nullptr) continue;
             const NodeGeom& g = geoms[id];
             const ImVec2 p2(g.base.x + g.size.x, g.base.y + g.size.y);
-            const bool selected = (node->id == m_selectedId);
+            const bool selected = IsNodeSelected(node->id);
             const float rounding = 8.0f * scale;
             // Soft shadow.
             dl->AddRectFilled(ImVec2(g.base.x + 2.0f * scale, g.base.y + 4.0f * scale),
@@ -561,7 +578,7 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
             ++m_spawnCounter;
             BlueprintNode* added = AddNode(g_pendingBlueprintAdd, center.x - kW * 0.5f + cascade,
                                            center.y - 60.0f + cascade * 0.6f);
-            if (added != nullptr) m_selectedId = added->id;
+            if (added != nullptr) SelectNode(added->id);
             g_pendingBlueprintAdd.clear();
         }
 
@@ -569,10 +586,12 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
         const bool leftClicked = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
         const bool leftReleased = ImGui::IsMouseReleased(ImGuiMouseButton_Left);
         static std::string dragNodeId;
-        static float dragOrigX = 0.0f;
-        static float dragOrigY = 0.0f;
+        static std::vector<std::pair<std::string, ImVec2>> dragOrigins;
         static ImVec2 dragMouseWorld{};
         static bool dragMoved = false;
+        static bool marqueeActive = false;
+        static ImVec2 marqueeStart{};
+        static bool marqueeAdditive = false;
 
         auto hitNode = [&](const ImVec2& m) -> const BlueprintNode* {
             for (auto it = drawOrder.rbegin(); it != drawOrder.rend(); ++it) {
@@ -586,6 +605,37 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
             }
             return nullptr;
         };
+        auto restoreDragOrigins = [&]() {
+            for (const auto& entry : dragOrigins) {
+                if (BlueprintNode* node = m_graph.FindNode(entry.first)) {
+                    node->x = entry.second.x;
+                    node->y = entry.second.y;
+                }
+            }
+            dragOrigins.clear();
+            dragNodeId.clear();
+        };
+        auto commitDragOrigins = [&]() {
+            bool anyMoved = false;
+            for (const auto& entry : dragOrigins) {
+                BlueprintNode* node = m_graph.FindNode(entry.first);
+                if (node == nullptr) continue;
+                if (ctx.gizmoSnap) SnapPosition(node->x, node->y);
+                const float fx = node->x;
+                const float fy = node->y;
+                const bool moved = std::fabs(fx - entry.second.x) > 0.01f ||
+                                   std::fabs(fy - entry.second.y) > 0.01f;
+                node->x = entry.second.x;
+                node->y = entry.second.y;
+                if (moved) {
+                    SetNodePosition(entry.first, fx, fy);
+                    anyMoved = true;
+                }
+            }
+            if (anyMoved) m_dirty = true;
+            dragOrigins.clear();
+            dragNodeId.clear();
+        };
 
         if (canvasInput && !panning) {
             if (leftClicked) {
@@ -595,6 +645,7 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
                         m_linkFromPin = hoverPin->pinName;
                         m_linkDragging = true;
                         dragNodeId.clear();
+                        dragOrigins.clear();
                     } else if (m_linkDragging) {
                         BlueprintLink link{m_linkFromNode, m_linkFromPin, hoverPin->nodeId,
                                            hoverPin->pinName};
@@ -606,16 +657,46 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
                     if (m_linkDragging) m_linkDragging = false;
                     const BlueprintNode* hit = hitNode(mouse);
                     if (hit != nullptr) {
-                        m_selectedId = hit->id;
-                        dragNodeId = hit->id;
-                        dragOrigX = hit->x;
-                        dragOrigY = hit->y;
-                        dragMouseWorld = toWorld(mouse);
-                        dragMoved = false;
+                        m_selectedComment = -1;
+                        if (io.KeyCtrl) {
+                            ToggleNodeSelection(hit->id);
+                        } else if (!IsNodeSelected(hit->id)) {
+                            SelectNode(hit->id);
+                        } else {
+                            m_selectedId = hit->id;
+                        }
+                        if (IsNodeSelected(hit->id)) {
+                            dragNodeId = hit->id;
+                            dragOrigins.clear();
+                            for (const std::string& id : m_selectedIds) {
+                                const BlueprintNode* n = m_graph.FindNode(id);
+                                if (n != nullptr) dragOrigins.push_back({id, ImVec2(n->x, n->y)});
+                            }
+                            dragMouseWorld = toWorld(mouse);
+                            dragMoved = false;
+                        }
                     } else {
-                        m_selectedId.clear();
-                        dragNodeId.clear();
-                        if (!spaceHeld && !altHeld) emptyPanActive = true;
+                        // Comment box click selects the comment; otherwise start a marquee.
+                        bool hitComment = false;
+                        for (int ci = static_cast<int>(m_comments.size()) - 1; ci >= 0; --ci) {
+                            const auto& c = m_comments[static_cast<size_t>(ci)];
+                            if (mouse.x >= c.x && mouse.x <= c.x + c.w && mouse.y >= c.y &&
+                                mouse.y <= c.y + c.h) {
+                                m_selectedComment = ci;
+                                ClearSelection();
+                                hitComment = true;
+                                break;
+                            }
+                        }
+                        if (!hitComment && !spaceHeld && !altHeld) {
+                            marqueeActive = true;
+                            marqueeStart = mouse;
+                            marqueeAdditive = io.KeyCtrl;
+                            if (!marqueeAdditive) ClearSelection();
+                            m_selectedComment = -1;
+                            dragNodeId.clear();
+                            dragOrigins.clear();
+                        }
                     }
                 }
             }
@@ -630,57 +711,59 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
                     }
                     m_linkDragging = false;
                 }
-                if (!dragNodeId.empty()) {
-                    BlueprintNode* node = m_graph.FindNode(dragNodeId);
-                    if (node != nullptr) {
-                        if (ctx.gizmoSnap) SnapPosition(node->x, node->y);
-                        const bool moved =
-                            std::fabs(node->x - dragOrigX) > 0.01f ||
-                            std::fabs(node->y - dragOrigY) > 0.01f;
-                        if (moved) {
-                            const float fx = node->x;
-                            const float fy = node->y;
-                            node->x = dragOrigX;
-                            node->y = dragOrigY;
-                            SetNodePosition(dragNodeId, fx, fy);
-                            m_dirty = true;
+                if (!dragNodeId.empty() || !dragOrigins.empty()) commitDragOrigins();
+                if (marqueeActive) {
+                    marqueeActive = false;
+                    const float x0 = std::min(marqueeStart.x, mouse.x);
+                    const float x1 = std::max(marqueeStart.x, mouse.x);
+                    const float y0 = std::min(marqueeStart.y, mouse.y);
+                    const float y1 = std::max(marqueeStart.y, mouse.y);
+                    if (x1 - x0 > 3.0f || y1 - y0 > 3.0f) {
+                        if (!marqueeAdditive) ClearSelection();
+                        for (const auto& id : drawOrder) {
+                            const auto git = geoms.find(id);
+                            if (git == geoms.end()) continue;
+                            const NodeGeom& g = git->second;
+                            const bool intersect = g.base.x <= x1 && g.base.x + g.size.x >= x0 &&
+                                                   g.base.y <= y1 && g.base.y + g.size.y >= y0;
+                            if (intersect && !IsNodeSelected(id)) {
+                                m_selectedIds.push_back(id);
+                            }
                         }
+                        m_selectedId = m_selectedIds.empty() ? std::string() : m_selectedIds.back();
                     }
-                    dragNodeId.clear();
                 }
             }
             if (!dragNodeId.empty() && ImGui::IsMouseDown(ImGuiMouseButton_Left) &&
-                !m_linkDragging) {
-                BlueprintNode* node = m_graph.FindNode(dragNodeId);
-                if (node != nullptr) {
-                    const ImVec2 world = toWorld(mouse);
-                    node->x = dragOrigX + (world.x - dragMouseWorld.x);
-                    node->y = dragOrigY + (world.y - dragMouseWorld.y);
+                !m_linkDragging && !marqueeActive) {
+                const ImVec2 world = toWorld(mouse);
+                const float dx = world.x - dragMouseWorld.x;
+                const float dy = world.y - dragMouseWorld.y;
+                for (const auto& entry : dragOrigins) {
+                    BlueprintNode* node = m_graph.FindNode(entry.first);
+                    if (node == nullptr) continue;
+                    node->x = entry.second.x + dx;
+                    node->y = entry.second.y + dy;
                     if (ctx.gizmoSnap) SnapPosition(node->x, node->y);
-                    if (std::fabs(node->x - dragOrigX) > 0.01f ||
-                        std::fabs(node->y - dragOrigY) > 0.01f) {
+                    if (std::fabs(node->x - entry.second.x) > 0.01f ||
+                        std::fabs(node->y - entry.second.y) > 0.01f) {
                         dragMoved = true;
                     }
                 }
             }
             if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
                 m_linkDragging = false;
-                if (!dragNodeId.empty()) {
-                    if (BlueprintNode* node = m_graph.FindNode(dragNodeId)) {
-                        node->x = dragOrigX;
-                        node->y = dragOrigY;
-                    }
-                    dragNodeId.clear();
-                }
+                marqueeActive = false;
+                restoreDragOrigins();
             }
             // Keyboard shortcuts while the canvas is hovered.
-            if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && !m_selectedId.empty()) {
-                RemoveNode(m_selectedId);
-                m_selectedId.clear();
+            if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && !m_selectedIds.empty()) {
+                const std::vector<std::string> ids = m_selectedIds;
+                for (const std::string& id : ids) RemoveNode(id);
+                ClearSelection();
             }
             if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_D, false)) {
-                CopySelected();
-                Paste();
+                DuplicateSelected();
             }
             if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C, false)) {
                 CopySelected();
@@ -689,24 +772,16 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
                 Paste();
             }
         } else if (leftReleased) {
-            // Release outside the canvas: finish any pending link/drag cleanly.
+            // Release outside the canvas: finish any pending link/drag/marquee cleanly.
             if (m_linkDragging) m_linkDragging = false;
-            if (!dragNodeId.empty()) {
-                if (BlueprintNode* node = m_graph.FindNode(dragNodeId)) {
-                    if (ctx.gizmoSnap) SnapPosition(node->x, node->y);
-                    const bool moved = std::fabs(node->x - dragOrigX) > 0.01f ||
-                                       std::fabs(node->y - dragOrigY) > 0.01f;
-                    if (moved) {
-                        const float fx = node->x;
-                        const float fy = node->y;
-                        node->x = dragOrigX;
-                        node->y = dragOrigY;
-                        SetNodePosition(dragNodeId, fx, fy);
-                        m_dirty = true;
-                    }
-                }
-                dragNodeId.clear();
-            }
+            if (!dragOrigins.empty()) commitDragOrigins();
+            marqueeActive = false;
+        }
+        if (marqueeActive) {
+            const ImVec2 a(std::min(marqueeStart.x, mouse.x), std::min(marqueeStart.y, mouse.y));
+            const ImVec2 b(std::max(marqueeStart.x, mouse.x), std::max(marqueeStart.y, mouse.y));
+            dl->AddRectFilled(a, b, IM_COL32(78, 136, 199, 46));
+            dl->AddRect(a, b, ColorU32(GodotTheme::AccentHover()), 0.0f, 0, 1.5f * scale);
         }
         (void)dragMoved;
     }
@@ -720,6 +795,12 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
         ImGui::TextColored(GodotTheme::AccentColor(), "%s", tr("bp.node_props").c_str());
         ImGui::Separator();
         BlueprintNode* selected = m_graph.FindNode(m_selectedId);
+        if (m_selectedIds.size() > 1) {
+            ImGui::TextColored(GodotTheme::AccentTextColor(), "%s",
+                               editor::trf("bp.multi_selected", static_cast<int>(m_selectedIds.size())).c_str());
+            ImGui::TextDisabled("%s", tr("bp.multi_hint").c_str());
+            ImGui::Spacing();
+        }
         if (selected != nullptr) {
             const BlueprintNodeDef* def = registry.Find(selected->type);
             const std::string title = def != nullptr ? def->title : selected->type;
@@ -780,9 +861,9 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
             if (IconTextButton("bp_delete_node", Icon::Trash, tr("bp.delete_node").c_str(),
                                ImVec2(-1.0f, 30.0f * s), false, false, true)) {
                 RemoveNode(selected->id);
-                m_selectedId.clear();
+                ClearSelection();
             }
-        } else {
+        } else if (m_selectedIds.empty()) {
             ImGui::TextWrapped("%s", tr("bp.no_selection").c_str());
         }
 
@@ -816,6 +897,51 @@ void BlueprintEditor::Draw(editor::EditorContext& ctx) {
                            ImVec2(-1.0f, 28.0f * s))) {
             const std::string name = "var" + std::to_string(m_graph.Variables().size() + 1);
             AddVariable(name, PinType::Float, BlueprintValue::Float(0.0));
+        }
+
+        // ---- comment boxes ----
+        ImGui::Spacing();
+        ImGui::TextColored(GodotTheme::AccentColor(), "%s", tr("bp.comments").c_str());
+        ImGui::Separator();
+        static char commentBuf[512] = "";
+        static int commentBufIndex = -1;
+        for (int i = 0; i < static_cast<int>(m_comments.size()); ++i) {
+            auto& c = m_comments[static_cast<size_t>(i)];
+            ImGui::PushID(i);
+            std::string label = c.text;
+            const size_t nl = label.find('\n');
+            if (nl != std::string::npos) label = label.substr(0, nl);
+            if (label.empty()) label = tr("bp.comment_default");
+            if (ImGui::Selectable((label + "##comment").c_str(), m_selectedComment == i)) {
+                m_selectedComment = i;
+                ClearSelection();
+            }
+            ImGui::PopID();
+        }
+        if (m_selectedComment >= 0 && m_selectedComment < static_cast<int>(m_comments.size())) {
+            auto& c = m_comments[static_cast<size_t>(m_selectedComment)];
+            if (commentBufIndex != m_selectedComment) {
+                std::snprintf(commentBuf, sizeof(commentBuf), "%s", c.text.c_str());
+                commentBufIndex = m_selectedComment;
+            }
+            ImGui::SetNextItemWidth(-1.0f);
+            if (ImGui::InputTextMultiline("##comment_edit", commentBuf, sizeof(commentBuf),
+                                          ImVec2(-1.0f, 70.0f * s))) {
+                c.text = commentBuf;
+            }
+            if (IconTextButton("bp_comment_del", Icon::Trash, tr("bp.delete_comment").c_str(),
+                               ImVec2(-1.0f, 28.0f * s), false, false, true)) {
+                m_comments.erase(m_comments.begin() + m_selectedComment);
+                m_selectedComment = -1;
+                commentBufIndex = -1;
+            }
+        }
+        if (IconTextButton("bp_add_comment_side", Icon::Plus, tr("bp.add_comment").c_str(),
+                           ImVec2(-1.0f, 28.0f * s))) {
+            const float sc = m_zoom * s;
+            const float wx = (280.0f - m_panX) / std::max(0.01f, sc);
+            const float wy = (140.0f - m_panY) / std::max(0.01f, sc);
+            AddComment(wx, wy);
         }
 
         if (!m_previewLog.empty()) {

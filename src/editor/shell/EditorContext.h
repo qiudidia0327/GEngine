@@ -31,7 +31,11 @@ enum class Workspace : int {
     Blueprint = 3,
     Script = 4,
     AI = 5,
-    Count = 6,
+    Sheet = 6, // GESheet 事件表：当…就… 表单式逻辑编辑（新手无需蓝图）
+    Animation = 7, // GEngine 4.0: 动画编辑器（时间轴 / 关键帧 / 缓动 / 精灵帧与节点属性轨道）
+    AudioLab = 8,  // GEngine 4.0: 音效创作编辑器（波形 / 包络 / 频率 / 噪声 / 音序器 / 导出 WAV）
+    TileMap = 9,   // GEngine 4.0: 瓦片地图创作器（图块 / 笔刷 / 图层 / 碰撞 / 地图工程浏览）
+    Count = 10,
 };
 
 enum class PlayState : int {
@@ -42,6 +46,8 @@ enum class PlayState : int {
 
 const char* WorkspaceKey(Workspace workspace); // i18n key "ws.*"
 const char* PlayStateKey(PlayState state);     // i18n key "state.*"
+// Human-readable default shortcut for a workspace switch: Ctrl+1..Ctrl+9, Ctrl+0 for the 10th.
+std::string WorkspaceShortcutText(Workspace workspace);
 
 struct LogRecord {
     log::Level level = log::Level::Info;
@@ -73,7 +79,12 @@ struct EditorContext {
     bool showOnboarding = false;
     bool showAiConnect = false;
     bool showImGuiMetrics = false;
+    bool showEditorSettings = false;
+    bool showRecoveryDialog = false;
+    std::string recoveryAutosaveDir; // <ProjectRoot>/.autosave holding a crash snapshot
     std::string importAssetPath; // optional seed path for the import wizard
+    // Global search (Ctrl+Shift+F): when set the Search panel takes keyboard focus next frame.
+    bool focusSearchPanel = false;
     bool gizmoSnap = false;
     int gizmoMode = 1; // 0 select, 1 move, 2 rotate, 3 scale
     std::string statusMessage;
@@ -106,6 +117,26 @@ struct EditorContext {
     float uiScale = 1.0f;
     // Opens another project (validated project.geproj) and reloads scene/resources in-process.
     std::function<bool(const std::string& projectDir)> openProject;
+    // Godot-style separate game window ("Play in new window"): Play() launches the standalone
+    // runtime for the current project in its own OS window instead of simulating in-editor
+    // (the editor viewport never draws Lua WorldDrawList/HUD output). Installed by
+    // EditorWorkspaceModule when a GERuntime binary is available next to the editor.
+    std::function<bool()> launchGameWindow;      // false = fall back to in-editor simulation
+    std::function<void()> closeGameWindow;       // terminate the game window process
+    std::function<bool()> isGameWindowRunning;   // poll: still alive?
+    bool gameWindowActive = false;               // true while Play owns an external game window
+    // Called once per editor frame: detects a user-closed game window and resets PlayState.
+    void PollPlayState();
+    // Workspace-aware editing actions (Ctrl+D duplicate, F2 rename) installed by EditorModules.
+    std::function<void()> duplicateSelection;
+    std::function<void()> renameSelection;
+    // Applies a new UI scale (re-runs theme metrics + font atlas) and persists the setting.
+    std::function<void(float)> applyUiScale;
+    // Applies the current theme (called after toggling light/dark) and persists the setting.
+    std::function<void()> applyTheme;
+    // Autosave / crash recovery hooks installed by EditorModules (scene + script snapshots).
+    std::function<void(const std::string& autosaveDir)> writeAutosave;
+    std::function<bool(const std::string& autosaveDir)> recoverAutosave;
 
     void AddLog(log::Level level, int code, const std::string& module, const std::string& message,
                 const std::string& raw);

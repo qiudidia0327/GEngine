@@ -175,10 +175,18 @@ bool SceneSerializer::LoadFromString(Scene& scene, const std::string& jsonText,
         }
     }
 
-    const std::string name = doc.value("name", std::string("Scene"));
+    std::string name = "Scene";
+    if (doc.contains("name") && doc["name"].is_string()) name = doc["name"].get<std::string>();
     std::unique_ptr<Node> root;
     if (doc.contains("root") && doc["root"].is_object()) {
-        root = NodeFromJson(doc["root"]);
+        try {
+            root = NodeFromJson(doc["root"]);
+        } catch (const std::exception& e) {
+            GE_ERRORF("scene", ErrorCode::SceneParseFailed,
+                      "Scene JSON contains a field with the wrong type: %s", e.what());
+            if (outError) *outError = ErrorCode::SceneParseFailed;
+            return false;
+        }
     }
     if (!root) {
         GE_WARN("scene", ErrorCode::SceneParseFailed, "Scene has no valid root node; creating empty root");

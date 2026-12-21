@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -48,6 +49,15 @@ public:
     void RenderScene(Scene& scene);                           // OnRender
     void StopScene(Scene& scene);                             // OnDestroy
 
+    // Drops all per-node script environments, started flags and pending timers
+    // (used when the active scene is replaced by ge.load_scene / ResetScene).
+    void ResetSceneState();
+
+    // Scene-switch hook for ge.load_scene(path). Wired by ScriptModule; without a loader
+    // ge.load_scene logs a warning and returns false.
+    void SetSceneLoader(std::function<bool(const std::string&)> loader);
+    bool LoadScene(const std::string& path);
+
     const std::string& LastError() const;
     void ClearLastError();
     uint64_t ScriptInstanceCount() const;
@@ -56,6 +66,12 @@ public:
 
     // Raw Lua state for interop layers that only need the C API (nullptr when not initialized).
     lua_State* LuaState();
+
+    // GEngine 4.0 profiler: dynamically install/remove the Lua line/call hook that records
+    // [lua] file:line events into the global Profiler. Safe to call before Initialize()
+    // (the hook is installed automatically when the profiler is enabled at init time).
+    void SetProfilerHook(bool enabled);
+    bool IsProfilerHookEnabled() const;
 
     // Internal accessors used by LuaBindings.cpp (opaque to callers).
     struct Impl;

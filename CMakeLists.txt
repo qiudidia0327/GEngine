@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(GEngine VERSION 0.1.0 LANGUAGES C CXX)
+project(GEngine VERSION 4.0.0 LANGUAGES C CXX)
 
 # ---------------------------------------------------------------------------
 # Global settings
@@ -51,6 +51,21 @@ endif()
 include(cmake/Dependencies.cmake)
 
 # ---------------------------------------------------------------------------
+# Optional Vulkan headers (dynamic loading via vulkan-1.dll; no import library required)
+# ---------------------------------------------------------------------------
+find_path(GE_VULKAN_INCLUDE_DIR vulkan/vulkan.h HINTS ${CMAKE_SOURCE_DIR}/.toolchain/mingw64/include ${CMAKE_CXX_COMPILER}/../../include)
+if(GE_VULKAN_INCLUDE_DIR)
+  set(GE_HAVE_VULKAN 1)
+  target_include_directories(ge_options INTERFACE ${GE_VULKAN_INCLUDE_DIR})
+  target_compile_definitions(ge_options INTERFACE GE_HAVE_VULKAN=1)
+  message(STATUS "GEngine: Vulkan headers found (${GE_VULKAN_INCLUDE_DIR}) - Vulkan backend enabled (runtime loaded via vulkan-1.dll)")
+else()
+  set(GE_HAVE_VULKAN 0)
+  target_compile_definitions(ge_options INTERFACE GE_HAVE_VULKAN=0)
+  message(STATUS "GEngine: Vulkan headers not found - OpenGL backend only")
+endif()
+
+# ---------------------------------------------------------------------------
 # ge_core: log, error codes, crash handling, math, platform, renderer base, app loop
 # ---------------------------------------------------------------------------
 set(GE_CORE_SOURCES
@@ -64,7 +79,11 @@ set(GE_CORE_SOURCES
   src/platform/Paths.cpp
   src/platform/Input.cpp
   src/platform/Window.cpp
+  src/platform/ImageWrite.cpp
   src/render/GLRenderer.cpp
+  src/render/VulkanLoader.cpp
+  src/render/VulkanContext.cpp
+  src/render/VulkanRenderer.cpp
 )
 if(WIN32)
   list(APPEND GE_CORE_SOURCES src/platform/CrashHandlerWin.cpp src/platform/HttpClientWin.cpp src/platform/ProcessWin.cpp src/platform/DesktopWin.cpp)
@@ -73,6 +92,7 @@ else()
 endif()
 
 add_library(ge_core STATIC ${GE_CORE_SOURCES})
+target_include_directories(ge_core PUBLIC ${CMAKE_SOURCE_DIR}/third_party)
 target_link_libraries(ge_core PUBLIC ge_options SDL2::SDL2-static)
 if(WIN32)
   target_link_libraries(ge_core PUBLIC opengl32 dbghelp winhttp psapi shell32 ole32 uuid)
@@ -107,6 +127,7 @@ set(GE_SCENE_SOURCES
   src/components/Component.cpp
   src/components/ComponentRegistry.cpp
   src/components/SpriteComponent.cpp
+  src/components/SpriteAnimationComponent.cpp
   src/components/MeshComponent.cpp
   src/components/LightComponent.cpp
   src/components/MaterialComponent.cpp
@@ -114,7 +135,10 @@ set(GE_SCENE_SOURCES
   src/components/Collider2D.cpp
   src/components/RigidBody2DComponent.cpp
   src/components/AudioSourceComponent.cpp
+  src/components/BehaviorComponent.cpp
+  src/components/EventSheetComponent.cpp
   src/physics/Physics2D.cpp
+  src/physics/Raycast3D.cpp
   src/scene/Uid.cpp
   src/scene/Node.cpp
   src/scene/Scene.cpp
@@ -123,8 +147,19 @@ set(GE_SCENE_SOURCES
   src/scene/ProjectTemplate.cpp
   src/scene/SceneModule.cpp
   src/render/SceneRenderer.cpp
+  src/render/SpriteBatchRenderer.cpp
+  src/render/RuntimeTextFont.cpp
+  src/render/HudDrawList.cpp
+  src/render/WorldDrawList.cpp
+  src/particles/ParticleSystem.cpp
   src/benchmark/Benchmark.cpp
 )
+if(GE_HAVE_VULKAN)
+  list(APPEND GE_SCENE_SOURCES
+    src/render/SceneRendererVulkan.cpp
+    src/render/SpriteBatchRendererVulkan.cpp
+  )
+endif()
 add_library(ge_scene STATIC ${GE_SCENE_SOURCES})
 target_link_libraries(ge_scene PUBLIC ge_core ge_resource ge_audio box2d)
 if(WIN32)
@@ -170,6 +205,13 @@ set(GE_LUA_SOURCES
 )
 add_library(ge_lua STATIC ${GE_LUA_SOURCES})
 target_include_directories(ge_lua PUBLIC ${lua_SOURCE_DIR})
+# The Lua VM is third-party C code: keep it optimized even in Debug builds so Lua-side
+# gameplay/benchmarks reflect release behaviour (engine C++ stays fully debuggable).
+if(MSVC)
+  target_compile_options(ge_lua PRIVATE $<$<CONFIG:Debug>:/O2>)
+else()
+  target_compile_options(ge_lua PRIVATE $<$<CONFIG:Debug>:-O2>)
+endif()
 
 # ---------------------------------------------------------------------------
 # ge_scripting: LuaVM + bindings + LuaApiRegistry + ScriptModule
@@ -240,6 +282,7 @@ set(GE_BUILD_SOURCES
   src/build/BuildConfig.cpp
   src/build/PakArchive.cpp
   src/build/BuildPipeline.cpp
+  src/build/PeSubsystem.cpp
   src/build/AssetImport.cpp
   src/build/UpdateChecker.cpp
 )
@@ -250,11 +293,27 @@ if(MINGW)
   get_filename_component(GE_MINGW_RUNTIME_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
   target_compile_definitions(ge_build PRIVATE GE_MINGW_RUNTIME_DIR="${GE_MINGW_RUNTIME_DIR}")
 endif()
+# Optional zstd compression for .gepak archives (uses the zstd bundled with the MinGW toolchain).
+find_path(GE_ZSTD_INCLUDE_DIR zstd.h HINTS ${CMAKE_SOURCE_DIR}/.toolchain/mingw64/include ${CMAKE_CXX_COMPILER}/../../include)
+# Prefer the static archive so exported games / GEEditor do not need libzstd.dll at runtime.
+find_library(GE_ZSTD_LIBRARY NAMES zstd HINTS ${CMAKE_SOURCE_DIR}/.toolchain/mingw64/lib ${CMAKE_CXX_COMPILER}/../../lib)
+set(GE_ZSTD_STATIC_ARCHIVE ${CMAKE_SOURCE_DIR}/.toolchain/mingw64/lib/libzstd.a)
+if(EXISTS ${GE_ZSTD_STATIC_ARCHIVE})
+  set(GE_ZSTD_LIBRARY ${GE_ZSTD_STATIC_ARCHIVE})
+endif()
+if(GE_ZSTD_INCLUDE_DIR AND GE_ZSTD_LIBRARY)
+  target_compile_definitions(ge_build PRIVATE GE_HAVE_ZSTD=1)
+  target_include_directories(ge_build PRIVATE ${GE_ZSTD_INCLUDE_DIR})
+  target_link_libraries(ge_build PUBLIC ${GE_ZSTD_LIBRARY})
+  message(STATUS "GEngine: zstd found (${GE_ZSTD_LIBRARY}) - .gepak compression enabled")
+else()
+  message(STATUS "GEngine: zstd not found - .gepak archives stay uncompressed")
+endif()
 
 # ---------------------------------------------------------------------------
 # ge_imgui: Dear ImGui (docking) + SDL2 / OpenGL3 backends
 # ---------------------------------------------------------------------------
-add_library(ge_imgui STATIC
+set(GE_IMGUI_SOURCES
   ${GE_IMGUI_DIR}/imgui.cpp
   ${GE_IMGUI_DIR}/imgui_draw.cpp
   ${GE_IMGUI_DIR}/imgui_tables.cpp
@@ -263,6 +322,14 @@ add_library(ge_imgui STATIC
   ${GE_IMGUI_DIR}/backends/imgui_impl_sdl2.cpp
   ${GE_IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
 )
+if(GE_HAVE_VULKAN)
+  list(APPEND GE_IMGUI_SOURCES ${GE_IMGUI_DIR}/backends/imgui_impl_vulkan.cpp)
+  # The Vulkan ImGui backend resolves its entry points through ImGui_ImplVulkan_LoadFunctions
+  # (no link-time dependency on vulkan-1.lib).
+  set_source_files_properties(${GE_IMGUI_DIR}/backends/imgui_impl_vulkan.cpp
+    PROPERTIES COMPILE_DEFINITIONS "IMGUI_IMPL_VULKAN_NO_PROTOTYPES=1")
+endif()
+add_library(ge_imgui STATIC ${GE_IMGUI_SOURCES})
 target_include_directories(ge_imgui PUBLIC ${GE_IMGUI_DIR} ${GE_IMGUI_DIR}/backends)
 target_link_libraries(ge_imgui PUBLIC ge_options SDL2::SDL2-static)
 if(WIN32)
@@ -280,6 +347,7 @@ set(GE_EDITOR_LIB_SOURCES
   src/editor/shell/EditorContext.cpp
   src/editor/shell/EditorShell.cpp
   src/editor/panels/Panels.cpp
+  src/editor/panels/SheetWorkspace.cpp
   src/editor/blueprint_editor/BlueprintEditor.cpp
   src/editor/blueprint_editor/BlueprintEditorDraw.cpp
   src/editor/scene_editor/SceneEditor.cpp
@@ -292,6 +360,7 @@ set(GE_EDITOR_LIB_SOURCES
   src/editor/panels/ExtraPanels.cpp
   src/editor/panels/FileManagerPanel.cpp
   src/editor/scene_editor/Scene3DViewport.cpp
+  src/editor/scene_editor/Scene3DPicking.cpp
   src/editor/ui/Widgets.cpp
   src/editor/welcome/WelcomeScreen.cpp
   src/editor/EditorModules.cpp
@@ -317,6 +386,42 @@ if(GE_ENABLE_AI)
   target_link_libraries(ge_editor PUBLIC ge_ai)
 endif()
 
+# ---------------------------------------------------------------------------
+# Build-time editor font glyph coverage
+# Scan src/, assets/i18n/ and templates/ for every codepoint that may be shown,
+# generating font_glyphs_generated.h. This fixes '?' tofu for rare characters
+# in hard-coded labels / template metadata that are outside ImGui's 2500
+# common Chinese table. The generator is stdlib-only Python.
+# ---------------------------------------------------------------------------
+set(GE_GLYPH_GEN_DIR ${CMAKE_BINARY_DIR}/generated)
+set(GE_GLYPH_GEN_HEADER ${GE_GLYPH_GEN_DIR}/font_glyphs_generated.h)
+file(GLOB_RECURSE GE_GLYPH_INPUTS CONFIGURE_DEPENDS
+  ${CMAKE_SOURCE_DIR}/src/*.cpp ${CMAKE_SOURCE_DIR}/src/*.cc ${CMAKE_SOURCE_DIR}/src/*.cxx
+  ${CMAKE_SOURCE_DIR}/src/*.h ${CMAKE_SOURCE_DIR}/src/*.hpp ${CMAKE_SOURCE_DIR}/src/*.inl ${CMAKE_SOURCE_DIR}/src/*.hxx
+  ${CMAKE_SOURCE_DIR}/assets/i18n/*.json
+  ${CMAKE_SOURCE_DIR}/templates/*.json ${CMAKE_SOURCE_DIR}/templates/*.geproj
+  ${CMAKE_SOURCE_DIR}/templates/*.gescene ${CMAKE_SOURCE_DIR}/templates/*.gelua
+  ${CMAKE_SOURCE_DIR}/templates/*.lua ${CMAKE_SOURCE_DIR}/templates/*.txt
+  ${CMAKE_SOURCE_DIR}/templates/*.md ${CMAKE_SOURCE_DIR}/templates/*.cfg)
+find_program(GE_PYTHON_EXE NAMES python python3 py)
+if(GE_PYTHON_EXE)
+  add_custom_command(
+    OUTPUT ${GE_GLYPH_GEN_HEADER}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${GE_GLYPH_GEN_DIR}
+    COMMAND ${GE_PYTHON_EXE} ${CMAKE_SOURCE_DIR}/scripts/collect_font_glyphs.py
+            --root ${CMAKE_SOURCE_DIR} --out ${GE_GLYPH_GEN_HEADER}
+    DEPENDS ${GE_GLYPH_INPUTS} ${CMAKE_SOURCE_DIR}/scripts/collect_font_glyphs.py
+    COMMENT "Collecting editor font glyph codepoints"
+    VERBATIM)
+  add_custom_target(ge_font_glyphs DEPENDS ${GE_GLYPH_GEN_HEADER})
+  add_dependencies(ge_editor ge_font_glyphs)
+  # PUBLIC so the in-editor test TUs (compiled into GEEditor) can include the
+  # generated codepoint table; the header is a build artifact, not an API.
+  target_include_directories(ge_editor PUBLIC ${GE_GLYPH_GEN_DIR})
+else()
+  message(WARNING "[font] Python not found; generated glyph header skipped (runtime common/i18n sets only).")
+endif()
+
 # Platform abstraction (16.1): Windows-only APIs live in platform/ (CrashHandlerWin,
 # HttpClientWin, ProcessWin, GLHeaders). GE_PLATFORM_LINUX is reserved: POSIX stubs exist
 # but Linux is not officially supported yet.
@@ -325,6 +430,18 @@ if(WIN32)
 elseif(UNIX AND NOT APPLE)
   message(STATUS "[ge_platform] GE_PLATFORM_LINUX reserved branch (POSIX stubs, not officially supported)")
 endif()
+
+# ---------------------------------------------------------------------------
+# GEngine 4.0 module fragments
+# Each feature module owns cmake/modules/<module>.cmake and appends its sources to the
+# engine library targets (ge_scene / ge_scripting / ge_editor / ...) or defines helper
+# targets (e.g. GEngine-CLI). Fragments are optional: removing one disables the module.
+# ---------------------------------------------------------------------------
+file(GLOB GE_MODULE_FRAGMENTS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/cmake/modules/*.cmake")
+foreach(_ge_mod ${GE_MODULE_FRAGMENTS})
+  message(STATUS "GEngine: including module fragment ${_ge_mod}")
+  include(${_ge_mod})
+endforeach()
 
 # ---------------------------------------------------------------------------
 # GEEditor executable
@@ -344,6 +461,12 @@ endif()
 add_executable(GEEditor ${GE_EDITOR_SOURCES})
 target_include_directories(GEEditor PRIVATE ${CMAKE_SOURCE_DIR}/tests)
 target_compile_definitions(GEEditor PRIVATE GE_ENABLE_TESTS=$<BOOL:${GE_ENABLE_TESTS}>)
+# MCP protocol process test needs the Python interpreter and server script.
+# Normalize to forward slashes so C++ string literals do not see backslash escapes.
+file(TO_CMAKE_PATH "${GE_PYTHON_EXE}" GE_PYTHON_EXE_FWD)
+target_compile_definitions(GEEditor PRIVATE
+  GE_MCP_SERVER_PATH="${CMAKE_SOURCE_DIR}/tools/mcp/ge_mcp.py"
+  GE_PYTHON_EXE_PATH="${GE_PYTHON_EXE_FWD}")
 target_link_libraries(GEEditor PRIVATE ge_editor ge_core ge_resource ge_audio ge_scene ge_scripting ge_blueprint ge_build)
 
 # ---------------------------------------------------------------------------

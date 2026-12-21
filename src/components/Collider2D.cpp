@@ -41,6 +41,8 @@ b2Fixture* BoxCollider2D::CreateFixture(b2Body* body) {
     def.friction = friction;
     def.restitution = restitution;
     def.isSensor = trigger;
+    def.filter.categoryBits = category;
+    def.filter.maskBits = mask;
     def.userData.pointer = reinterpret_cast<uintptr_t>(static_cast<Collider2D*>(this));
     return body->CreateFixture(&def);
 }
@@ -61,6 +63,8 @@ b2Fixture* CircleCollider2D::CreateFixture(b2Body* body) {
     def.friction = friction;
     def.restitution = restitution;
     def.isSensor = trigger;
+    def.filter.categoryBits = category;
+    def.filter.maskBits = mask;
     def.userData.pointer = reinterpret_cast<uintptr_t>(static_cast<Collider2D*>(this));
     return body->CreateFixture(&def);
 }

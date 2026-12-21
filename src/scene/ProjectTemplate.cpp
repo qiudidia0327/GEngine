@@ -85,7 +85,12 @@ std::vector<ProjectTemplateInfo> ProjectTemplate::ListTemplates(const std::strin
         result.push_back(std::move(info));
     }
     std::sort(result.begin(), result.end(), [](const ProjectTemplateInfo& a,
-                                               const ProjectTemplateInfo& b) { return a.id < b.id; });
+                                               const ProjectTemplateInfo& b) {
+        // The clean project is the safest default; gameplay templates follow.
+        if (a.id == "blank") return b.id != "blank";
+        if (b.id == "blank") return false;
+        return a.id < b.id;
+    });
     return result;
 }
 
@@ -119,7 +124,12 @@ TemplateCreateResult ProjectTemplate::CreateProject(const std::string& templateI
     }
 
     const std::string dest = fs::Normalize(fs::Absolute(destDir));
-    if (fs::Exists(dest) && !fs::ListDirectory(dest, false).empty()) {
+    // Non-empty means any file (recursively) or any subdirectory — an empty-looking folder that
+    // only contains empty subfolders must not be treated as a safe destination either.
+    const bool destNonEmpty =
+        fs::Exists(dest) && (!fs::ListDirectory(dest, true).empty() ||
+                             !fs::ListDirectories(dest, false).empty());
+    if (destNonEmpty) {
         result.error = ErrorCode::FileWriteFailed;
         result.message = "Destination directory is not empty: " + dest;
         return result;

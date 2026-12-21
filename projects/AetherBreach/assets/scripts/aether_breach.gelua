@@ -1,0 +1,2178 @@
+-- ============================================================================================
+--  晶核突围 / AETHER BREACH — 3D first-person arena survival shooter (GEngine 2.8.0)
+--  Built for the GEngine 3D pipeline with local MCP.
+--
+--  Manual play only: the player aims with the mouse (or arrow keys) and fires with the left
+--  mouse button. There is NO auto-aim, NO auto-fire, NO lock-on and NO auto-demo sequence.
+--
+--  Flow: title -> help -> playing (5 waves, wave-clear supply choice) -> paused / dead / victory
+--  World objects are spawned from prefabs (assets/prefabs/*.geprefab) and moved through Node API.
+-- ============================================================================================
+
+local CFG = {
+  bounds = 12.6,
+  pillarR = 1.42,
+  pillars = { {-8.4, -8.4}, {8.4, -8.4}, {-8.4, 8.4}, {8.4, 8.4} },
+  moveSpeed = 6.0,
+  dashSpeed = 20.0,
+  dashTime = 0.18,
+  dashCooldown = 1.5,
+  eyeHeight = 1.62,
+  lookSens = 0.105,
+  arrowYaw = 140.0,
+  arrowPitch = 90.0,
+  pitchLimit = 78.0,
+  baseDmg = 26.0,
+  baseInterval = 0.16,
+  bulletSpeed = 46.0,
+  bulletLife = 1.45,
+  playerRadius = 0.46,
+  maxWaves = 5,
+  spawnDelay = 1.1,
+}
+
+local S = nil
+local NODES = nil
+local VW, VH, VK, OX, OY = 1280, 720, 1.0, 0, 0
+
+-- -------------------------------------------------------------------------------------------
+--  Small math / text helpers
+-- -------------------------------------------------------------------------------------------
+local function clamp(v, lo, hi)
+  if v < lo then return lo end
+  if v > hi then return hi end
+  return v
+end
+
+local function lerp(a, b, t) return a + (b - a) * t end
+
+local function dist2(ax, az, bx, bz)
+  local dx, dz = ax - bx, az - bz
+  return math.sqrt(dx * dx + dz * dz)
+end
+
+local function dist3(ax, ay, az, bx, by, bz)
+  local dx, dy, dz = ax - bx, ay - by, az - bz
+  return math.sqrt(dx * dx + dy * dy + dz * dz)
+end
+
+local function tw(text, size)
+  if ge.text_width then return ge.text_width(text, size) end
+  return #text * 0.6 * size
+end
+
+local function textC(text, cx, y, size, r, g, b, a)
+  ge.draw_text(text, cx - tw(text, size) * 0.5, y, size, r, g, b, a or 1)
+end
+
+local function textR(text, rx, y, size, r, g, b, a)
+  ge.draw_text(text, rx - tw(text, size), y, size, r, g, b, a or 1)
+end
+
+local function panel(x, y, w, h, fillA, br, bg, bb, ba)
+  ge.draw_rect(x, y, w, h, 0.028, 0.038, 0.085, fillA or 0.86)
+  local c = 0.34
+  local a = ba or 0.85
+  ge.draw_rect(x, y, w, 2, br or c, bg or c, bb or c, a)
+  ge.draw_rect(x, y + h - 2, w, 2, br or c, bg or c, bb or c, a * 0.65)
+  ge.draw_rect(x, y, 2, h, br or c, bg or c, bb or c, a)
+  ge.draw_rect(x + w - 2, y, 2, h, br or c, bg or c, bb or c, a)
+end
+
+local function button(x, y, w, h, label, hot, accentR, accentG, accentB)
+  local ar, ag, ab = accentR or 0.22, accentG or 0.82, accentB or 1.0
+  if hot then
+    ge.draw_rect(x, y, w, h, ar * 0.22, ag * 0.24, ab * 0.28, 0.94)
+    ge.draw_rect(x, y, w, 2, ar, ag, ab, 1)
+    ge.draw_rect(x, y + h - 2, w, 2, ar, ag, ab, 0.9)
+    ge.draw_rect(x, y, 2, h, ar, ag, ab, 1)
+    ge.draw_rect(x + w - 2, y, 2, h, ar, ag, ab, 1)
+    textC(label, x + w * 0.5, y + (h - 26) * 0.5 - 1, 26, 0.96, 0.99, 1.0, 1)
+  else
+    ge.draw_rect(x, y, w, h, 0.05, 0.07, 0.14, 0.86)
+    ge.draw_rect(x, y, w, 2, 0.25, 0.36, 0.58, 0.8)
+    ge.draw_rect(x, y + h - 2, w, 2, 0.16, 0.24, 0.42, 0.8)
+    ge.draw_rect(x, y, 2, h, 0.22, 0.32, 0.52, 0.85)
+    ge.draw_rect(x + w - 2, y, 2, h, 0.22, 0.32, 0.52, 0.85)
+    textC(label, x + w * 0.5, y + (h - 26) * 0.5 - 1, 26, 0.82, 0.89, 0.97, 1)
+  end
+end
+
+local function wrap_text(text, size, maxW)
+  local out = {}
+  local cur = ""
+  local i = 1
+  local n = #text
+  while i <= n do
+    local b = string.byte(text, i)
+    local clen = 1
+    if b >= 240 then clen = 4
+    elseif b >= 224 then clen = 3
+    elseif b >= 192 then clen = 2 end
+    local ch = string.sub(text, i, i + clen - 1)
+    local cand = cur .. ch
+    if cur ~= "" and tw(cand, size) > maxW then
+      out[#out + 1] = cur
+      cur = ch
+    else
+      cur = cand
+    end
+    i = i + clen
+  end
+  if cur ~= "" then out[#out + 1] = cur end
+  return out
+end
+
+local function fmt_time(sec)
+  local s = math.floor(sec + 0.5)
+  return string.format("%02d:%02d", math.floor(s / 60), s % 60)
+end
+
+local function update_layout()
+  local w, h = ge.viewport_size()
+  VW, VH = w, h
+  VK = math.min(w / 1280.0, h / 720.0)
+  OX = (w - 1280.0 * VK) * 0.5
+  OY = (h - 720.0 * VK) * 0.5
+end
+
+local function mouse_ui()
+  local mx, my = ge.mouse_position()
+  return (mx - OX) / VK, (my - OY) / VK
+end
+
+local function hover(mx, my, x, y, w, h)
+  return mx >= x and mx <= x + w and my >= y and my <= y + h
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Audio
+-- -------------------------------------------------------------------------------------------
+local function play_snd(name)
+  if S and S.soundOn == false then return end
+  local path = "assets/sounds/" .. name .. ".wav"
+  local ok, h = pcall(ge.play_sound, path)
+  if ok and h then return h end
+  return nil
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Node cache
+-- -------------------------------------------------------------------------------------------
+local function cache_nodes()
+  if NODES ~= nil then return end
+  NODES = {
+    player = ge.find_node("Player"),
+    camera = ge.find_node("Camera3D"),
+    weapon = ge.find_node("WeaponRig"),
+    muzzle = ge.find_node("MuzzleFlash"),
+  }
+  if NODES.muzzle ~= nil then NODES.muzzle:set_active(false) end
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Upgrades
+-- -------------------------------------------------------------------------------------------
+local function upgrade_pool()
+  return {
+    {
+      id = "dmg", name = "高能弹头", tag = "火力强化", col = {1.0, 0.55, 0.25},
+      desc = "所有子弹伤害 +25%。稳定提升每一次命中，可重复叠加。",
+      apply = function() S.gun.dmg = S.gun.dmg * 1.25 end,
+    },
+    {
+      id = "rate", name = "超频线圈", tag = "射速强化", col = {0.25, 0.9, 1.0},
+      desc = "射击间隔 -18%（下限 0.055 秒）。更快倾泻火力，压制蜂群。",
+      apply = function() S.gun.interval = math.max(0.055, S.gun.interval * 0.82) end,
+    },
+    {
+      id = "armor", name = "复合装甲", tag = "生存强化", col = {0.3, 1.0, 0.58},
+      desc = "生命上限 +25，并立刻恢复 30 点生命。更耐打，容错更高。",
+      apply = function()
+        S.p.maxHp = S.p.maxHp + 25
+        S.p.hp = math.min(S.p.maxHp, S.p.hp + 30)
+      end,
+    },
+    {
+      id = "dash", name = "跃迁电容", tag = "机动强化", col = {0.78, 0.52, 1.0},
+      desc = "冲刺冷却 -25%，并立刻重置冲刺冷却。走位更灵活。",
+      apply = function()
+        S.p.dashCdMul = math.max(0.35, S.p.dashCdMul * 0.75)
+        S.p.dashCd = 0
+      end,
+    },
+  }
+end
+
+local function make_upgrade_cards()
+  local pool = upgrade_pool()
+  local cards = {}
+  for i = 1, 3 do
+    local idx = math.random(i, #pool)
+    pool[i], pool[idx] = pool[idx], pool[i]
+    cards[i] = pool[i]
+  end
+  return cards
+end
+
+local start_wave
+
+local function choose_upgrade(idx)
+  if S.state ~= "upgrade" or S.cards == nil then return end
+  local c = S.cards[idx]
+  if c == nil then return end
+  c.apply()
+  S.upgrades[c.id] = (S.upgrades[c.id] or 0) + 1
+  S.takenNames[#S.takenNames + 1] = c.name
+  S.cards = nil
+  play_snd("click")
+  S.state = "playing"
+  ge.set_mouse_captured(true)
+  start_wave(S.wave + 1)
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Cleanup / run lifecycle
+-- -------------------------------------------------------------------------------------------
+local function clear_list(list, destroy)
+  if not list then return end
+  for i = 1, #list do
+    local it = list[i]
+    if destroy and it and it.node then
+      pcall(ge.destroy_node, it.node)
+    end
+  end
+  for i = #list, 1, -1 do list[i] = nil end
+end
+
+local function cleanup_dynamic()
+  clear_list(S.enemies, true)
+  clear_list(S.pbullets, true)
+  clear_list(S.ebolts, true)
+  clear_list(S.pickups, true)
+  S.enemies = {}
+  S.pbullets = {}
+  S.ebolts = {}
+  S.pickups = {}
+  S.popups = {}
+  S.boss = nil
+end
+
+local function reset_player_pose()
+  local p = S.p
+  p.x, p.z = 0.0, 10.5
+  p.yaw, p.pitch = 0.0, 0.0
+  p.vx, p.vz = 0.0, 0.0
+  p.bobPhase = 0.0
+  p.kickPitch, p.kickYaw = 0.0, 0.0
+  p.recoil = 0.0
+  if NODES.player then
+    NODES.player:set_position(p.x, 0.0, p.z)
+    NODES.player:set_rotation(0.0, 0.0, 0.0)
+  end
+  if NODES.camera then
+    NODES.camera:set_position(0.0, CFG.eyeHeight, 0.0)
+    NODES.camera:set_rotation(0.0, 0.0, 0.0)
+  end
+  if NODES.weapon then
+    NODES.weapon:set_position(0.31, -0.25, -0.64)
+    NODES.weapon:set_rotation(0.0, 0.0, 0.0)
+  end
+  if NODES.muzzle then NODES.muzzle:set_active(false) end
+end
+
+local function return_to_title()
+  cleanup_dynamic()
+  reset_player_pose()
+  S.state = "title"
+  S.prevState = "title"
+  S.bannerText = ""
+  S.bannerTime = 0.0
+  S.damageFlash = 0.0
+  ge.set_mouse_captured(false)
+end
+
+local function end_run(won)
+  if S.state ~= "playing" and S.state ~= "paused" and S.state ~= "upgrade" then return end
+  S.state = won and "victory" or "dead"
+  S.bannerTime = 0.0
+  S.resultWon = won
+  S.resultTime = S.runTime
+  S.resultWave = S.wave
+  ge.set_mouse_captured(false)
+  local oldScore = S.bestScore or 0
+  if S.score > oldScore then
+    S.bestScore = S.score
+    S.bestWave = S.wave
+    S.bestDiff = S.difficulty
+  end
+  -- remove remaining enemy projectiles so the result backdrop is calm
+  clear_list(S.ebolts, true)
+  S.ebolts = {}
+  play_snd(won and "victory" or "death")
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Spawning
+-- -------------------------------------------------------------------------------------------
+local function spawn_point(kind)
+  local p = S.p
+  for attempt = 1, 24 do
+    local ang = math.random() * math.pi * 2.0
+    local rad = 8.8 + math.random() * 3.0
+    local x = math.cos(ang) * rad
+    local z = math.sin(ang) * rad
+    local d = dist2(x, z, p.x, p.z)
+    if d > 5.8 then
+      local blocked = false
+      for i = 1, #CFG.pillars do
+        if dist2(x, z, CFG.pillars[i][1], CFG.pillars[i][2]) < 1.7 then blocked = true end
+      end
+      if not blocked then
+        local y = 1.55 + math.random() * 0.5
+        if kind == "brute" then y = 1.25 end
+        if kind == "spitter" then y = 2.35 end
+        return x, y, z
+      end
+    end
+  end
+  return -6.0, kind == "brute" and 1.25 or 1.9, -7.5
+end
+
+local function spawn_enemy(kind, sx, sy, sz)
+  if sx == nil then sx, sy, sz = spawn_point(kind) end
+  local hard = (S.difficulty == "hard")
+  local hpM = hard and 1.3 or 1.0
+  local spM = hard and 1.12 or 1.0
+  local dmgM = hard and 1.25 or 1.0
+  local scoreM = hard and 1.5 or 1.0
+  local def = nil
+  if kind == "drone" then
+    def = { hp = 44, speed = 3.45, r = 0.58, dmg = 12, score = 100, prefab = "assets/prefabs/drone.geprefab", orbit = 1 }
+  elseif kind == "spitter" then
+    def = { hp = 72, speed = 2.55, r = 0.58, dmg = 10, score = 160, prefab = "assets/prefabs/spitter.geprefab", orbit = (math.random() < 0.5) and 1 or -1 }
+  elseif kind == "brute" then
+    def = { hp = 185, speed = 1.95, r = 0.88, dmg = 20, score = 280, prefab = "assets/prefabs/brute.geprefab", orbit = 1 }
+  elseif kind == "boss" then
+    def = { hp = 900, speed = 1.05, r = 2.15, dmg = 26, score = 2000, prefab = "assets/prefabs/boss.geprefab", orbit = 1 }
+  else
+    return nil
+  end
+  local node = ge.spawn_prefab(def.prefab, sx, sy, sz)
+  if node == nil then
+    ge.warn("[AETHER] spawn_prefab failed: " .. tostring(def.prefab))
+    return nil
+  end
+  local e = {
+    kind = kind, node = node, uid = node:uid(),
+    x = sx, y = sy, z = sz,
+    baseY = sy, hp = def.hp * hpM, maxHp = def.hp * hpM,
+    r = def.r, speed = def.speed * spM, dmg = def.dmg * dmgM,
+    score = math.floor(def.score * scoreM + 0.5),
+    fireTimer = 0.9 + math.random() * 1.3,
+    attackCd = 0.0, contactCd = 0.0,
+    radialTimer = 2.4, aimedTimer = 3.4, summonStage = 0,
+    orbit = def.orbit, phase = math.random() * 6.28,
+    alive = true,
+  }
+  S.enemies[#S.enemies + 1] = e
+  if kind == "boss" then
+    S.boss = e
+    S.bossName = "棱镜巨像"
+  end
+  return e
+end
+
+local function spawn_player_bolt(x, y, z, dx, dy, dz, dmg)
+  local node = ge.spawn_prefab("assets/prefabs/bolt_player.geprefab", x, y, z)
+  if node == nil then return nil end
+  local speed = CFG.bulletSpeed
+  local b = {
+    node = node, x = x, y = y, z = z,
+    px = x, py = y, pz = z,
+    vx = dx * speed, vy = dy * speed, vz = dz * speed,
+    dmg = dmg, life = CFG.bulletLife, dead = false,
+  }
+  S.pbullets[#S.pbullets + 1] = b
+  return b
+end
+
+local function spawn_enemy_bolt(x, y, z, vx, vy, vz, dmg)
+  local node = ge.spawn_prefab("assets/prefabs/bolt_enemy.geprefab", x, y, z)
+  if node == nil then return nil end
+  local b = {
+    node = node, x = x, y = y, z = z,
+    vx = vx, vy = vy, vz = vz, dmg = dmg, life = 6.0, dead = false, r = 0.30,
+  }
+  S.ebolts[#S.ebolts + 1] = b
+  return b
+end
+
+local function drop_pickup(kind, x, z)
+  local prefab = kind == "heal" and "assets/prefabs/pickup_heal.geprefab" or "assets/prefabs/pickup_energy.geprefab"
+  local node = ge.spawn_prefab(prefab, x, 1.05, z)
+  if node == nil then return end
+  S.pickups[#S.pickups + 1] = { node = node, kind = kind, x = x, y = 1.05, z = z, t = math.random() * 6.28, life = 16.0 }
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Particles (HUD-confetti style impact feedback, separate from 3D nodes)
+-- -------------------------------------------------------------------------------------------
+local function add_popup(text, dx, dy, r, g, b, big)
+  S.popups[#S.popups + 1] = {
+    text = text, dx = dx, dy = dy, r = r or 1, g = g or 1, b = b or 1,
+    life = big and 0.9 or 0.55, maxLife = big and 0.9 or 0.55, big = big or false,
+  }
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Combat: player firing, enemy damage, player damage
+-- -------------------------------------------------------------------------------------------
+local function aim_dir()
+  local yawR = math.rad(S.p.yaw)
+  local pitchR = math.rad(S.p.pitch)
+  local cp, sp = math.cos(pitchR), math.sin(pitchR)
+  return -math.sin(yawR) * cp, sp, -math.cos(yawR) * cp
+end
+
+local function handle_fire()
+  if S.gun.cd > 0.0 then return end
+  S.gun.cd = S.gun.interval
+  S.shots = S.shots + 1
+  local dx, dy, dz = aim_dir()
+  local yawR = math.rad(S.p.yaw)
+  local rx, rz = math.cos(yawR), -math.sin(yawR)
+  local ox = S.p.x + rx * 0.14 + dx * 0.55
+  local oy = CFG.eyeHeight + S.p.bobY - 0.10 + dy * 0.55
+  local oz = S.p.z + rz * 0.14 + dz * 0.55
+  spawn_player_bolt(ox, oy, oz, dx, dy, dz, S.gun.dmg)
+  S.p.recoil = 1.0
+  S.p.kickPitch = S.p.kickPitch + math.rad(0.55 + math.random() * 0.45)
+  S.p.kickYaw = S.p.kickYaw + math.rad((math.random() * 2.0 - 1.0) * 0.35)
+  S.p.flashTimer = 0.055
+  play_snd("shoot")
+end
+
+local function damage_enemy(e, dmg, hx, hy, hz)
+  if not e.alive or S.state ~= "playing" then return end
+  e.hp = e.hp - dmg
+  S.hits = S.hits + 1
+  S.hitMarker = 0.22
+  local cx = 640 + (math.random() * 70 - 35)
+  local cy = 360 - 42 - math.random() * 26
+  add_popup(string.format("-%d", math.floor(dmg + 0.5)), cx - 640, cy - 360, 1.0, 0.82, 0.35, false)
+  play_snd("hit")
+  if e.hp <= 0 then
+    e.hp = 0
+    kill_enemy(e, false, hx, hy, hz)
+  end
+end
+
+function kill_enemy(e, silent, hx, hy, hz)
+  if not e or not e.alive then return end
+  e.alive = false
+  if e.node then pcall(ge.destroy_node, e.node) end
+  if not silent then
+    S.score = S.score + e.score
+    S.kills = S.kills + 1
+    play_snd("death")
+    add_popup("+" .. tostring(e.score), math.random() * 80 - 40, -84 - math.random() * 20, 0.45, 0.95, 1.0, true)
+    local chance = 0.20
+    if e.kind == "brute" then chance = 0.55 end
+    if e.kind == "boss" then chance = 0.0 end
+    if math.random() < chance then
+      drop_pickup((S.p.hp < S.p.maxHp and math.random() < 0.62) and "heal" or "energy", e.x, e.z)
+    end
+  end
+  if e.kind == "boss" then
+    S.boss = e
+    S.bossAlive = false
+    S.bossPending = 1.25
+    S.bannerText = "棱镜巨像已被击碎 — 晶核正在稳定"
+    S.bannerTime = 2.2
+    -- destroy remaining adds and bolts for a clean victory beat
+    for i = 1, #S.enemies do
+      local o = S.enemies[i]
+      if o ~= e and o.alive then
+        o.alive = false
+        if o.node then pcall(ge.destroy_node, o.node) end
+      end
+    end
+    if S.boss then S.boss = nil end
+  end
+end
+
+local function damage_player(amount)
+  if S.state ~= "playing" then return end
+  local p = S.p
+  if p.invuln > 0.0 or p.dashTimer > 0.0 then return end
+  p.hp = p.hp - amount
+  S.damageFlash = 1.0
+  S.shake = math.min(1.0, S.shake + 0.55)
+  play_snd("hurt")
+  if p.hp <= 0.0 then
+    p.hp = 0.0
+    end_run(false)
+  end
+end
+
+local function start_dash(wishX, wishZ)
+  local p = S.p
+  if p.dashCd > 0.0 or p.dashTimer > 0.0 then return end
+  local dx, dz
+  if math.abs(wishX) + math.abs(wishZ) > 0.01 then
+    local l = math.sqrt(wishX * wishX + wishZ * wishZ)
+    dx, dz = wishX / l, wishZ / l
+  else
+    local fx, _, fz = aim_dir()
+    local l = math.sqrt(fx * fx + fz * fz)
+    if l < 1e-4 then dx, dz = 0, -1 else dx, dz = fx / l, fz / l end
+  end
+  p.dashX, p.dashZ = dx, dz
+  p.dashTimer = CFG.dashTime
+  p.dashCd = CFG.dashCooldown * p.dashCdMul
+  p.invuln = 0.26
+  play_snd("click")
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Waves
+-- -------------------------------------------------------------------------------------------
+start_wave = function(n)
+  S.wave = n
+  S.waveActive = true
+  S.bossPending = 0.0
+  S.boss = nil
+  S.bossAlive = false
+  local hard = (S.difficulty == "hard")
+  local list = {}
+  if n == 1 then
+    list.drone = 5 + (hard and 1 or 0)
+  elseif n == 2 then
+    list.drone = 6 + (hard and 1 or 0)
+    list.spitter = 2 + (hard and 1 or 0)
+  elseif n == 3 then
+    list.drone = 7 + (hard and 1 or 0)
+    list.spitter = 3 + (hard and 1 or 0)
+  elseif n == 4 then
+    list.drone = 4 + (hard and 1 or 0)
+    list.spitter = 3 + (hard and 1 or 0)
+    list.brute = 2 + (hard and 1 or 0)
+  elseif n == 5 then
+    list.boss = 1
+  end
+  if list.boss then
+    spawn_enemy("boss", 0.0, 3.1, -9.5)
+    S.bannerText = "最终波 · 棱镜巨像"
+    S.bannerTime = 2.6
+  else
+    for kind, count in pairs(list) do
+      for i = 1, count do spawn_enemy(kind) end
+    end
+    S.bannerText = "第 " .. tostring(n) .. " / " .. tostring(CFG.maxWaves) .. " 波"
+    S.bannerTime = 2.0
+  end
+  play_snd("wave")
+end
+
+local function enter_upgrade_state()
+  S.state = "upgrade"
+  S.prevState = "playing"
+  S.cards = make_upgrade_cards()
+  S.bannerTime = 0.0
+  ge.set_mouse_captured(false)
+end
+
+local function count_alive()
+  local n = 0
+  for i = 1, #S.enemies do
+    if S.enemies[i].alive then n = n + 1 end
+  end
+  return n
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Start / reset run
+-- -------------------------------------------------------------------------------------------
+function start_run(diff)
+  if S == nil then ensure_init() end
+  if diff == "normal" or diff == "hard" then S.difficulty = diff end
+  cleanup_dynamic()
+  S.p = {
+    x = 0.0, z = 10.5, yaw = 0.0, pitch = 0.0, vx = 0.0, vz = 0.0,
+    hp = 100.0, maxHp = 100.0,
+    dashCd = 0.0, dashTimer = 0.0, dashCdMul = 1.0, invuln = 0.0,
+    dashX = 0.0, dashZ = -1.0,
+    bobPhase = 0.0, bobY = 0.0,
+    recoil = 0.0, kickPitch = 0.0, kickYaw = 0.0,
+    flashTimer = 0.0, flashOn = false,
+  }
+  S.gun = { dmg = CFG.baseDmg, interval = CFG.baseInterval, cd = 0.0 }
+  S.kills = 0
+  S.shots = 0
+  S.hits = 0
+  S.score = 0
+  S.wave = 1
+  S.runTime = 0.0
+  S.animTime = 0.0
+  S.cards = nil
+  S.upgrades = {}
+  S.takenNames = {}
+  S.popups = {}
+  S.hitMarker = 0.0
+  S.damageFlash = 0.0
+  S.shake = 0.0
+  S.boss = nil
+  S.bossAlive = false
+  S.bossPending = 0.0
+  S.bannerText = ""
+  S.bannerTime = 0.0
+  S.resultWon = false
+  S.frame = S.frame or 0
+  S.uiTime = S.uiTime or 0.0
+  reset_player_pose()
+  S.state = "playing"
+  ge.set_mouse_captured(true)
+  start_wave(1)
+  ge.log(string.format("[AETHER] run start difficulty=%s (manual aim/fire only)", S.difficulty))
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Update: player
+-- -------------------------------------------------------------------------------------------
+local function collide_player_pillars(px, pz)
+  for i = 1, #CFG.pillars do
+    local cx, cz = CFG.pillars[i][1], CFG.pillars[i][2]
+    local dx, dz = px - cx, pz - cz
+    local d = math.sqrt(dx * dx + dz * dz)
+    if d < CFG.pillarR and d > 1e-4 then
+      px = cx + dx / d * CFG.pillarR
+      pz = cz + dz / d * CFG.pillarR
+    end
+  end
+  return clamp(px, -CFG.bounds, CFG.bounds), clamp(pz, -CFG.bounds, CFG.bounds)
+end
+
+local function update_player_input(dt)
+  local p = S.p
+  -- look: arrow keys always, mouse only while captured and in gameplay
+  if ge.is_key_down("Left") then p.yaw = p.yaw + CFG.arrowYaw * dt end
+  if ge.is_key_down("Right") then p.yaw = p.yaw - CFG.arrowYaw * dt end
+  if ge.is_key_down("Up") then p.pitch = p.pitch + CFG.arrowPitch * dt end
+  if ge.is_key_down("Down") then p.pitch = p.pitch - CFG.arrowPitch * dt end
+  if ge.mouse_captured() then
+    local mdx, mdy = ge.mouse_delta()
+    p.yaw = p.yaw - mdx * CFG.lookSens
+    p.pitch = p.pitch - mdy * CFG.lookSens
+  end
+  p.pitch = clamp(p.pitch, -CFG.pitchLimit, CFG.pitchLimit)
+
+  local yawR = math.rad(p.yaw)
+  local fx, fz = -math.sin(yawR), -math.cos(yawR)
+  local rx, rz = math.cos(yawR), -math.sin(yawR)
+  local fi, si = 0.0, 0.0
+  if ge.is_key_down("W") then fi = fi + 1.0 end
+  if ge.is_key_down("S") then fi = fi - 1.0 end
+  if ge.is_key_down("D") then si = si + 1.0 end
+  if ge.is_key_down("A") then si = si - 1.0 end
+  local wx, wz = fx * fi + rx * si, fz * fi + rz * si
+  local wl = math.sqrt(wx * wx + wz * wz)
+  if wl > 1e-5 then wx, wz = wx / wl, wz / wl end
+
+  if ge.is_key_pressed("Space") then start_dash(wx, wz) end
+
+  if p.dashTimer > 0.0 then
+    p.dashTimer = math.max(0.0, p.dashTimer - dt)
+    p.x = p.x + p.dashX * CFG.dashSpeed * dt
+    p.z = p.z + p.dashZ * CFG.dashSpeed * dt
+    p.vx = p.dashX * CFG.dashSpeed
+    p.vz = p.dashZ * CFG.dashSpeed
+    p.invuln = math.max(p.invuln, p.dashTimer + 0.08)
+  else
+    local blend = math.min(1.0, dt * 13.0)
+    p.vx = lerp(p.vx, wx * CFG.moveSpeed, blend)
+    p.vz = lerp(p.vz, wz * CFG.moveSpeed, blend)
+    p.x = p.x + p.vx * dt
+    p.z = p.z + p.vz * dt
+    if p.invuln > 0.0 then p.invuln = math.max(0.0, p.invuln - dt) end
+  end
+  if p.dashCd > 0.0 then p.dashCd = math.max(0.0, p.dashCd - dt) end
+  p.x, p.z = collide_player_pillars(p.x, p.z)
+
+  local speedFrac = clamp(math.sqrt(p.vx * p.vx + p.vz * p.vz) / CFG.moveSpeed, 0.0, 1.6)
+  if speedFrac > 0.05 then p.bobPhase = p.bobPhase + dt * (6.5 + speedFrac * 2.5) end
+  p.bobY = math.sin(p.bobPhase) * 0.035 * math.min(1.0, speedFrac)
+  local bobX = math.cos(p.bobPhase * 0.5) * 0.022 * math.min(1.0, speedFrac)
+
+  if NODES.player then
+    NODES.player:set_position(p.x, 0.0, p.z)
+    NODES.player:set_rotation(0.0, p.yaw, 0.0)
+  end
+  p.kickPitch = p.kickPitch * math.exp(-9.0 * dt)
+  p.kickYaw = p.kickYaw * math.exp(-9.0 * dt)
+  p.recoil = math.max(0.0, p.recoil - dt * 8.0)
+  if NODES.camera then
+    NODES.camera:set_position(bobX * 0.5, CFG.eyeHeight + p.bobY, 0.0)
+    NODES.camera:set_rotation(p.pitch + math.deg(p.kickPitch), math.deg(p.kickYaw), 0.0)
+  end
+  if NODES.weapon then
+    NODES.weapon:set_position(0.31 + bobX * 0.45, -0.25 + p.bobY * 0.55, -0.64 + p.recoil * 0.09)
+    NODES.weapon:set_rotation(p.recoil * 14.0, -p.recoil * 3.0, bobX * 1.5)
+  end
+  if p.flashTimer > 0.0 then
+    p.flashTimer = p.flashTimer - dt
+    if NODES.muzzle then
+      if not p.flashOn then
+        NODES.muzzle:set_active(true)
+        p.flashOn = true
+      end
+      local fs = 0.16 + math.random() * 0.08
+      NODES.muzzle:set_scale(fs, fs, 0.05 + math.random() * 0.03)
+      NODES.muzzle:set_rotation(0.0, 0.0, math.random() * 90.0)
+    end
+  elseif p.flashOn then
+    p.flashOn = false
+    if NODES.muzzle then NODES.muzzle:set_active(false) end
+  end
+  p.flashTimer = math.max(0.0, p.flashTimer)
+  return wx, wz
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Update: enemies
+-- -------------------------------------------------------------------------------------------
+local function face_player(e)
+  local dx = S.p.x - e.x
+  local dz = S.p.z - e.z
+  local yaw = math.deg(math.atan(-dx, -dz))
+  return yaw
+end
+
+local function update_enemies(dt)
+  local p = S.p
+  local t = S.animTime
+  for i = #S.enemies, 1, -1 do
+    local e = S.enemies[i]
+    if not e.alive then
+      table.remove(S.enemies, i)
+    else
+      local dx, dz = p.x - e.x, p.z - e.z
+      local dXZ = math.sqrt(dx * dx + dz * dz)
+      local ndx, ndz = 0.0, 0.0
+      if dXZ > 1e-4 then ndx, ndz = dx / dXZ, dz / dXZ end
+
+      if e.kind == "drone" then
+        local tx, ty, tz = p.x, 1.30 + math.sin(t * 3.0 + e.phase) * 0.16, p.z
+        local vx, vy, vz = tx - e.x, ty - e.y, tz - e.z
+        local l = math.sqrt(vx * vx + vy * vy + vz * vz)
+        if l > 1e-4 then vx, vy, vz = vx / l, vy / l, vz / l end
+        e.x = e.x + vx * e.speed * dt
+        e.y = e.y + vy * e.speed * 0.55 * dt
+        e.z = e.z + vz * e.speed * dt
+        e.y = clamp(e.y, 0.75, 3.4)
+        e.node:set_position(e.x, e.y, e.z)
+        e.node:set_rotation(math.sin(t * 4.0 + e.phase) * 12.0, face_player(e), 0.0)
+        if dist3(e.x, e.y, e.z, p.x, 1.25, p.z) < 1.18 then
+          damage_player(e.dmg)
+          if S.state ~= "playing" then return end
+          kill_enemy(e, true)
+        end
+      elseif e.kind == "spitter" then
+        local radial = clamp((dXZ - 7.4) * 0.75, -1.0, 1.0)
+        local tx = -ndz * e.orbit * 0.9 + ndx * radial
+        local tz = ndx * e.orbit * 0.9 + ndz * radial
+        local l = math.sqrt(tx * tx + tz * tz)
+        if l > 1e-4 then tx, tz = tx / l, tz / l end
+        e.x = clamp(e.x + tx * e.speed * dt, -12.0, 12.0)
+        e.z = clamp(e.z + tz * e.speed * dt, -12.0, 12.0)
+        e.y = e.baseY + math.sin(t * 2.0 + e.phase) * 0.32
+        e.node:set_position(e.x, e.y, e.z)
+        e.node:set_rotation(0.0, face_player(e), 0.0)
+        e.fireTimer = e.fireTimer - dt
+        if e.fireTimer <= 0.0 then
+          e.fireTimer = ((S.difficulty == "hard") and 1.45 or 1.85) * (0.9 + math.random() * 0.2)
+          local tx2, ty2, tz2 = p.x - e.x, 1.30 - e.y, p.z - e.z
+          local l2 = math.sqrt(tx2 * tx2 + ty2 * ty2 + tz2 * tz2)
+          if l2 > 1e-4 then
+            local sp = 8.2
+            spawn_enemy_bolt(e.x, e.y - 0.12, e.z, tx2 / l2 * sp, ty2 / l2 * sp, tz2 / l2 * sp, e.dmg)
+          end
+        end
+      elseif e.kind == "brute" then
+        e.x = e.x + ndx * e.speed * dt
+        e.z = e.z + ndz * e.speed * dt
+        e.y = 1.25 + math.sin(t * 2.0 + e.phase) * 0.07
+        e.node:set_position(e.x, e.y, e.z)
+        e.node:set_rotation(0.0, face_player(e), math.sin(t * 1.4 + e.phase) * 4.0)
+        if e.attackCd > 0.0 then e.attackCd = e.attackCd - dt end
+        if dXZ < 1.78 and e.attackCd <= 0.0 then
+          e.attackCd = 0.95
+          damage_player(e.dmg)
+          if S.state ~= "playing" then return end
+        end
+      elseif e.kind == "boss" then
+        local frac = e.hp / e.maxHp
+        local stage = 1
+        if frac <= 0.34 then stage = 3 elseif frac <= 0.67 then stage = 2 end
+        local radial = clamp((dXZ - 6.8) * 0.6, -0.6, 1.0)
+        local orbitAmt = 0.72
+        local tx = -ndz * e.orbit * orbitAmt + ndx * radial
+        local tz = ndx * e.orbit * orbitAmt + ndz * radial
+        local l = math.sqrt(tx * tx + tz * tz)
+        if l > 1e-4 then tx, tz = tx / l, tz / l end
+        local spMul = (S.difficulty == "hard") and 1.12 or 1.0
+        e.x = clamp(e.x + tx * e.speed * spMul * dt, -10.2, 10.2)
+        e.z = clamp(e.z + tz * e.speed * spMul * dt, -11.0, 8.0)
+        e.y = 3.1 + math.sin(t * 1.5) * 0.3
+        e.node:set_position(e.x, e.y, e.z)
+        e.node:set_rotation(math.sin(t * 0.9) * 6.0, face_player(e), math.sin(t * 0.7) * 6.0)
+
+        -- radial bullet ring
+        e.radialTimer = e.radialTimer - dt
+        if e.radialTimer <= 0.0 then
+          e.radialTimer = (stage == 3 and 2.05) or (stage == 2 and 2.65) or 3.25
+          local count = 12 + (stage >= 2 and 4 or 0) + (stage == 3 and 4 or 0)
+          local sp = 6.4
+          local base = t * 0.35
+          for k = 1, count do
+            local a = base + k / count * math.pi * 2.0
+            spawn_enemy_bolt(e.x + math.cos(a) * 2.2, e.y - 0.45, e.z + math.sin(a) * 2.2,
+              math.cos(a) * sp, 0.0, math.sin(a) * sp, 10.0 * (S.difficulty == "hard" and 1.25 or 1.0))
+          end
+        end
+
+        -- aimed burst
+        e.aimedTimer = e.aimedTimer - dt
+        if e.aimedTimer <= 0.0 then
+          e.aimedTimer = (stage == 3 and 2.2) or (stage == 2 and 2.9) or 3.6
+          local tx2, ty2, tz2 = p.x - e.x, 1.25 - e.y, p.z - e.z
+          local l2 = math.sqrt(tx2 * tx2 + ty2 * ty2 + tz2 * tz2)
+          if l2 > 1e-4 then
+            local bx, by, bz = tx2 / l2, ty2 / l2, tz2 / l2
+            local ux, uz = -bz, bx
+            local ul = math.sqrt(ux * ux + uz * uz)
+            if ul < 1e-4 then ux, uz, ul = 1.0, 0.0, 1.0 end
+            ux, uz = ux / ul, uz / ul
+            local sp = 10.5
+            local dmg = 12.0 * (S.difficulty == "hard" and 1.25 or 1.0)
+            for k = -1, 1 do
+              local ddx, ddz = bx + ux * k * 0.13, bz + uz * k * 0.13
+              local dl = math.sqrt(ddx * ddx + by * by + ddz * ddz)
+              ddx, ddz = ddx / dl, ddz / dl
+              spawn_enemy_bolt(e.x + bx * 2.3, e.y + by * 2.3, e.z + bz * 2.3,
+                ddx * sp, by / dl * sp, ddz * sp, dmg)
+            end
+          end
+        end
+
+        -- summon reinforcements at 75% / 50% / 25% HP
+        local thresholds = { 0.75, 0.50, 0.25 }
+        local wantStage = 0
+        for k = 1, 3 do
+          if frac <= thresholds[k] then wantStage = k end
+        end
+        if wantStage > e.summonStage then
+          e.summonStage = wantStage
+          local adds = 0
+          for k = 1, #S.enemies do
+            local o = S.enemies[k]
+            if o.alive and o.kind ~= "boss" then adds = adds + 1 end
+          end
+          local spawnKind = (stage == 3 and wantStage >= 2) and "spitter" or "drone"
+          local n = math.min(2, math.max(0, 6 - adds))
+          for k = 1, n do
+            local ang = k * math.pi + t * 0.7
+            local sx = clamp(e.x + math.cos(ang) * 3.0, -11.5, 11.5)
+            local sz = clamp(e.z + math.sin(ang) * 3.0, -11.0, 9.5)
+            spawn_enemy(spawnKind, sx, 2.3, sz)
+          end
+          if n > 0 then
+            S.bannerText = "棱镜巨像召唤增援！"
+            S.bannerTime = 1.7
+          end
+        end
+
+        if e.contactCd > 0.0 then e.contactCd = e.contactCd - dt end
+        if dist3(e.x, e.y, e.z, p.x, 1.25, p.z) < e.r + 0.72 and e.contactCd <= 0.0 then
+          e.contactCd = 0.9
+          damage_player(e.dmg)
+          if S.state ~= "playing" then return end
+        end
+      end
+    end
+  end
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Update: projectiles & pickups
+-- -------------------------------------------------------------------------------------------
+local function segment_hit(ax, ay, az, bx, by, bz, cx, cy, cz, rad)
+  local abx, aby, abz = bx - ax, by - ay, bz - az
+  local acx, acy, acz = cx - ax, cy - ay, cz - az
+  local ab2 = abx * abx + aby * aby + abz * abz
+  local t = 0.0
+  if ab2 > 1e-8 then t = clamp((acx * abx + acy * aby + acz * abz) / ab2, 0.0, 1.0) end
+  local qx, qy, qz = ax + abx * t, ay + aby * t, az + abz * t
+  local dx, dy, dz = cx - qx, cy - qy, cz - qz
+  local d2 = dx * dx + dy * dy + dz * dz
+  return d2 <= rad * rad, t
+end
+
+local function update_player_bullets(dt)
+  for i = #S.pbullets, 1, -1 do
+    local b = S.pbullets[i]
+    if b.dead then
+      table.remove(S.pbullets, i)
+    else
+      b.px, b.py, b.pz = b.x, b.y, b.z
+      b.x = b.x + b.vx * dt
+      b.y = b.y + b.vy * dt
+      b.z = b.z + b.vz * dt
+      b.life = b.life - dt
+      local bestE, bestT = nil, 2.0
+      for k = 1, #S.enemies do
+        local e = S.enemies[k]
+        if e.alive then
+          local hit, t = segment_hit(b.px, b.py, b.pz, b.x, b.y, b.z, e.x, e.y, e.z, e.r + 0.20)
+          if hit and t < bestT then bestT = t bestE = e end
+        end
+      end
+      if bestE ~= nil then
+        local hx = lerp(b.px, b.x, bestT)
+        local hy = lerp(b.py, b.y, bestT)
+        local hz = lerp(b.pz, b.z, bestT)
+        damage_enemy(bestE, b.dmg, hx, hy, hz)
+        b.dead = true
+        if b.node then pcall(ge.destroy_node, b.node) end
+        table.remove(S.pbullets, i)
+        if S.state ~= "playing" then return end
+      else
+        local out = math.abs(b.x) > 15.0 or math.abs(b.z) > 15.0 or b.y < 0.05 or b.y > 8.5
+        if b.life <= 0.0 or out then
+          if b.node then pcall(ge.destroy_node, b.node) end
+          table.remove(S.pbullets, i)
+        else
+          b.node:set_position(b.x, b.y, b.z)
+        end
+      end
+    end
+  end
+end
+
+local function update_enemy_bolts(dt)
+  local p = S.p
+  for i = #S.ebolts, 1, -1 do
+    local b = S.ebolts[i]
+    if b.dead then
+      table.remove(S.ebolts, i)
+    else
+      b.x = b.x + b.vx * dt
+      b.y = b.y + b.vy * dt
+      b.z = b.z + b.vz * dt
+      b.life = b.life - dt
+      local hit = dist3(b.x, b.y, b.z, p.x, 1.22, p.z) < 0.64
+      if hit then
+        if b.node then pcall(ge.destroy_node, b.node) end
+        table.remove(S.ebolts, i)
+        damage_player(b.dmg)
+        if S.state ~= "playing" then return end
+      else
+        local out = math.abs(b.x) > 15.0 or math.abs(b.z) > 15.0 or b.y < 0.1 or b.y > 8.5
+        if b.life <= 0.0 or out then
+          if b.node then pcall(ge.destroy_node, b.node) end
+          table.remove(S.ebolts, i)
+        else
+          if b.node then b.node:set_position(b.x, b.y, b.z) end
+        end
+      end
+    end
+  end
+end
+
+local function update_pickups(dt)
+  local p = S.p
+  local t = S.animTime
+  for i = #S.pickups, 1, -1 do
+    local pk = S.pickups[i]
+    pk.t = pk.t + dt
+    pk.life = pk.life - dt
+    local bobY = 1.05 + math.sin(t * 3.2 + pk.t) * 0.16
+    if pk.node then
+      pk.node:set_position(pk.x, bobY, pk.z)
+      pk.node:set_rotation(0.0, t * 110.0 + pk.t * 30.0, 0.0)
+    end
+    local d = dist2(pk.x, pk.z, p.x, p.z)
+    local take = false
+    if d < 1.45 then
+      if pk.kind == "heal" then
+        if p.hp < p.maxHp - 0.5 then take = true end
+      else
+        take = true
+      end
+    end
+    if take then
+      if pk.kind == "heal" then
+        local before = p.hp
+        p.hp = math.min(p.maxHp, p.hp + 24)
+        add_popup("+" .. tostring(math.floor(p.hp - before + 0.5)) .. " HP", 0, -112, 0.35, 1.0, 0.58, true)
+      else
+        S.score = S.score + 120
+        p.dashCd = 0.0
+        add_popup("+120  冲刺已重置", 0, -112, 0.38, 0.82, 1.0, true)
+      end
+      play_snd("pickup")
+      if pk.node then pcall(ge.destroy_node, pk.node) end
+      table.remove(S.pickups, i)
+    elseif pk.life <= 0.0 then
+      if pk.node then pcall(ge.destroy_node, pk.node) end
+      table.remove(S.pickups, i)
+    end
+  end
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Update: flow per state
+-- -------------------------------------------------------------------------------------------
+local function menu_rects()
+  return {
+    start = { 440, 312, 400, 58 },
+    help = { 440, 384, 400, 58 },
+    diff = { 440, 456, 400, 58 },
+    snd = { 440, 528, 400, 58 },
+  }
+end
+
+local function update_title(dt)
+  local mx, my = mouse_ui()
+  local r = menu_rects()
+  if ge.is_key_pressed("Enter") then start_run(S.difficulty) return end
+  if ge.is_key_pressed("D") then
+    S.difficulty = (S.difficulty == "normal") and "hard" or "normal"
+    play_snd("click")
+  end
+  if ge.is_key_pressed("M") then
+    S.soundOn = not S.soundOn
+    play_snd("click")
+  end
+  if ge.is_key_pressed("H") or ge.is_key_pressed("F1") then S.prevState = "title" S.state = "help" return end
+  if ge.is_mouse_pressed("left") then
+    if hover(mx, my, r.start[1], r.start[2], r.start[3], r.start[4]) then
+      start_run(S.difficulty)
+    elseif hover(mx, my, r.help[1], r.help[2], r.help[3], r.help[4]) then
+      S.prevState = "title" S.state = "help" play_snd("click")
+    elseif hover(mx, my, r.diff[1], r.diff[2], r.diff[3], r.diff[4]) then
+      S.difficulty = (S.difficulty == "normal") and "hard" or "normal"
+      play_snd("click")
+    elseif hover(mx, my, r.snd[1], r.snd[2], r.snd[3], r.snd[4]) then
+      S.soundOn = not S.soundOn
+      play_snd("click")
+    end
+  end
+  S.yaw = math.sin(S.uiTime * 0.55) * 4.0
+  if NODES.camera then NODES.camera:set_rotation(-2.0, 0.0, 0.0) end
+end
+
+local function update_help(dt)
+  local mx, my = mouse_ui()
+  if ge.is_key_pressed("Escape") or ge.is_key_pressed("Enter") or ge.is_key_pressed("Backspace") then
+    S.state = S.prevState or "title" play_snd("click") return
+  end
+  if ge.is_mouse_pressed("left") and hover(mx, my, 490, 584, 300, 48) then
+    S.state = S.prevState or "title" play_snd("click")
+  end
+end
+
+local function update_upgrade(dt)
+  local mx, my = mouse_ui()
+  if S.cards == nil then return end
+  local x0, cw, gap, y0, ch = 150, 320, 25, 182, 374
+  if ge.is_key_pressed("1") then choose_upgrade(1) return end
+  if ge.is_key_pressed("2") then choose_upgrade(2) return end
+  if ge.is_key_pressed("3") then choose_upgrade(3) return end
+  if ge.is_mouse_pressed("left") then
+    for i = 1, 3 do
+      local x = x0 + (i - 1) * (cw + gap)
+      if hover(mx, my, x, y0, cw, ch) then choose_upgrade(i) return end
+    end
+  end
+end
+
+local function update_paused(dt)
+  local mx, my = mouse_ui()
+  local px, py, pw, ph = 380, 160, 520, 404
+  if ge.is_key_pressed("P") or ge.is_key_pressed("Escape") or ge.is_key_pressed("Enter") then
+    S.state = "playing"
+    ge.set_mouse_captured(true)
+    play_snd("click")
+    return
+  end
+  if ge.is_key_pressed("R") then start_run(S.difficulty) return end
+  if ge.is_mouse_pressed("left") then
+    if hover(mx, my, px + 100, py + 150, 320, 52) then
+      S.state = "playing"
+      ge.set_mouse_captured(true)
+      play_snd("click")
+    elseif hover(mx, my, px + 100, py + 216, 320, 52) then
+      start_run(S.difficulty)
+    elseif hover(mx, my, px + 100, py + 282, 320, 52) then
+      return_to_title()
+    end
+  end
+end
+
+local function update_result(dt)
+  local mx, my = mouse_ui()
+  local px, py, pw, ph = 310, 90, 660, 540
+  if ge.is_key_pressed("R") or ge.is_key_pressed("Enter") then start_run(S.difficulty) return end
+  if ge.is_key_pressed("Escape") then return_to_title() return end
+  if ge.is_mouse_pressed("left") then
+    if hover(mx, my, px + 170, py + 368, 320, 52) then
+      start_run(S.difficulty)
+    elseif hover(mx, my, px + 170, py + 434, 320, 52) then
+      return_to_title()
+    end
+  end
+end
+
+local function update_fx(dt)
+  S.damageFlash = math.max(0.0, S.damageFlash - dt * 2.4)
+  S.shake = math.max(0.0, S.shake - dt * 3.2)
+  if S.hitMarker > 0.0 then S.hitMarker = math.max(0.0, S.hitMarker - dt) end
+  if S.bannerTime > 0.0 then S.bannerTime = math.max(0.0, S.bannerTime - dt) end
+  for i = #S.popups, 1, -1 do
+    local p = S.popups[i]
+    p.life = p.life - dt
+    p.dy = p.dy - dt * 46.0
+    if p.life <= 0.0 then table.remove(S.popups, i) end
+  end
+end
+
+local function update_playing(dt)
+  local p = S.p
+  -- manual pause key / mouse release
+  if ge.is_key_pressed("P") or ge.is_key_pressed("Escape") or not ge.mouse_captured() then
+    S.state = "paused"
+    ge.set_mouse_captured(false)
+    play_snd("click")
+    return
+  end
+
+  S.runTime = S.runTime + dt
+  S.animTime = S.animTime + dt
+  S.gun.cd = math.max(0.0, S.gun.cd - dt)
+
+  local wx, wz = update_player_input(dt)
+
+  if ge.is_mouse_down("left") then handle_fire() end
+
+  -- boss defeated -> short victory beat
+  if S.bossPending > 0.0 then
+    S.bossPending = S.bossPending - dt
+    update_player_bullets(dt)
+    update_enemy_bolts(dt)
+    update_pickups(dt)
+    if S.bossPending <= 0.0 then
+      S.bossPending = 0.0
+      end_run(true)
+    end
+    return
+  end
+
+  update_enemies(dt)
+  if S.state ~= "playing" then return end
+  update_player_bullets(dt)
+  if S.state ~= "playing" then return end
+  update_enemy_bolts(dt)
+  if S.state ~= "playing" then return end
+  update_pickups(dt)
+  if S.state ~= "playing" then return end
+
+  -- wave clear
+  if count_alive() == 0 and S.bossPending <= 0.0 then
+    local waveBonus = 250 * S.wave
+    S.score = S.score + waveBonus
+    add_popup("波次奖励 +" .. tostring(waveBonus), 0, -142, 0.95, 0.82, 0.35, true)
+    if S.wave >= CFG.maxWaves then
+      end_run(true)
+    else
+      enter_upgrade_state()
+    end
+  end
+end
+
+local function update_game(dt)
+  if S == nil then ensure_init() end
+  if dt == nil or dt < 0.0 then dt = 0.0 end
+  if dt > 0.05 then dt = 0.05 end
+  update_layout()
+  S.uiTime = S.uiTime + dt
+  S.frame = (S.frame or 0) + 1
+
+  if S.state == "title" then
+    update_title(dt)
+  elseif S.state == "help" then
+    update_help(dt)
+  elseif S.state == "playing" then
+    update_playing(dt)
+  elseif S.state == "upgrade" then
+    update_upgrade(dt)
+  elseif S.state == "paused" then
+    update_paused(dt)
+  elseif S.state == "dead" or S.state == "victory" then
+    update_result(dt)
+  else
+    S.state = "title"
+  end
+  update_fx(dt)
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Draw: title & help
+-- -------------------------------------------------------------------------------------------
+local function draw_backdrop_vignette(alpha)
+  ge.draw_rect(0, 0, VW, VH, 0.008, 0.012, 0.032, alpha)
+  -- subtle scanline-like top/bottom bands
+  ge.draw_rect(0, 0, VW, 90 * VK, 0.01, 0.015, 0.04, alpha * 0.7)
+  ge.draw_rect(0, VH - 90 * VK, VW, 90 * VK, 0.01, 0.015, 0.04, alpha * 0.7)
+end
+
+local function draw_title()
+  draw_backdrop_vignette(0.76)
+  local W = 1280.0
+  local cx = W * 0.5
+  local pulse = 0.82 + 0.18 * math.sin(S.uiTime * 2.2)
+
+  -- dark title plaque to separate typography from the 3D arena behind it
+  ge.draw_rect(210, 54, 860, 240, 0.012, 0.018, 0.045, 0.89)
+  ge.draw_rect(210, 54, 860, 2, 0.25, 0.72, 1.0, 0.45)
+  ge.draw_rect(210, 292, 860, 2, 0.25, 0.72, 1.0, 0.35)
+  ge.draw_rect(210, 54, 2, 240, 0.25, 0.72, 1.0, 0.35)
+  ge.draw_rect(1068, 54, 2, 240, 0.25, 0.72, 1.0, 0.35)
+  -- top tag
+  textC("GENGINE 2.8.0 · 3D 第一人称竞技场生存射击", cx, 72, 17, 0.58, 0.80, 0.96, 0.95)
+  -- title
+  ge.draw_text("晶核突围", cx - tw("晶核突围", 92) * 0.5 + 4, 122 + 4, 92, 0.02, 0.03, 0.08, 0.85)
+  ge.draw_text("晶核突围", cx - tw("晶核突围", 92) * 0.5, 122, 92, 1.0, 0.82, 0.38, 1.0)
+  textC("A E T H E R   B R E A C H", cx, 226, 29, 0.45, 0.86, 1.0, 0.95)
+  ge.draw_rect(cx - 220, 260, 440, 2, 0.25, 0.72, 1.0, 0.55)
+  textC("守住晶核 · 五波敌潮 · 棱镜巨像 · 全程手动瞄准与射击", cx, 268, 18, 0.72, 0.82, 0.95, 0.9)
+
+  local mx, my = mouse_ui()
+  local r = menu_rects()
+  local diffLabel = "难度：" .. ((S.difficulty == "hard") and "困难" or "普通")
+  local sndLabel = "音效：" .. (S.soundOn and "开启" or "关闭")
+  button(r.start[1], r.start[2], r.start[3], r.start[4], "开始作战", hover(mx, my, r.start[1], r.start[2], r.start[3], r.start[4]))
+  button(r.help[1], r.help[2], r.help[3], r.help[4], "操作说明", hover(mx, my, r.help[1], r.help[2], r.help[3], r.help[4]))
+  button(r.diff[1], r.diff[2], r.diff[3], r.diff[4], diffLabel, hover(mx, my, r.diff[1], r.diff[2], r.diff[3], r.diff[4]),
+    S.difficulty == "hard" and 1.0 or 0.22, S.difficulty == "hard" and 0.45 or 0.82, S.difficulty == "hard" and 0.35 or 1.0)
+  button(r.snd[1], r.snd[2], r.snd[3], r.snd[4], sndLabel, hover(mx, my, r.snd[1], r.snd[2], r.snd[3], r.snd[4]),
+    0.55, 0.85, 1.0)
+
+  -- best record strip
+  local bestTxt
+  if (S.bestScore or 0) > 0 then
+    bestTxt = string.format("最佳战绩：%d 分 · 第 %d 波 · %s难度", S.bestScore, S.bestWave or 1, (S.bestDiff == "hard") and "困难" or "普通")
+  else
+    bestTxt = "最佳战绩：尚未出征 — 点击「开始作战」或按 Enter"
+  end
+  textC(bestTxt, cx, 612, 18, 0.78, 0.85, 0.94, 0.9)
+
+  -- hints
+  textC("鼠标点击按钮  ·  Enter 快速开始  ·  D 切换难度  ·  M 音效  ·  所有战斗均由玩家手动操作", cx, 668, 15, 0.55, 0.66, 0.82, 0.85)
+
+  -- decorative corner brackets
+  local br = {0.25, 0.78, 1.0}
+  local a = 0.6 * pulse
+  ge.draw_rect(40, 40, 70, 2, br[1], br[2], br[3], a)
+  ge.draw_rect(40, 40, 2, 70, br[1], br[2], br[3], a)
+  ge.draw_rect(W - 110, 40, 70, 2, br[1], br[2], br[3], a)
+  ge.draw_rect(W - 42, 40, 2, 70, br[1], br[2], br[3], a)
+  ge.draw_rect(40, 680 - 70, 2, 70, br[1], br[2], br[3], a * 0.7)
+  ge.draw_rect(40, 678, 70, 2, br[1], br[2], br[3], a * 0.7)
+  ge.draw_rect(W - 42, 680 - 70, 2, 70, br[1], br[2], br[3], a * 0.7)
+  ge.draw_rect(W - 110, 678, 70, 2, br[1], br[2], br[3], a * 0.7)
+end
+
+local function draw_help()
+  draw_backdrop_vignette(0.68)
+  local px, py, pw, ph = 180, 74, 920, 580
+  panel(px, py, pw, ph, 0.90, 0.24, 0.72, 1.0, 0.9)
+  textC("操作说明与战场规则", 640, py + 26, 42, 0.96, 0.86, 0.52, 1.0)
+  ge.draw_rect(px + 70, py + 88, pw - 140, 1, 0.28, 0.62, 0.92, 0.6)
+  local lines = {
+    { "移动", "W A S D", "视角", "移动鼠标（方向键可微调）" },
+    { "射击", "按住鼠标左键", "冲刺", "空格（短暂无敌，带冷却）" },
+    { "暂停", "P 或 Esc（释放鼠标）", "重开", "结算或暂停时按 R" },
+    { "目标", "撑过 5 波，击败最终 BOSS「棱镜巨像」", "", "" },
+    { "补给", "每清空一波，从三张补给卡中选一张（按 1 / 2 / 3 或点击）", "", "" },
+    { "敌人", "蜂群无人机近身自爆 ｜ 浮游炮台远程射击 ｜ 重装守卫近战", "", "" },
+    { "BOSS", "环形弹幕、追踪齐射，并在 75% / 50% / 25% 血量召唤增援", "", "" },
+    { "拾取", "绿色十字晶球恢复生命 ｜ 蓝色晶球加分并重置冲刺", "", "" },
+    { "提示", "没有自动瞄准、没有自动开火、没有自动演示，一切靠你自己", "", "" },
+  }
+  local y = py + 112
+  for i = 1, #lines do
+    local l = lines[i]
+    local x = px + 54
+    ge.draw_rect(x, y + 5, 5, 20, 0.28, 0.82, 1.0, 0.95)
+    local tx = x + 18
+    if l[3] ~= "" then
+      ge.draw_text(l[1], tx, y, 19, 0.55, 0.86, 1.0, 1)
+      ge.draw_text(l[2], tx + 62, y, 19, 0.95, 0.97, 1.0, 1)
+      local x2 = tx + 372
+      ge.draw_text(l[3], x2, y, 19, 0.55, 0.86, 1.0, 1)
+      ge.draw_text(l[4], x2 + 62, y, 19, 0.95, 0.97, 1.0, 1)
+    else
+      ge.draw_text(l[1], tx, y, 19, 0.55, 0.86, 1.0, 1)
+      ge.draw_text(l[2], tx + 62, y, 19, 0.93, 0.96, 1.0, 1)
+    end
+    y = y + 43
+  end
+  local mx, my = mouse_ui()
+  button(490, 584, 300, 46, "返回主菜单", hover(mx, my, 490, 584, 300, 46))
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Draw: HUD
+-- -------------------------------------------------------------------------------------------
+local function draw_bar(x, y, w, h, frac, r, g, b)
+  ge.draw_rect(x - 2, y - 2, w + 4, h + 4, 0.01, 0.015, 0.04, 0.82)
+  ge.draw_rect(x, y, w, h, 0.08, 0.10, 0.18, 0.95)
+  local fw = w * clamp(frac, 0.0, 1.0)
+  if fw > 0.5 then ge.draw_rect(x, y, fw, h, r, g, b, 0.98) end
+  -- highlight
+  if fw > 0.5 then ge.draw_rect(x, y, fw, math.max(2, h * 0.28), 1, 1, 1, 0.18) end
+  ge.draw_rect(x, y, w, 1, 0.55, 0.65, 0.85, 0.28)
+  ge.draw_rect(x, y + h - 1, w, 1, 0.02, 0.03, 0.08, 0.5)
+end
+
+local function draw_hud()
+  local k = VK
+  local W, H = 1280.0, 720.0
+  local cx, cy = 640.0, 360.0
+  local p = S.p
+
+  -- damage vignette
+  if S.damageFlash > 0.0 then
+    local a = clamp(S.damageFlash, 0.0, 1.0)
+    ge.draw_rect(0, 0, W, H, 1.0, 0.10, 0.12, a * 0.12)
+    ge.draw_rect(0, 0, W, 26, 0.95, 0.10, 0.12, a * 0.55)
+    ge.draw_rect(0, H - 26, W, 26, 0.95, 0.10, 0.12, a * 0.55)
+    ge.draw_rect(0, 0, 26, H, 0.95, 0.10, 0.12, a * 0.55)
+    ge.draw_rect(W - 26, 0, 26, H, 0.95, 0.10, 0.12, a * 0.55)
+  end
+
+  -- top-left: HP / dash panel
+  panel(24, 20, 312, 112, 0.78, 0.22, 0.72, 1.0, 0.85)
+  ge.draw_rect(24, 20, 5, 112, 0.22, 0.82, 1.0, 0.95)
+  ge.draw_text("生命", 44, 30, 15, 0.58, 0.75, 0.92, 0.95)
+  textR(string.format("%d / %d", math.floor(p.hp + 0.5), math.floor(p.maxHp + 0.5)), 318, 30, 15, 0.96, 0.98, 1.0, 0.98)
+  local hpFrac = p.hp / p.maxHp
+  local hr, hg, hb = 0.25, 0.95, 0.55
+  if hpFrac < 0.35 then hr, hg, hb = 1.0, 0.28, 0.30 elseif hpFrac < 0.65 then hr, hg, hb = 1.0, 0.72, 0.28 end
+  draw_bar(44, 56, 272, 18, hpFrac, hr, hg, hb)
+  ge.draw_text("冲刺 [SPACE]", 44, 88, 13, 0.58, 0.75, 0.92, 0.95)
+  local cdMax = CFG.dashCooldown * p.dashCdMul
+  local dashFrac = (p.dashCd <= 0.0) and 1.0 or (1.0 - p.dashCd / cdMax)
+  draw_bar(148, 94, 132, 6, dashFrac, 0.35, 0.82, 1.0)
+  local dashTxt = (p.dashCd <= 0.0) and "就绪" or string.format("%.1fs", p.dashCd)
+  ge.draw_text(dashTxt, 284, 86, 14, p.dashCd <= 0.0 and 0.4 or 0.95, 0.95, 1.0, 0.95)
+
+  -- top-centre: wave / enemies
+  local waveW = 372
+  panel(cx - waveW * 0.5, 20, waveW, 62, 0.78, 0.24, 0.72, 1.0, 0.85)
+  local diffTxt = (S.difficulty == "hard") and "困难" or "普通"
+  local waveTxt = (S.wave >= CFG.maxWaves) and "最终波" or ("第 " .. tostring(S.wave) .. " / " .. tostring(CFG.maxWaves) .. " 波")
+  textC(waveTxt .. " · " .. diffTxt, cx, 26, 23, 0.96, 0.98, 1.0, 1)
+  local remain = count_alive()
+  textC("剩余敌人 " .. tostring(remain), cx, 55, 14, 0.62, 0.78, 0.94, 0.95)
+
+  -- top-right: score panel
+  panel(944, 20, 312, 96, 0.78, 0.24, 0.72, 1.0, 0.85)
+  ge.draw_rect(1251, 20, 5, 96, 1.0, 0.72, 0.32, 0.95)
+  ge.draw_text("得分", 964, 30, 15, 0.58, 0.75, 0.92, 0.95)
+  textR(tostring(S.score), 1240, 26, 34, 1.0, 0.86, 0.45, 1.0)
+  local acc = (S.shots > 0) and math.floor(S.hits * 100.0 / S.shots + 0.5) or 0
+  ge.draw_text(string.format("击杀 %d  ·  命中 %d%%", S.kills, acc), 964, 74, 14, 0.78, 0.86, 0.97, 0.95)
+
+  -- boss bar
+  if S.boss ~= nil and S.boss.alive then
+    local bw = 590
+    local bx = cx - bw * 0.5
+    local by = 96
+    panel(bx - 16, by - 6, bw + 32, 56, 0.80, 0.95, 0.3, 0.78, 0.9)
+    ge.draw_text("棱镜巨像", bx, by, 16, 1.0, 0.72, 0.92, 1.0)
+    local stage = S.boss.hp / S.boss.maxHp
+    local phaseTxt = (stage <= 0.34) and "第三阶段" or ((stage <= 0.67) and "第二阶段" or "第一阶段")
+    ge.draw_text("· " .. phaseTxt, bx + 88, by + 2, 13, 1.0, 0.76, 0.94, 0.9)
+    textR(string.format("%d / %d", math.floor(S.boss.hp + 0.5), math.floor(S.boss.maxHp + 0.5)), bx + bw, by, 14, 1.0, 0.86, 0.94, 0.95)
+    draw_bar(bx, by + 24, bw, 16, stage, 0.95, 0.26, 0.78)
+  end
+
+  -- wave banner
+  if S.bannerTime > 0.0 and S.bannerText ~= "" then
+    local a = clamp(S.bannerTime / 0.5, 0.0, 1.0)
+    local bw = 520
+    local bx = cx - bw * 0.5
+    local by = (S.boss ~= nil) and 178 or 112
+    ge.draw_rect(bx, by, bw, 46, 0.02, 0.03, 0.08, 0.72 * a)
+    ge.draw_rect(bx, by, 4, 46, 0.28, 0.82, 1.0, a)
+    ge.draw_rect(bx + bw - 4, by, 4, 46, 0.28, 0.82, 1.0, a)
+    textC(S.bannerText, cx, by + 10, 24, 1.0, 0.88, 0.52, a)
+  end
+
+  -- crosshair + hit marker
+  local hx = cx
+  local hy = cy
+  local aimAlpha = 0.88
+  local c = 0.55, 0.96, 1.0
+  if S.hitMarker > 0.0 then
+    local a = clamp(S.hitMarker / 0.22, 0.0, 1.0)
+    local r0, r1 = 7.0, 18.0
+    local col = { 1.0, 0.82, 0.32 }
+    local d0, d1 = 5.0, 12.0
+    ge.draw_line(hx - 15, hy - 15, hx - 5, hy - 5, col[1], col[2], col[3], a)
+    ge.draw_line(hx + 15, hy - 15, hx + 5, hy - 5, col[1], col[2], col[3], a)
+    ge.draw_line(hx - 15, hy + 15, hx - 5, hy + 5, col[1], col[2], col[3], a)
+    ge.draw_line(hx + 15, hy + 15, hx + 5, hy + 5, col[1], col[2], col[3], a)
+  end
+  -- shadow
+  ge.draw_rect(hx - 6.5, hy - 1.5, 5, 3, 0, 0, 0, 0.5)
+  ge.draw_rect(hx + 1.5, hy - 1.5, 5, 3, 0, 0, 0, 0.5)
+  ge.draw_rect(hx - 1.5, hy - 6.5, 3, 5, 0, 0, 0, 0.5)
+  ge.draw_rect(hx - 1.5, hy + 1.5, 3, 5, 0, 0, 0, 0.5)
+  -- ticks
+  ge.draw_rect(hx - 14, hy - 1, 7, 2, c, 1.0, 1.0, aimAlpha)
+  ge.draw_rect(hx + 7, hy - 1, 7, 2, c, 1.0, 1.0, aimAlpha)
+  ge.draw_rect(hx - 1, hy - 14, 2, 7, c, 1.0, 1.0, aimAlpha)
+  ge.draw_rect(hx - 1, hy + 7, 2, 7, c, 1.0, 1.0, aimAlpha)
+  ge.draw_rect(hx - 1.5, hy - 1.5, 3, 3, 1.0, 1.0, 1.0, 0.95)
+
+  -- floating hit popups
+  for i = 1, #S.popups do
+    local pp = S.popups[i]
+    local a = clamp(pp.life / pp.maxLife * 1.5, 0.0, 1.0)
+    local size = pp.big and 26 or 21
+    textC(pp.text, cx + pp.dx, cy + pp.dy, size, pp.r, pp.g, pp.b, a)
+  end
+
+  -- bottom hint strip
+  ge.draw_rect(0, H - 46, W, 46, 0.01, 0.015, 0.04, 0.58)
+  ge.draw_rect(0, H - 46, W, 1, 0.25, 0.5, 0.8, 0.35)
+  local hint = "WASD 移动  ·  鼠标 / 方向键 视角  ·  左键射击  ·  空格冲刺  ·  P 暂停"
+  textC(hint, cx, H - 31, 15, 0.72, 0.82, 0.95, 0.9)
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Draw: overlays (pause / upgrade / result)
+-- -------------------------------------------------------------------------------------------
+local function draw_pause_overlay()
+  ge.draw_rect(0, 0, VW, VH, 0.008, 0.012, 0.032, 0.66)
+  local px, py, pw, ph = 380, 160, 520, 404
+  panel(px, py, pw, ph, 0.92, 0.22, 0.8, 1.0, 0.95)
+  textC("战术暂停", 640, py + 34, 44, 0.90, 0.96, 1.0, 1)
+  textC("已释放鼠标 · 第 " .. tostring(S.wave) .. " 波进行中", 640, py + 98, 17, 0.62, 0.78, 0.94, 0.95)
+  local mx, my = mouse_ui()
+  button(px + 100, py + 150, 320, 52, "继续作战", hover(mx, my, px + 100, py + 150, 320, 52))
+  button(px + 100, py + 216, 320, 52, "重新开始", hover(mx, my, px + 100, py + 216, 320, 52))
+  button(px + 100, py + 282, 320, 52, "返回主菜单", hover(mx, my, px + 100, py + 282, 320, 52))
+  textC("P / Esc 继续  ·  R 快速重开", 640, py + 360, 14, 0.58, 0.70, 0.86, 0.85)
+end
+
+local function draw_card_icon(id, cx, cy, r, g, b)
+  if id == "dmg" then
+    ge.draw_rect(cx - 8, cy - 20, 16, 26, r, g, b, 0.95)
+    ge.draw_rect(cx - 4, cy - 30, 8, 10, r, g, b, 0.75)
+    ge.draw_rect(cx - 12, cy + 4, 24, 6, r, g, b, 0.85)
+    ge.draw_line(cx - 22, cy - 8, cx - 14, cy - 8, r, g, b, 0.7)
+    ge.draw_line(cx + 14, cy - 8, cx + 22, cy - 8, r, g, b, 0.7)
+  elseif id == "rate" then
+    ge.draw_line(cx + 4, cy - 30, cx - 12, cy - 4, r, g, b, 0.95)
+    ge.draw_line(cx - 12, cy - 4, cx + 4, cy - 4, r, g, b, 0.95)
+    ge.draw_line(cx + 4, cy - 4, cx - 6, cy + 26, r, g, b, 0.95)
+    ge.draw_line(cx + 4, cy - 30, cx + 4, cy - 4, r, g, b, 0.6)
+  elseif id == "armor" then
+    ge.draw_rect(cx - 20, cy - 22, 40, 34, r, g, b, 0.85)
+    ge.draw_rect(cx - 12, cy + 12, 24, 12, r, g, b, 0.7)
+    ge.draw_rect(cx - 4, cy - 12, 8, 26, 0.04, 0.06, 0.12, 0.9)
+    ge.draw_rect(cx - 12, cy - 2, 24, 7, 0.04, 0.06, 0.12, 0.9)
+  else
+    ge.draw_line(cx - 22, cy - 14, cx - 6, cy - 26, r, g, b, 0.95)
+    ge.draw_line(cx - 6, cy - 26, cx - 6, cy - 6, r, g, b, 0.95)
+    ge.draw_line(cx - 6, cy - 6, cx - 22, cy + 2, r, g, b, 0.95)
+    ge.draw_line(cx + 2, cy - 14, cx + 18, cy - 26, r, g, b, 0.95)
+    ge.draw_line(cx + 18, cy - 26, cx + 18, cy - 6, r, g, b, 0.95)
+    ge.draw_line(cx + 18, cy - 6, cx + 2, cy + 2, r, g, b, 0.95)
+    ge.draw_rect(cx - 20, cy + 14, 40, 4, r, g, b, 0.55)
+  end
+end
+
+local function draw_upgrade_overlay()
+  ge.draw_rect(0, 0, VW, VH, 0.008, 0.012, 0.032, 0.52)
+  textC("战场补给 · 三选一", 640, 66, 46, 1.0, 0.86, 0.46, 1)
+  textC("第 " .. tostring(S.wave) .. " 波已肃清 — 选择一项强化（按 1 / 2 / 3 或点击卡片）", 640, 128, 19, 0.72, 0.86, 1.0, 0.95)
+  if S.cards == nil then return end
+  local mx, my = mouse_ui()
+  local x0, cw, gap, y0, ch = 150, 320, 25, 176, 386
+  for i = 1, 3 do
+    local c = S.cards[i]
+    local x = x0 + (i - 1) * (cw + gap)
+    local hot = hover(mx, my, x, y0, cw, ch)
+    local r, g, b = c.col[1], c.col[2], c.col[3]
+    -- translucent dark card body + bright border
+    ge.draw_rect(x, y0, cw, ch, 0.03, 0.045, 0.095, hot and 0.94 or 0.88)
+    ge.draw_rect(x, y0 + 116, cw, ch - 116, r * 0.10, g * 0.11, b * 0.14, 0.72)
+    local bw = hot and 3 or 2
+    ge.draw_rect(x, y0, cw, bw, r, g, b, hot and 1 or 0.8)
+    ge.draw_rect(x, y0 + ch - bw, cw, bw, r, g, b, hot and 1 or 0.65)
+    ge.draw_rect(x, y0, bw, ch, r, g, b, hot and 1 or 0.8)
+    ge.draw_rect(x + cw - bw, y0, bw, ch, r, g, b, hot and 1 or 0.8)
+    -- icon window (top part open so 3D scene glows through subtly)
+    ge.draw_rect(x + 2, y0 + 2, cw - 4, 112, 0.02, 0.03, 0.07, 0.35)
+    draw_card_icon(c.id, x + cw * 0.5, y0 + 60, r, g, b)
+    ge.draw_rect(x + 28, y0 + 118, cw - 56, 1, r, g, b, 0.5)
+    textC(c.name, x + cw * 0.5, y0 + 128, 28, r, g, b, 1)
+    textC(c.tag, x + cw * 0.5, y0 + 166, 14, 0.68, 0.8, 0.95, 0.9)
+    local lines = wrap_text(c.desc, 17, cw - 48)
+    local ty = y0 + 198
+    for k = 1, #lines do
+      textC(lines[k], x + cw * 0.5, ty, 17, 0.88, 0.92, 0.98, 0.95)
+      ty = ty + 25
+    end
+    local have = (S.upgrades and S.upgrades[c.id]) or 0
+    if have > 0 then
+      textC("已叠加 ×" .. tostring(have), x + cw * 0.5, y0 + 304, 15, 1.0, 0.82, 0.4, 0.95)
+    else
+      textC("新强化", x + cw * 0.5, y0 + 304, 15, 0.55, 0.75, 0.9, 0.75)
+    end
+    ge.draw_rect(x + 44, y0 + 334, cw - 88, 2, r, g, b, 0.4)
+    textC("按 " .. tostring(i) .. " 选择", x + cw * 0.5, y0 + 346, 17, hot and 1.0 or 0.72, hot and 0.96 or 0.84, hot and 0.7 or 0.96, 0.95)
+  end
+  textC("已获得：" .. (#(S.takenNames or {}) > 0 and table.concat(S.takenNames, "  ·  ") or "暂无强化"), 640, 610, 15, 0.62, 0.76, 0.92, 0.85)
+  textC("提示：生命可以在战斗中用绿色晶球恢复，别急着只堆伤害", 640, 646, 14, 0.52, 0.64, 0.8, 0.75)
+end
+
+local function draw_result_overlay(won)
+  ge.draw_rect(0, 0, VW, VH, 0.008, 0.012, 0.032, 0.66)
+  local px, py, pw, ph = 310, 90, 660, 540
+  if won then
+    panel(px, py, pw, ph, 0.92, 1.0, 0.74, 0.32, 0.95)
+    textC("晶核已稳定！", 640, py + 34, 52, 1.0, 0.84, 0.36, 1)
+    textC("棱镜巨像被击碎，空间站重新亮起蓝色灯火", 640, py + 102, 18, 0.72, 0.86, 1.0, 0.95)
+  else
+    panel(px, py, pw, ph, 0.92, 1.0, 0.32, 0.34, 0.95)
+    textC("作战失败", 640, py + 34, 52, 1.0, 0.38, 0.36, 1)
+    textC("晶核护盾破裂 — 调整走位与冲刺时机，再战一次", 640, py + 102, 18, 0.86, 0.78, 0.82, 0.95)
+  end
+  ge.draw_rect(px + 70, py + 134, pw - 140, 1, 0.35, 0.5, 0.78, 0.6)
+  local acc = (S.shots > 0) and math.floor(S.hits * 100.0 / S.shots + 0.5) or 0
+  local rows = {
+    { "难度", (S.difficulty == "hard") and "困难" or "普通" },
+    { "到达波次", string.format("第 %d / %d 波", S.resultWave or S.wave, CFG.maxWaves) },
+    { "击杀数", tostring(S.kills) },
+    { "射击命中率", acc .. "%" },
+    { "用时", fmt_time(S.resultTime or S.runTime) },
+    { "最终得分", tostring(S.score) },
+  }
+  local y = py + 152
+  for i = 1, #rows do
+    local row = rows[i]
+    ge.draw_rect(px + 96, y + 5, 4, 20, 0.28, 0.78, 1.0, 0.75)
+    ge.draw_text(row[1], px + 116, y, 20, 0.68, 0.80, 0.95, 0.95)
+    if i == #rows then
+      textR(row[2], px + pw - 96, y - 5, 32, 1.0, 0.86, 0.42, 1.0)
+    else
+      textR(row[2], px + pw - 96, y, 20, 0.95, 0.97, 1.0, 0.98)
+    end
+    y = y + 36
+  end
+  local mx, my = mouse_ui()
+  button(px + 170, py + 378, 320, 52, "再来一局", hover(mx, my, px + 170, py + 378, 320, 52),
+    won and 1.0 or 1.0, won and 0.78 or 0.42, won and 0.34 or 0.38)
+  button(px + 170, py + 434, 320, 52, "返回主菜单", hover(mx, my, px + 170, py + 434, 320, 52))
+  textC("R 快速重开  ·  Esc 返回主菜单", 640, py + 498, 14, 0.58, 0.70, 0.86, 0.85)
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Render entry
+-- -------------------------------------------------------------------------------------------
+function draw_game()
+  local st = S.state
+  if st == "title" then
+    draw_title()
+  elseif st == "help" then
+    draw_help()
+  elseif st == "playing" then
+    draw_hud()
+  elseif st == "paused" then
+    draw_hud()
+    draw_pause_overlay()
+  elseif st == "upgrade" then
+    draw_upgrade_overlay()
+  elseif st == "dead" then
+    draw_hud()
+    draw_result_overlay(false)
+  elseif st == "victory" then
+    draw_hud()
+    draw_result_overlay(true)
+  end
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Lifecycle / init
+-- -------------------------------------------------------------------------------------------
+local function default_state()
+  return {
+    state = "title", prevState = "title",
+    difficulty = "normal", soundOn = true,
+    bestScore = 0, bestWave = 1, bestDiff = "normal",
+    p = {
+      x = 0.0, z = 10.5, yaw = 0.0, pitch = 0.0, vx = 0.0, vz = 0.0,
+      hp = 100.0, maxHp = 100.0, dashCd = 0.0, dashTimer = 0.0, dashCdMul = 1.0, invuln = 0.0,
+      dashX = 0.0, dashZ = -1.0, bobPhase = 0.0, bobY = 0.0, recoil = 0.0,
+      kickPitch = 0.0, kickYaw = 0.0, flashTimer = 0.0, flashOn = false,
+    },
+    gun = { dmg = CFG.baseDmg, interval = CFG.baseInterval, cd = 0.0 },
+    enemies = {}, pbullets = {}, ebolts = {}, pickups = {}, popups = {},
+    upgrades = {}, takenNames = {}, cards = nil,
+    kills = 0, shots = 0, hits = 0, score = 0, wave = 1, runTime = 0.0, animTime = 0.0,
+    hitMarker = 0.0, damageFlash = 0.0, shake = 0.0,
+    boss = nil, bossAlive = false, bossPending = 0.0,
+    bannerText = "", bannerTime = 0.0,
+    resultWon = false, resultTime = 0.0, resultWave = 1,
+    frame = 0, uiTime = 0.0,
+  }
+end
+
+function ensure_init()
+  update_layout()
+  if S == nil then S = default_state() end
+  cache_nodes()
+end
+
+function OnAwake(self)
+  ensure_init()
+  if ge.clock_ms then math.randomseed((math.floor(ge.clock_ms()) % 2147483646) + 1) end
+  if __ABShotSetup then __ABShotSetup() end
+  if __ABAutoTestSetup and ge.getenv and ge.getenv("AB_AUTOTEST") ~= "" then __ABAutoTestSetup() end
+  ge.log("[AETHER] ready (manual aim/fire only, no auto-aim/auto-fire/demo)")
+end
+
+function OnStart(self)
+  ensure_init()
+end
+
+function OnUpdate(self, dt)
+  if S == nil then ensure_init() end
+  if _G.AB_AUTO ~= nil and _G.AB_AUTO.tick ~= nil then _G.AB_AUTO.tick() end
+  update_game(dt)
+end
+
+function OnRender(self)
+  if S == nil then ensure_init() end
+  update_layout()
+  if NODES ~= nil and NODES.player ~= nil and S.state == "title" then
+    -- keep the menu camera at the spawn pose even if no gameplay has started yet
+    if NODES.camera then NODES.camera:set_rotation(-2.0, 0.0, 0.0) end
+  end
+  draw_game()
+end
+
+function OnDestroy(self)
+  ge.set_mouse_captured(false)
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Opt-in QA hooks (only active when AB_QA / AB_SHOT env vars are set; normal play unaffected).
+--  Used by the automated verification harness to snapshot states and drive the real update loop
+--  with simulated player input. Never runs automatically in a normal game session.
+-- -------------------------------------------------------------------------------------------
+function __ABShotSetup()
+  ensure_init()
+  _G.AB_QA = {
+    state = function() return S end,
+    start_run = start_run,
+    return_to_title = return_to_title,
+    spawn_wave = start_wave,
+    spawn_enemy = spawn_enemy,
+    spawn_enemy_bolt = spawn_enemy_bolt,
+    choose_upgrade = choose_upgrade,
+    kill_enemy = kill_enemy,
+    damage_player = damage_player,
+    step = function(dt) update_game(dt or (1 / 60)) end,
+    fire = handle_fire,
+    count_alive = count_alive,
+  }
+  if not ge.getenv then return end
+  local shot = ge.getenv("AB_SHOT")
+  if shot == nil or shot == "" then return end
+  if shot == "help" then
+    S.state = "help" S.prevState = "title" return
+  elseif shot == "upgrade" then
+    start_run("normal")
+    clear_list(S.enemies, true)
+    S.enemies = {}
+    S.wave = 2
+    S.score = 1840
+    S.kills = 12
+    S.runTime = 58.0
+    S.upgrades = { dmg = 1 }
+    S.takenNames = { "高能弹头" }
+    S.p.hp = 82
+    S.state = "upgrade"
+    S.cards = make_upgrade_cards()
+    S.bannerText = "" S.bannerTime = 0.0
+    ge.set_mouse_captured(false)
+    return
+  elseif shot == "paused" then
+    start_run("normal")
+    S.wave = 2
+    spawn_enemy("drone", -4.5, 2.0, 2.5)
+    spawn_enemy("drone", 3.5, 2.1, 1.5)
+    spawn_enemy("spitter", 0.5, 2.5, -3.5)
+    S.kills = 9
+    S.score = 980
+    S.runTime = 41.0
+    S.bannerTime = 0.0
+    S.state = "paused"
+    ge.set_mouse_captured(false)
+    return
+  elseif shot == "playing" or shot == "combat" then
+    start_run("normal")
+    S.wave = 2
+    S.kills = 8
+    S.score = 920
+    S.runTime = 36.0
+    spawn_enemy("drone", -4.2, 2.0, 2.0)
+    spawn_enemy("drone", 3.8, 2.15, 1.4)
+    spawn_enemy("spitter", 0.4, 2.55, -3.2)
+    spawn_enemy("drone", -1.5, 1.85, -0.5)
+    S.p.yaw = -5.0
+    S.p.pitch = 2.0
+    S.bannerText = "" S.bannerTime = 0.0
+    return
+  elseif shot == "boss" then
+    start_run("normal")
+    S.wave = 5
+    S.kills = 42
+    S.score = 6100
+    S.runTime = 118.0
+    spawn_enemy("boss", 0.0, 3.1, -7.5)
+    if S.boss then S.boss.hp = S.boss.maxHp * 0.42 end
+    spawn_enemy("drone", -5.2, 2.1, 1.0)
+    spawn_enemy("drone", 5.0, 2.0, 0.5)
+    spawn_enemy("spitter", 4.8, 2.4, -5.5)
+    S.p.yaw = 0.0
+    S.p.pitch = 6.0
+    S.bannerText = "最终波 · 棱镜巨像"
+    S.bannerTime = 1.8
+    return
+  elseif shot == "dead" or shot == "victory" then
+    start_run("normal")
+    clear_list(S.enemies, true)
+    S.enemies = {}
+    S.wave = (shot == "victory") and 5 or 3
+    S.kills = (shot == "victory") and 58 or 24
+    S.shots = 260
+    S.hits = (shot == "victory") and 178 or 96
+    S.score = (shot == "victory") and 8420 or 2360
+    S.runTime = (shot == "victory") and 196.0 or 74.0
+    S.resultWave = S.wave
+    S.resultTime = S.runTime
+    S.bannerTime = 0.0
+    S.state = shot
+    S.resultWon = (shot == "victory")
+    ge.set_mouse_captured(false)
+    return
+  end
+end
+
+-- -------------------------------------------------------------------------------------------
+--  Opt-in automated functional test (only active when AB_AUTOTEST env var is set).
+--  It drives the real scene + real update loop with virtual keyboard/mouse input (no game-side
+--  auto aim or auto fire); used by the headless verification run to prove every flow works.
+-- -------------------------------------------------------------------------------------------
+function __ABAutoTestSetup()
+  ensure_init()
+  local AUTO = { down = {}, pressed = {}, mouseDown = false, mousePressed = false, mx = 640, my = 360, mdx = 0, mdy = 0, captured = true }
+  ge.is_key_down = function(k) return AUTO.down[k] == true end
+  ge.is_key_pressed = function(k) return AUTO.pressed[k] == true end
+  ge.is_mouse_down = function(b) return AUTO.mouseDown end
+  ge.is_mouse_pressed = function(b) return AUTO.mousePressed end
+  ge.mouse_position = function() return AUTO.mx, AUTO.my end
+  ge.mouse_delta = function() return AUTO.mdx, AUTO.mdy end
+  ge.mouse_captured = function() return AUTO.captured end
+  ge.set_mouse_captured = function(v) AUTO.captured = not not v end
+
+  local passes, fails = 0, 0
+  local function chk(cond, name, detail)
+    if cond then
+      passes = passes + 1
+      ge.log("[ABTEST] PASS " .. name .. ((detail ~= nil) and (" | " .. tostring(detail)) or ""))
+    else
+      fails = fails + 1
+      ge.log("[ABTEST] FAIL " .. name .. " | " .. tostring(detail))
+    end
+  end
+  local co
+  local function wait(n) for i = 1, (n or 1) do coroutine.yield() end end
+  local function press(k) AUTO.pressed[k] = true end
+  local function click(x, y) AUTO.mx = x AUTO.my = y AUTO.mousePressed = true end
+
+  -- Optional "bot" mode: drives the real game loop with virtual keyboard + relative mouse
+  -- deltas (a simulated human aiming/tracking, moving, strafing, dashing and picking cards).
+  -- It uses no game-side targeting code and is only active when AB_AUTOTEST=bot[_hard].
+  local mode = (ge.getenv and ge.getenv("AB_AUTOTEST")) or "flow"
+  if mode == "bot" or mode == "bot_hard" then
+    local botCo = coroutine.create(function()
+      if mode == "bot_hard" then press("D"); wait(1) end
+      click(640, 341); wait(2)
+      local frames = 0
+      while frames < 24000 do
+        local st = S.state
+        if st == "victory" or st == "dead" then break end
+        if st == "upgrade" then
+          AUTO.down = {}
+          AUTO.mouseDown = false
+          if S.cards ~= nil then
+            local prio = { dmg = 4, rate = 3, armor = 3, dash = 1 }
+            local pick, bestP = 1, -1
+            for i = 1, #S.cards do
+              local pv = prio[S.cards[i].id] or 0
+              if pv > bestP then bestP = pv pick = i end
+            end
+            press(tostring(pick))
+          end
+        elseif st == "playing" then
+          local best, bd = nil, 1e9
+          for i = 1, #S.enemies do
+            local e = S.enemies[i]
+            if e.alive then
+              local d = dist3(e.x, e.y, e.z, S.p.x, 1.25, S.p.z)
+              if d < bd then bd = d best = e end
+            end
+          end
+          local eyeY = CFG.eyeHeight + S.p.bobY
+          if best ~= nil then
+            local dx, dy, dz = best.x - S.p.x, best.y - eyeY, best.z - S.p.z
+            local dyaw = math.deg(math.atan(-dx, -dz)) - S.p.yaw
+            while dyaw > 180 do dyaw = dyaw - 360 end
+            while dyaw < -180 do dyaw = dyaw + 360 end
+            local horiz = math.sqrt(dx * dx + dz * dz)
+            local dpitch = math.deg(math.atan(dy, math.max(horiz, 0.01))) - S.p.pitch
+            AUTO.mdx = clamp(-dyaw / CFG.lookSens, -40, 40)
+            AUTO.mdy = clamp(-dpitch / CFG.lookSens, -40, 40)
+            AUTO.mouseDown = (math.abs(dyaw) < 9.0 and math.abs(dpitch) < 12.0)
+          else
+            AUTO.mouseDown = false
+          end
+          local wx, wz = 0.0, 0.0
+          for i = 1, #S.enemies do
+            local e = S.enemies[i]
+            if e.alive then
+              local ddx, ddz = S.p.x - e.x, S.p.z - e.z
+              local d = math.sqrt(ddx * ddx + ddz * ddz)
+              if d < 1e-3 then d = 1e-3 end
+              local push = (d < 6.0) and ((6.0 - d) / 6.0) or 0.0
+              local w = (e.kind == "boss") and 2.4 or 1.6
+              wx = wx + ddx / d * push * w
+              wz = wz + ddz / d * push * w
+              wx = wx + ddz / d * 0.5
+              wz = wz - ddx / d * 0.5
+            end
+          end
+          if S.p.x > 11.0 then wx = wx - (S.p.x - 11.0) * 2.0 end
+          if S.p.x < -11.0 then wx = wx + (-11.0 - S.p.x) * 2.0 end
+          if S.p.z > 11.0 then wz = wz - (S.p.z - 11.0) * 2.0 end
+          if S.p.z < -11.0 then wz = wz + (-11.0 - S.p.z) * 2.0 end
+          for i = 1, #CFG.pillars do
+            local ddx, ddz = S.p.x - CFG.pillars[i][1], S.p.z - CFG.pillars[i][2]
+            local d = math.sqrt(ddx * ddx + ddz * ddz)
+            if d < 2.6 then
+              local l = math.max(d, 0.05)
+              wx = wx + ddx / l * 1.8
+              wz = wz + ddz / l * 1.8
+            end
+          end
+          if S.p.hp < 72.0 then
+            local bp, bpd = nil, 49.0
+            for i = 1, #S.pickups do
+              local pk = S.pickups[i]
+              if pk.kind == "heal" then
+                local d = dist2(pk.x, pk.z, S.p.x, S.p.z)
+                if d < bpd then bpd = d bp = pk end
+              end
+            end
+            if bp ~= nil then
+              local ddx, ddz = bp.x - S.p.x, bp.z - S.p.z
+              local l = math.max(0.01, math.sqrt(ddx * ddx + ddz * ddz))
+              wx = wx + ddx / l * 2.4
+              wz = wz + ddz / l * 2.4
+            end
+          end
+          local wl = math.sqrt(wx * wx + wz * wz)
+          if wl > 1e-4 then wx, wz = wx / wl, wz / wl end
+          local yawR = math.rad(S.p.yaw)
+          local fx, fz = -math.sin(yawR), -math.cos(yawR)
+          local rx, rz = math.cos(yawR), -math.sin(yawR)
+          local fi = wx * fx + wz * fz
+          local si = wx * rx + wz * rz
+          AUTO.down["W"] = (fi > 0.25)
+          AUTO.down["S"] = (fi < -0.25)
+          AUTO.down["D"] = (si > 0.25)
+          AUTO.down["A"] = (si < -0.25)
+          local danger = false
+          for i = 1, #S.ebolts do
+            local b = S.ebolts[i]
+            if dist3(b.x, b.y, b.z, S.p.x, 1.22, S.p.z) < 2.1 then danger = true end
+          end
+          if best ~= nil and bd < ((best.kind == "boss") and 4.4 or 2.3) then danger = true end
+          if danger and S.p.dashCd <= 0.0 then press("Space") end
+        else
+          AUTO.down = {}
+          AUTO.mouseDown = false
+          if st == "paused" then press("P") end
+        end
+        wait(1)
+        frames = frames + 1
+        if frames % 600 == 0 then
+          ge.log(string.format("[ABTEST BOT] t=%d state=%s wave=%d hp=%.0f/%.0f alive=%d kills=%d score=%d",
+            frames, S.state, S.wave, S.p.hp, S.p.maxHp, count_alive(), S.kills, S.score))
+        end
+      end
+      local okWin = (S.state == "victory")
+      ge.log(string.format("[ABTEST BOT SUMMARY] %s difficulty=%s state=%s wave=%d hp=%.0f kills=%d score=%d time=%.1fs frames=%d",
+        okWin and "PASS" or "FAIL", S.difficulty, S.state, S.wave, S.p.hp, S.kills, S.score, S.runTime, frames))
+      _G.AB_AUTO.done = true
+    end)
+    _G.AB_AUTO = {
+      done = false,
+      tick = function()
+        AUTO.pressed = {}
+        AUTO.mousePressed = false
+        AUTO.mdx = 0
+        AUTO.mdy = 0
+        if coroutine.status(botCo) ~= "dead" then
+          local ok, err = coroutine.resume(botCo)
+          if not ok then
+            ge.log("[ABTEST BOT SUMMARY] FAIL coroutine error | " .. tostring(err))
+            _G.AB_AUTO.done = true
+          end
+        end
+      end,
+    }
+    return
+  end
+
+  co = coroutine.create(function()
+    -- 0) boot + title menu interaction
+    chk(S.state == "title", "boot state is title", S.state)
+    chk(ge.find_node("Player") ~= nil, "scene Player node loaded")
+    chk(ge.find_node("Camera3D") ~= nil, "scene Camera3D node loaded")
+    chk(ge.node_count() >= 65, "scene nodes instanced", ge.node_count())
+
+    local d0 = S.difficulty
+    press("D"); wait(1); chk(S.difficulty ~= d0, "title D toggles difficulty", S.difficulty)
+    press("D"); wait(1); chk(S.difficulty == d0, "title D toggles difficulty back", S.difficulty)
+    local s0 = S.soundOn
+    press("M"); wait(1); chk(S.soundOn ~= s0, "title M toggles sound", S.soundOn)
+    press("M"); wait(1); chk(S.soundOn == s0, "title M restores sound", S.soundOn)
+
+    click(640, 413); wait(1); chk(S.state == "help", "help button opens help", S.state)
+    click(640, 607); wait(1); chk(S.state == "title", "help back button returns title", S.state)
+
+    click(640, 341); wait(2)
+    chk(S.state == "playing", "start button enters playing", S.state)
+    chk(S.wave == 1, "run starts at wave 1", S.wave)
+    chk(count_alive() >= 5, "wave 1 enemies spawned from prefabs", count_alive())
+    chk(AUTO.captured == true, "mouse captured while playing", AUTO.captured)
+    chk(S.p.hp == 100 and S.p.maxHp == 100, "player starts at 100 hp", S.p.hp)
+
+    -- 1) movement, mouse look, dash (+ i-frames)
+    local z0 = S.p.z
+    AUTO.down["W"] = true
+    AUTO.mdx = 120
+    wait(1)
+    chk(S.p.yaw < -1.0, "mouse look changes yaw", string.format("%.1f", S.p.yaw))
+    AUTO.mdx = 0
+    wait(28)
+    AUTO.down["W"] = false
+    chk(S.p.z < z0 - 1.2, "W moves forward", string.format("%.2f -> %.2f", z0, S.p.z))
+
+    S.p.x, S.p.z = 0.0, 10.5
+    S.p.yaw, S.p.pitch = 0.0, 0.0
+    S.p.vx, S.p.vz = 0.0, 0.0
+    S.p.hp = 100.0
+    S.p.dashCd = 0.0
+    wait(1)
+    AUTO.down["W"] = true
+    press("Space")
+    wait(1)
+    chk(S.p.dashTimer > 0.0 or S.p.dashCd > 0.0, "Space starts dash", string.format("dashT=%.2f cd=%.2f", S.p.dashTimer, S.p.dashCd))
+    local hpBeforeDashHit = S.p.hp
+    damage_player(25)
+    chk(S.p.hp == hpBeforeDashHit, "dash invulnerability blocks damage", S.p.hp)
+    wait(13)
+    AUTO.down["W"] = false
+    chk(S.p.dashCd > 0.0, "dash goes on cooldown", string.format("%.2f", S.p.dashCd))
+    chk(S.p.z < 9.8, "dash displaces player", string.format("%.2f", S.p.z))
+
+    -- 2) isolated manual shooting: park wave-1 enemies far away, spawn one target in front
+    for i = 1, #S.enemies do
+      local e = S.enemies[i]
+      if e.alive then
+        e.speed = 0.0
+        e.fireTimer = 999.0
+        e.x, e.y, e.z = -11.5, 2.0, -11.0 + (i % 3) * 0.3
+        if e.node then e.node:set_position(e.x, e.y, e.z) end
+      end
+    end
+    S.p.x, S.p.z = 0.0, 10.5
+    S.p.yaw, S.p.pitch = 0.0, 0.0
+    S.p.vx, S.p.vz = 0.0, 0.0
+    S.p.hp = 100.0
+    S.p.dashCd = 0.0
+    S.p.invuln = 0.0
+    wait(1)
+    local testDrone = spawn_enemy("drone", 0.0, 1.52, 4.8)
+    wait(1)
+    chk(testDrone ~= nil and testDrone.alive, "target drone spawned in front of player")
+
+    local shots0, kills0, score0 = S.shots, S.kills, S.score
+    AUTO.mouseDown = true
+    wait(4)
+    chk(S.shots > shots0, "LMB fires projectiles manually", S.shots)
+    chk(#S.pbullets > 0, "player projectile prefabs alive", #S.pbullets)
+    wait(30)
+    AUTO.mouseDown = false
+    chk(S.kills == kills0 + 1, "manual fire destroys the drone", S.kills)
+    chk(S.score > score0, "kill awards score", S.score)
+    local shots1 = S.shots
+    wait(45)
+    chk(S.shots == shots1, "no auto-fire while LMB is released", S.shots)
+    chk(#S.pbullets == 0, "expired projectiles are cleaned up", #S.pbullets)
+
+    -- 3) pickups & enemy projectile damage
+    S.p.hp = 40.0
+    drop_pickup("heal", S.p.x, S.p.z)
+    wait(2)
+    chk(S.p.hp > 40.0, "heal pickup restores hp", S.p.hp)
+    local sc0 = S.score
+    S.p.dashCd = 1.0
+    drop_pickup("energy", S.p.x, S.p.z)
+    wait(2)
+    chk(S.score >= sc0 + 120, "energy pickup awards score", S.score)
+    chk(S.p.dashCd == 0.0, "energy pickup resets dash cooldown", S.p.dashCd)
+    S.p.hp = 100.0
+    spawn_enemy_bolt(S.p.x, 1.22, S.p.z, 0.0, 0.0, 0.0, 10.0)
+    wait(2)
+    chk(S.p.hp < 100.0, "enemy bolt deals contact damage", S.p.hp)
+
+    -- 4) wave clear -> three-card upgrade -> next wave (waves 1-4)
+    for i = 1, #S.enemies do
+      local e = S.enemies[i]
+      if e.alive then kill_enemy(e, false) end
+    end
+    wait(2)
+    chk(S.state == "upgrade", "clearing wave 1 enters upgrade state", S.state)
+    chk(S.cards ~= nil and #S.cards == 3, "three upgrade cards offered", S.cards and #S.cards or -1)
+    local before = { dmg = S.gun.dmg, interval = S.gun.interval, maxHp = S.p.maxHp }
+    local chosen = S.cards[1].id
+    press("1"); wait(2)
+    chk(S.state == "playing" and S.wave == 2, "selecting card starts wave 2", S.state .. " wave " .. S.wave)
+    chk(#S.takenNames == 1, "upgrade selection recorded", S.takenNames[1])
+    local applied = (chosen == "dmg" and S.gun.dmg > before.dmg) or
+                    (chosen == "rate" and S.gun.interval < before.interval) or
+                    (chosen == "armor" and S.p.maxHp > before.maxHp) or
+                    (chosen == "dash")
+    chk(applied, "chosen upgrade effect applied", chosen)
+    for w = 2, 4 do
+      chk(count_alive() > 0, "wave " .. w .. " enemies spawned", count_alive())
+      for i = 1, #S.enemies do
+        local e = S.enemies[i]
+        if e.alive then kill_enemy(e, false) end
+      end
+      wait(2)
+      chk(S.state == "upgrade", "wave " .. w .. " clear enters upgrade", S.state)
+      chk(S.cards ~= nil and #S.cards == 3, "wave " .. w .. " offers 3 cards")
+      press(tostring((w % 3) + 1)); wait(2)
+      chk(S.state == "playing" and S.wave == w + 1, "wave " .. (w + 1) .. " begins after card pick", S.state .. " wave " .. S.wave)
+    end
+
+    -- 5) final wave boss mechanics + victory
+    chk(S.wave == 5, "reached final wave 5", S.wave)
+    chk(S.boss ~= nil and S.boss.alive and S.boss.kind == "boss", "Prism Colossus boss spawned", S.boss and S.boss.kind or "nil")
+    local boss = S.boss
+    chk(boss ~= nil and boss.maxHp >= 900, "boss has large hp pool", boss and boss.maxHp)
+    wait(180)
+    chk(#S.ebolts > 0, "boss fires projectile patterns", #S.ebolts)
+    if boss ~= nil then boss.hp = boss.maxHp * 0.70 end
+    wait(2)
+    chk(count_alive() >= 3, "boss summons adds at 75% hp", count_alive())
+    if boss ~= nil then boss.hp = boss.maxHp * 0.30 end
+    wait(2)
+    chk(count_alive() >= 5, "boss summons more adds in phase 3", count_alive())
+    if boss ~= nil then
+      kill_enemy(boss, false)
+      chk(S.bossPending > 0.0, "boss death starts victory beat", S.bossPending)
+    end
+    wait(95)
+    chk(S.state == "victory", "boss defeat leads to victory", S.state)
+    chk(S.resultWon == true, "victory result flag set", S.resultWon)
+    chk((S.bestScore or 0) >= S.score and (S.bestScore or 0) > 0, "best score recorded", S.bestScore)
+
+    -- 6) victory result buttons + pause menu buttons
+    click(640, 494); wait(2)
+    chk(S.state == "playing" and S.wave == 1 and S.p.hp == 100, "victory restart button works", S.state)
+    press("P"); wait(1)
+    chk(S.state == "paused", "P pauses gameplay", S.state)
+    click(640, 336); wait(1)
+    chk(S.state == "playing", "pause continue button works", S.state)
+    press("P"); wait(1)
+    chk(S.state == "paused", "P pauses again", S.state)
+    click(640, 402); wait(2)
+    chk(S.state == "playing" and S.wave == 1, "pause restart button works", S.state)
+    press("P"); wait(1)
+    click(640, 468); wait(2)
+    chk(S.state == "title", "pause return-to-menu button works", S.state)
+    chk((S.bestScore or 0) > 0, "best score persists on title screen", S.bestScore)
+
+    -- 7) death, restart, quick restart and return-to-menu
+    click(640, 341); wait(2)
+    chk(S.state == "playing", "start from title again works", S.state)
+    damage_player(1000); wait(1)
+    chk(S.state == "dead", "lethal damage causes dead state", S.state)
+    chk(S.resultWon == false, "death result flag is defeat", S.resultWon)
+    click(640, 494); wait(2)
+    chk(S.state == "playing", "dead restart button works", S.state)
+    damage_player(1000); wait(1)
+    chk(S.state == "dead", "second death reaches dead state", S.state)
+    press("R"); wait(2)
+    chk(S.state == "playing" and S.wave == 1, "R quick-restarts from dead screen", S.state)
+    damage_player(1000); wait(1)
+    chk(S.state == "dead", "third death reaches dead state", S.state)
+    click(640, 550); wait(2)
+    chk(S.state == "title", "dead return-to-menu button works", S.state)
+
+    ge.log(string.format("[ABTEST SUMMARY] pass=%d fail=%d", passes, fails))
+  end)
+
+  _G.AB_AUTO = {
+    done = false,
+    tick = function()
+      AUTO.pressed = {}
+      AUTO.mousePressed = false
+      AUTO.mdx = 0
+      AUTO.mdy = 0
+      if coroutine.status(co) ~= "dead" then
+        local ok, err = coroutine.resume(co)
+        if not ok then
+          fails = fails + 1
+          ge.log("[ABTEST] FAIL coroutine error | " .. tostring(err))
+          ge.log(string.format("[ABTEST SUMMARY] pass=%d fail=%d", passes, fails))
+          _G.AB_AUTO.done = true
+        end
+      end
+    end,
+  }
+end

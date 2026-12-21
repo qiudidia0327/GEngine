@@ -57,4 +57,16 @@ GE_TEST(commandline, flags) {
     GE_CHECK(help.showHelp);
     const AppOptions ver = Parse({"GEEditor.exe", "--version"});
     GE_CHECK(ver.showVersion);
+
+    // Scene-aware Lua eval flags: --with-scene and --lua-frames.
+    const AppOptions lua = Parse({"GEEditor.exe", "--project", "projects/AetherBreach",
+                                  "--headless", "--run-lua", "probe.lua", "--with-scene",
+                                  "--lua-frames", "12"});
+    GE_CHECK_EQ(lua.runLuaPath, std::string("probe.lua"));
+    GE_CHECK(lua.runLuaWithScene);
+    GE_CHECK_EQ(lua.runLuaFrames, 12);
+    GE_CHECK(lua.IsHeadless());
+    const AppOptions luaDefaults = Parse({"GEEditor.exe", "--run-lua", "probe.lua"});
+    GE_CHECK(luaDefaults.runLuaWithScene == false);
+    GE_CHECK_EQ(luaDefaults.runLuaFrames, 0);
 }

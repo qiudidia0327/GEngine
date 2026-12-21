@@ -82,6 +82,8 @@ nlohmann::json BuildConfig::ToJson() const {
     doc["output_dir"] = outputDir;
     doc["executable_name"] = executableName;
     doc["verify_run"] = verifyRun;
+    doc["compress_pak"] = compressPak;
+    doc["hide_console"] = hideConsole;
     return doc;
 }
 
@@ -129,6 +131,8 @@ bool BuildConfig::FromJson(const nlohmann::json& doc, BuildConfig& out, std::str
         parsed.executableName = doc["executable_name"].get<std::string>();
     }
     parsed.verifyRun = doc.value("verify_run", true);
+    parsed.compressPak = doc.value("compress_pak", true);
+    parsed.hideConsole = doc.value("hide_console", false);
     if (!parsed.NormalizeAndValidate(outMessage)) return false;
     out = std::move(parsed);
     return true;

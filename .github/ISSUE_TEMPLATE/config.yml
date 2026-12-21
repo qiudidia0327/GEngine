@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 📖 官方文档中心
+    url: https://4mqnsakpvq1em.doubao.link/app/app_17mdw460c71
+    about: 安装、编辑器、Lua API、MCP、CLI、打包发布与创作手册
+  - name: 🌐 VeeStudio 官网
+    url: https://github.com/qiudidia0327/GEngine
+    about: 下载 GEngine 4.0.0、注册开发者通行证、浏览官方宣传片

@@ -35,6 +35,7 @@ public:
 
 private:
     void RegisterShortcuts();
+    void ApplyUiScale(float scale);
     void BuildDefaultLayout(unsigned int dockId, const ImGuiViewport* viewport);
     void DrawMainMenuBar();
     void DrawToolbar(const ImGuiViewport* viewport, float topOffset, float height);
@@ -46,12 +47,19 @@ private:
     bool m_active = false;
     bool m_showWelcome = false;
     bool m_layoutBuilt = false;
+    bool m_forceDefaultLayout = false; // "重置界面布局" menu action rebuilds the default dock tree
+    bool m_showResetLayoutConfirm = false; // confirmation modal before rebuilding the dock layout
+    bool m_useVulkan = false; // ImGui renderer + platform backend: Vulkan instead of OpenGL
     std::vector<SaveHandler> m_saveHandlers;
     bool RequestSave(bool saveAs);
 };
 
 // Registers the editor shell module on an Application.
 void RegisterEditorShell(Application& app);
+
+// Registers default Ctrl+7..Ctrl+0 bindings for Sheet/Animation/AudioLab/TileMap.
+// Workspace 1..6 (Scene/2D/3D/Blueprint/Script/AI) come from ShortcutManager::RegisterDefaults.
+void RegisterWorkspaceSwitchShortcuts(ShortcutManager& shortcuts);
 
 } // namespace editor
 } // namespace ge

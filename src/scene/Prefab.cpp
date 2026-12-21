@@ -203,13 +203,24 @@ bool Prefab::LoadFromString(std::unique_ptr<Node>& outRoot, const std::string& j
         if (outError != nullptr) *outError = ErrorCode::PrefabParseFailed;
         return false;
     }
-    std::unique_ptr<Node> root = SceneSerializer::NodeFromJson(doc["root"]);
+    std::unique_ptr<Node> root;
+    try {
+        root = SceneSerializer::NodeFromJson(doc["root"]);
+    } catch (const std::exception& e) {
+        GE_ERRORF("prefab", ErrorCode::PrefabParseFailed,
+                  "Prefab JSON contains a field with the wrong type: %s", e.what());
+        if (outError != nullptr) *outError = ErrorCode::PrefabParseFailed;
+        return false;
+    }
     if (!root) {
         GE_ERROR("prefab", ErrorCode::PrefabParseFailed, "Prefab root node is invalid");
         if (outError != nullptr) *outError = ErrorCode::PrefabParseFailed;
         return false;
     }
-    if (outName != nullptr) *outName = doc.value("name", root->Name());
+    if (outName != nullptr) {
+        *outName = (doc.contains("name") && doc["name"].is_string()) ? doc["name"].get<std::string>()
+                                                                     : root->Name();
+    }
     outRoot = std::move(root);
     if (outError != nullptr) *outError = ErrorCode::Ok;
     return true;
@@ -325,12 +336,19 @@ bool Prefab::DisconnectInstance(Node* instanceRoot) {
 
 bool Prefab::ApplyNodeJsonToExisting(Node& target, const nlohmann::json& nodeJson) {
     if (!nodeJson.is_object()) return false;
-    target.SetName(nodeJson.value("name", target.Name()));
-    target.SetKind(nodeJson.value("kind", target.Kind()));
-    target.SetActive(nodeJson.value("active", true));
-    target.SetScriptPath(nodeJson.value("script", std::string()));
-    target.SetPrefabPath(nodeJson.value("prefab", std::string()));
-    target.SetPrefabBaseJson(nodeJson.value("prefab_base", std::string()));
+    auto strOr = [&nodeJson](const char* key, const std::string& def) {
+        return (nodeJson.contains(key) && nodeJson[key].is_string())
+                   ? nodeJson[key].get<std::string>()
+                   : def;
+    };
+    target.SetName(strOr("name", target.Name()));
+    target.SetKind(strOr("kind", target.Kind()));
+    target.SetActive((nodeJson.contains("active") && nodeJson["active"].is_boolean())
+                         ? nodeJson["active"].get<bool>()
+                         : true);
+    target.SetScriptPath(strOr("script", std::string()));
+    target.SetPrefabPath(strOr("prefab", std::string()));
+    target.SetPrefabBaseJson(strOr("prefab_base", std::string()));
     Transform t;
     if (nodeJson.contains("transform")) {
         t = TransformFromJson(nodeJson["transform"], t);

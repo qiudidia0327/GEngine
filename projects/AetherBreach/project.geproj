@@ -1,0 +1,8 @@
+{
+  "format_version": 1,
+  "name": "晶核突围",
+  "engine_version": "2.8.0",
+  "template": "",
+  "description": "3D 第一人称竞技场生存射击：五波敌人 + 棱镜巨像 BOSS、三选一战场补给、三档难度/操作说明/主菜单/暂停/胜负结算，全程手动瞄准与射击",
+  "start_scene": "assets/scenes/main.gescene"
+}

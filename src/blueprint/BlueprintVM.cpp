@@ -54,6 +54,7 @@ void BlueprintVM::StartWithVariables(BlueprintGraph& graph,
                                      const std::map<std::string, BlueprintValue>& overrides) {
     m_pending.clear();
     m_time = 0.0;
+    m_steps = 0;
     m_running = true;
     m_lastError.clear();
     ResetVariables(graph);
@@ -63,10 +64,13 @@ void BlueprintVM::StartWithVariables(BlueprintGraph& graph,
             var != nullptr ? CoerceValue(kv.second, var->type) : kv.second;
         m_variables[kv.first] = value;
     }
-    // Fire every flow.start node in graph order.
+    // Fire every flow.start node in graph order; collect per-frame flow.update events.
     std::vector<std::string> starts;
+    m_tickGraph = &graph;
+    m_updateNodes.clear();
     for (const auto& node : graph.Nodes()) {
         if (node.type == "flow.start") starts.push_back(node.id);
+        if (node.type == "flow.update") m_updateNodes.push_back(node.id);
     }
     for (const auto& id : starts) {
         ContinueImpl(graph, id, "then", 0);
@@ -77,10 +81,14 @@ void BlueprintVM::StartWithVariables(BlueprintGraph& graph,
 void BlueprintVM::Stop() {
     m_running = false;
     m_pending.clear();
+    m_updateNodes.clear();
 }
 
 void BlueprintVM::Update(float dt) {
     if (!m_running) return;
+    // The step budget is a per-update guard against runaway exec loops; reset it every frame
+    // so long-lived graphs with flow.update/delay nodes keep running.
+    m_steps = 0;
     m_time += static_cast<double>(dt > 0.0f ? dt : 0.0f);
 
     // Collect due continuations (handlers may schedule new delays while we run them).
@@ -99,15 +107,24 @@ void BlueprintVM::Update(float dt) {
         if (!m_running) break;
         if (pd.graph != nullptr) ContinueImpl(*pd.graph, pd.nodeId, pd.outputPin, 0);
     }
+    // Per-frame event nodes (flow.update): each tick continues from their "then" pin.
+    if (m_running && m_tickGraph != nullptr && !m_updateNodes.empty()) {
+        for (const std::string& id : m_updateNodes) {
+            if (!m_running) break;
+            ContinueImpl(*m_tickGraph, id, "then", 0);
+        }
+    }
 }
 
 void BlueprintVM::ExecuteFromPin(BlueprintGraph& graph, const std::string& nodeId,
                                  const std::string& outputPinName) {
     m_running = true;
+    m_steps = 0;
     ContinueImpl(graph, nodeId, outputPinName, 0);
 }
 
 void BlueprintVM::ExecuteNode(BlueprintGraph& graph, const std::string& nodeId) {
+    m_steps = 0;
     BlueprintNode* node = graph.FindNode(nodeId);
     if (node == nullptr) {
         m_lastError = "ExecuteNode: node not found: " + nodeId;

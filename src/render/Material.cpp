@@ -71,8 +71,12 @@ bool Material::ParseFromString(const std::string& text, Material& out, ErrorCode
     }
 
     Material material;
-    material.name = doc.value("name", std::string("material"));
-    material.shaderPath = doc.value("shader", std::string());
+    material.name = (doc.contains("name") && doc["name"].is_string())
+                        ? doc["name"].get<std::string>()
+                        : std::string("material");
+    material.shaderPath = (doc.contains("shader") && doc["shader"].is_string())
+                              ? doc["shader"].get<std::string>()
+                              : std::string("");
     if (material.shaderPath.empty()) {
         GE_ERRORF("material", ErrorCode::MaterialParseFailed,
                   "Material '%s' has no shader path", material.name.c_str());

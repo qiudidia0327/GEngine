@@ -4,12 +4,33 @@
 #include "scene/Scene.h"
 
 #include <algorithm>
+#include <mutex>
+#include <unordered_set>
 
 namespace ge {
 
-Node::Node(std::string name) : m_name(std::move(name)), m_uid(Uid::Generate()) {}
+namespace {
+// Heap-allocated so it outlives static destruction order (nodes may be destroyed very late).
+std::mutex& LiveNodesMutex() {
+    static std::mutex* mutex = new std::mutex();
+    return *mutex;
+}
+std::unordered_set<const Node*>& LiveNodes() {
+    static std::unordered_set<const Node*>* set = new std::unordered_set<const Node*>();
+    return *set;
+}
+} // namespace
+
+Node::Node(std::string name) : m_name(std::move(name)), m_uid(Uid::Generate()) {
+    std::lock_guard<std::mutex> lock(LiveNodesMutex());
+    LiveNodes().insert(this);
+}
 
 Node::~Node() {
+    {
+        std::lock_guard<std::mutex> lock(LiveNodesMutex());
+        LiveNodes().erase(this);
+    }
     // Detach components so they see a valid null owner; children are destroyed by unique_ptr.
     for (auto& comp : m_components) {
         if (comp) comp->Detach();
@@ -20,6 +41,12 @@ Node::~Node() {
     }
 }
 
+bool Node::IsAlive(const Node* node) {
+    if (node == nullptr) return false;
+    std::lock_guard<std::mutex> lock(LiveNodesMutex());
+    return LiveNodes().count(node) != 0;
+}
+
 Node* Node::ChildAt(size_t index) const {
     return index < m_children.size() ? m_children[index].get() : nullptr;
 }
@@ -28,12 +55,26 @@ Node* Node::AddChild(std::unique_ptr<Node> child) {
     if (!child) return nullptr;
     if (child.get() == this || child->IsAncestorOf(this)) return nullptr; // prevent cycles
     if (child->m_parent != nullptr) {
-        child->m_parent->DetachChild(child.get());
+        // Reparent: the old parent is still the sole owner of the node. Release our reference
+        // first, then let DetachChild hand ownership back instead of letting the temporary
+        // unique_ptr destroy the node while the old parent still holds it.
+        Node* oldParent = child->m_parent;
+        Node* rawChild = child.get();
+        child.release();
+        std::unique_ptr<Node> detached = oldParent->DetachChild(rawChild);
+        if (!detached) {
+            child.reset(rawChild); // restore ownership if the parent link was out of sync
+            return nullptr;
+        }
+        child = std::move(detached);
     }
     Node* raw = child.get();
     raw->SetParentInternal(this);
     raw->SetSceneRecursive(m_scene);
     m_children.push_back(std::move(child));
+    // Explicitly mark the attached subtree dirty: MarkWorldDirtyRecursive() early-outs when
+    // `this` was already dirty, which would leave the new child's cached world matrix stale.
+    raw->MarkWorldDirtyRecursive();
     MarkWorldDirtyRecursive();
     return raw;
 }
@@ -53,6 +94,8 @@ std::unique_ptr<Node> Node::DetachChild(Node* child) {
             m_children.erase(it);
             owned->m_parent = nullptr;
             owned->SetSceneRecursive(nullptr);
+            // The detached subtree must recompute its world matrices without the old parent.
+            owned->MarkWorldDirtyRecursive();
             MarkWorldDirtyRecursive();
             return owned;
         }

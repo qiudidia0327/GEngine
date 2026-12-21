@@ -1,0 +1,31 @@
+name: 💡 功能建议
+description: 想要新功能、新节点或更好的使用体验？告诉我们
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你的想法
+      description: 希望 GEngine 增加或改进什么？
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: 使用场景与价值
+      description: 它会在什么场景帮到你或你的项目？
+  - type: dropdown
+    id: area
+    attributes:
+      label: 相关模块
+      options:
+        - 编辑器 / UI
+        - 2D / 3D 渲染
+        - 动画 / 音效 / 瓦片地图
+        - 实时光照 / 物理
+        - 资源导入 / 导出
+        - Lua / 蓝图
+        - AI / MCP / CLI
+        - 文档 / 官网
+        - 其他

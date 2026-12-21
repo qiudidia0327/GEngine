@@ -41,7 +41,7 @@ bool Scene::DestroyNode(Node* node) {
     if (node->GetScene() != this) return false;
     if (!node->m_pendingDestroy) {
         node->MarkSubtreeForDestroy();
-        m_pendingDestroy.push_back(node);
+        m_pendingDestroy.push_back(node->Id());
     }
     return true;
 }
@@ -65,8 +65,9 @@ void Scene::ProcessPendingDestroy() {
     if (m_pendingDestroy.empty()) return;
     auto pending = std::move(m_pendingDestroy);
     m_pendingDestroy.clear();
-    for (Node* node : pending) {
-        if (node == nullptr || node->m_parent == nullptr) continue;
+    for (const Uid& uid : pending) {
+        Node* node = FindNodeByUid(uid);
+        if (node == nullptr || node == m_root.get() || node->m_parent == nullptr) continue;
         // Skip nodes whose ancestor is also pending (they were destroyed with the ancestor).
         Node* cur = node->m_parent;
         bool ancestorPending = false;
@@ -115,8 +116,11 @@ void Scene::EnsureStartedRecursive(Node* node) {
         node->OnStart();
         node->m_state = NodeState::Started;
     }
-    for (auto& c : node->ChildrenMutable()) {
-        if (c) EnsureStartedRecursive(c.get());
+    // Snapshot the child count: OnAwake/OnStart callbacks may spawn children (vector realloc).
+    const size_t count = node->ChildrenMutable().size();
+    for (size_t i = 0; i < count && i < node->ChildrenMutable().size(); ++i) {
+        Node* c = node->ChildrenMutable()[i].get();
+        if (c) EnsureStartedRecursive(c);
     }
 }
 
@@ -129,11 +133,17 @@ void Scene::FixedUpdateRecursive(Node* node, float fixedDt) {
     if (node == nullptr || !node->m_active) return;
     EnsureStartedRecursive(node);
     node->OnFixedUpdate(fixedDt);
-    for (auto& comp : node->m_components) {
+    // Index loop with a snapshot count: callbacks may add/remove components on this node.
+    const size_t compCount = node->m_components.size();
+    for (size_t i = 0; i < compCount && i < node->m_components.size(); ++i) {
+        Component* comp = node->m_components[i].get();
         if (comp && comp->IsEnabled()) comp->OnFixedUpdate(fixedDt);
     }
-    for (auto& c : node->ChildrenMutable()) {
-        if (c) FixedUpdateRecursive(c.get(), fixedDt);
+    // Snapshot the child count so fixed-update callbacks may safely spawn children.
+    const size_t count = node->ChildrenMutable().size();
+    for (size_t i = 0; i < count && i < node->ChildrenMutable().size(); ++i) {
+        Node* c = node->ChildrenMutable()[i].get();
+        if (c) FixedUpdateRecursive(c, fixedDt);
     }
 }
 
@@ -146,7 +156,10 @@ void Scene::UpdateRecursive(Node* node, float dt) {
     if (node == nullptr || !node->m_active) return;
     EnsureStartedRecursive(node);
     node->OnUpdate(dt);
-    for (auto& comp : node->m_components) {
+    // Index loop with a snapshot count: callbacks may add/remove components on this node.
+    const size_t compCount = node->m_components.size();
+    for (size_t i = 0; i < compCount && i < node->m_components.size(); ++i) {
+        Component* comp = node->m_components[i].get();
         if (comp && comp->IsEnabled()) comp->OnUpdate(dt);
     }
     // Iterate over a snapshot count so children added during update are still visited next frame.
@@ -167,8 +180,11 @@ void Scene::Update(float dt) {
 void Scene::RenderRecursive(Node* node) {
     if (node == nullptr || !node->m_active) return;
     node->OnRender();
-    for (auto& c : node->ChildrenMutable()) {
-        if (c) RenderRecursive(c.get());
+    // Snapshot the child count: render hooks may spawn nodes (vector realloc).
+    const size_t count = node->ChildrenMutable().size();
+    for (size_t i = 0; i < count && i < node->ChildrenMutable().size(); ++i) {
+        Node* c = node->ChildrenMutable()[i].get();
+        if (c) RenderRecursive(c);
     }
 }
 

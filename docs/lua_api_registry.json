@@ -1,6 +1,278 @@
 {
   "api_version": "1.0",
   "categories": {
+    "2d": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Loads (and caches) a texture as a sprite handle for ge.draw_sprite/ge.draw_sheet; -1 on failure, 0 = white quad.",
+        "name": "ge.load_sprite",
+        "params": [
+          "path: string"
+        ],
+        "returns": "number",
+        "signature": "ge.load_sprite(path)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Draws one frame of a regular sprite-sheet atlas at world (x, y). Call every frame. Very fast: same-texture draws batch into one call.",
+        "name": "ge.draw_sheet",
+        "params": [
+          "handle: number",
+          "x: number",
+          "y: number",
+          "w: number",
+          "h: number",
+          "cols: number",
+          "rows: number",
+          "frame: number",
+          "r: number",
+          "g: number",
+          "b: number",
+          "a?: number",
+          "rot?: number",
+          "flipX?: boolean",
+          "flipY?: boolean"
+        ],
+        "returns": "",
+        "signature": "ge.draw_sheet(handle, x, y, w, h, cols, rows, frame, r, g, b, a?, rot?, flipX?, flipY?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Draws a world-space sprite sampling the given UV rect (0..1, v=0 is top row).",
+        "name": "ge.draw_sprite_uv",
+        "params": [
+          "handle: number",
+          "x: number",
+          "y: number",
+          "w: number",
+          "h: number",
+          "u0: number",
+          "v0: number",
+          "u1: number",
+          "v1: number",
+          "r: number",
+          "g: number",
+          "b: number",
+          "a?: number",
+          "rot?: number",
+          "flipX?: boolean",
+          "flipY?: boolean"
+        ],
+        "returns": "",
+        "signature": "ge.draw_sprite_uv(handle, x, y, w, h, u0, v0, u1, v1, r, g, b, a?, rot?, flipX?, flipY?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Draws a whole texture as a world-space sprite centered at (x, y).",
+        "name": "ge.draw_sprite",
+        "params": [
+          "handle: number",
+          "x: number",
+          "y: number",
+          "w: number",
+          "h: number",
+          "r: number",
+          "g: number",
+          "b: number",
+          "a?: number",
+          "rot?: number",
+          "flipX?: boolean",
+          "flipY?: boolean"
+        ],
+        "returns": "",
+        "signature": "ge.draw_sprite(handle, x, y, w, h, r, g, b, a?, rot?, flipX?, flipY?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Draws an untextured colored world-space rectangle (shadows, bars, particles).",
+        "name": "ge.draw_quad",
+        "params": [
+          "x: number",
+          "y: number",
+          "w: number",
+          "h: number",
+          "r: number",
+          "g: number",
+          "b: number",
+          "a?: number",
+          "rot?: number"
+        ],
+        "returns": "",
+        "signature": "ge.draw_quad(x, y, w, h, r, g, b, a?, rot?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Bulk version of ge.draw_sheet: `packed` is a Lua string of little-endian float32 records (12 floats each: x, y, w, h, frame, rot, r, g, b, a, flipX, flipY), e.g. built with string.pack(\"<ffffffffffff\", ...). Returns the number of sprites queued. One call replaces thousands of per-sprite calls in horde scenes.",
+        "name": "ge.draw_sheet_batch",
+        "params": [
+          "handle: number",
+          "cols: number",
+          "rows: number",
+          "packed: string"
+        ],
+        "returns": "number",
+        "signature": "ge.draw_sheet_batch(handle, cols, rows, packed)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Drops cached sprite texture handles (call after switching project or reloading atlases).",
+        "name": "ge.clear_sprite_cache",
+        "params": [],
+        "returns": "",
+        "signature": "ge.clear_sprite_cache()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the runtime viewport size (width, height) in pixels; 1280x720 before the first frame.",
+        "name": "ge.viewport_size",
+        "params": [],
+        "returns": "number, number",
+        "signature": "ge.viewport_size()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Number of immediate-mode world sprites queued for the current frame.",
+        "name": "ge.sprite_command_count",
+        "params": [],
+        "returns": "number",
+        "signature": "ge.sprite_command_count()"
+      }
+    ],
+    "animation": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Play an animation clip on the node's AnimatorComponent (auto-added if missing).",
+        "name": "ge.anim.play",
+        "params": [
+          "node: Node",
+          "clipName: string (optional)"
+        ],
+        "returns": "bool",
+        "signature": "ge.anim.play(node[, clipName])"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Stop playback and reset to the first frame.",
+        "name": "ge.anim.stop",
+        "params": [
+          "node: Node"
+        ],
+        "returns": "bool",
+        "signature": "ge.anim.stop(node)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Pause playback at the current time.",
+        "name": "ge.anim.pause",
+        "params": [
+          "node: Node"
+        ],
+        "returns": "bool",
+        "signature": "ge.anim.pause(node)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Resume paused playback.",
+        "name": "ge.anim.resume",
+        "params": [
+          "node: Node"
+        ],
+        "returns": "bool",
+        "signature": "ge.anim.resume(node)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Seek to time t (seconds) and evaluate.",
+        "name": "ge.anim.set_time",
+        "params": [
+          "node: Node",
+          "t: number"
+        ],
+        "returns": "bool",
+        "signature": "ge.anim.set_time(node, t)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Current playback time in seconds.",
+        "name": "ge.anim.time",
+        "params": [
+          "node: Node"
+        ],
+        "returns": "number",
+        "signature": "ge.anim.time(node)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Duration of the current clip in seconds.",
+        "name": "ge.anim.duration",
+        "params": [
+          "node: Node"
+        ],
+        "returns": "number",
+        "signature": "ge.anim.duration(node)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether the node is currently playing.",
+        "name": "ge.anim.is_playing",
+        "params": [
+          "node: Node"
+        ],
+        "returns": "bool",
+        "signature": "ge.anim.is_playing(node)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Load a .geanim clip (project-relative path) into the node's AnimatorComponent.",
+        "name": "ge.anim.add_clip",
+        "params": [
+          "node: Node",
+          "path: string"
+        ],
+        "returns": "bool",
+        "signature": "ge.anim.add_clip(node, path)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Name of the current clip.",
+        "name": "ge.anim.current_clip",
+        "params": [
+          "node: Node"
+        ],
+        "returns": "string",
+        "signature": "ge.anim.current_clip(node)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Number of clips loaded on the node.",
+        "name": "ge.anim.clip_count",
+        "params": [
+          "node: Node"
+        ],
+        "returns": "int",
+        "signature": "ge.anim.clip_count(node)"
+      }
+    ],
     "audio": [
       {
         "api_version": "1.0",
@@ -34,6 +306,82 @@
         "params": [],
         "returns": "",
         "signature": "ge.stop_all_sounds()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the volume (0..1) of a playing sound.",
+        "name": "ge.set_sound_volume",
+        "params": [
+          "handle: integer",
+          "volume: number"
+        ],
+        "returns": "",
+        "signature": "ge.set_sound_volume(handle, volume)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether the sound with the given handle is still playing.",
+        "name": "ge.is_sound_playing",
+        "params": [
+          "handle: integer"
+        ],
+        "returns": "boolean",
+        "signature": "ge.is_sound_playing(handle)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Pauses a playing sound (Resume continues from the same position).",
+        "name": "ge.pause_sound",
+        "params": [
+          "handle: integer"
+        ],
+        "returns": "",
+        "signature": "ge.pause_sound(handle)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Resumes a paused sound.",
+        "name": "ge.resume_sound",
+        "params": [
+          "handle: integer"
+        ],
+        "returns": "",
+        "signature": "ge.resume_sound(handle)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether the sound with the given handle is paused.",
+        "name": "ge.is_sound_paused",
+        "params": [
+          "handle: integer"
+        ],
+        "returns": "boolean",
+        "signature": "ge.is_sound_paused(handle)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the master volume for all sounds (0..1).",
+        "name": "ge.set_master_volume",
+        "params": [
+          "volume: number"
+        ],
+        "returns": "",
+        "signature": "ge.set_master_volume(volume)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the current master volume.",
+        "name": "ge.get_master_volume",
+        "params": [],
+        "returns": "number",
+        "signature": "ge.get_master_volume()"
       }
     ],
     "blueprint": [
@@ -48,6 +396,384 @@
         ],
         "returns": "boolean",
         "signature": "ge.run_blueprint(path, variables?)"
+      }
+    ],
+    "component": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the node's SpriteComponent or nil.",
+        "name": "Node:get_sprite",
+        "params": [],
+        "returns": "SpriteComponent|nil",
+        "signature": "node:get_sprite()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the node's RigidBody2DComponent or nil.",
+        "name": "Node:get_rigidbody",
+        "params": [],
+        "returns": "RigidBody2D|nil",
+        "signature": "node:get_rigidbody()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the node's 2D collider (BoxCollider2D / CircleCollider2D) or nil.",
+        "name": "Node:get_collider",
+        "params": [],
+        "returns": "Collider2D|nil",
+        "signature": "node:get_collider()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the node's SpriteAnimationComponent or nil.",
+        "name": "Node:get_animation",
+        "params": [],
+        "returns": "SpriteAnimation|nil",
+        "signature": "node:get_animation()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Restarts the sprite animation from its start frame.",
+        "name": "Animation:play",
+        "params": [],
+        "returns": "",
+        "signature": "anim:play()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Stops the animation and resets to its start frame.",
+        "name": "Animation:stop",
+        "params": [],
+        "returns": "",
+        "signature": "anim:stop()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Freezes the animation on its current frame.",
+        "name": "Animation:pause",
+        "params": [],
+        "returns": "",
+        "signature": "anim:pause()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Resumes a paused animation.",
+        "name": "Animation:resume",
+        "params": [],
+        "returns": "",
+        "signature": "anim:resume()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Jumps to a specific frame and applies it to the sprite.",
+        "name": "Animation:set_frame",
+        "params": [
+          "index: integer"
+        ],
+        "returns": "",
+        "signature": "anim:set_frame(index)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Replaces the frame texture list (array of asset paths) and restarts playback.",
+        "name": "Animation:set_frames",
+        "params": [
+          "frames: table"
+        ],
+        "returns": "",
+        "signature": "anim:set_frames(frames)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Current frame index.",
+        "name": "Animation:frame",
+        "params": [],
+        "returns": "integer",
+        "signature": "anim:frame()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Number of frames.",
+        "name": "Animation:frame_count",
+        "params": [],
+        "returns": "integer",
+        "signature": "anim:frame_count()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether the animation is playing.",
+        "name": "Animation:is_playing",
+        "params": [],
+        "returns": "boolean",
+        "signature": "anim:is_playing()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether a non-looping animation reached its last frame.",
+        "name": "Animation:is_finished",
+        "params": [],
+        "returns": "boolean",
+        "signature": "anim:is_finished()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets playback speed (frames/s).",
+        "name": "Animation:set_fps",
+        "params": [
+          "fps: number"
+        ],
+        "returns": "",
+        "signature": "anim:set_fps(fps)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Enables or disables looping.",
+        "name": "Animation:set_loop",
+        "params": [
+          "loop: boolean"
+        ],
+        "returns": "",
+        "signature": "anim:set_loop(loop)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the sprite RGBA tint (components 0..1).",
+        "name": "Sprite:set_color",
+        "params": [
+          "r: number",
+          "g: number",
+          "b: number",
+          "a?: number"
+        ],
+        "returns": "",
+        "signature": "sprite:set_color(r, g, b, a?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the sprite RGBA tint.",
+        "name": "Sprite:color",
+        "params": [],
+        "returns": "number, number, number, number",
+        "signature": "sprite:color()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the sprite size in world units.",
+        "name": "Sprite:set_size",
+        "params": [
+          "w: number",
+          "h: number"
+        ],
+        "returns": "",
+        "signature": "sprite:set_size(w, h)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the sprite size in world units.",
+        "name": "Sprite:size",
+        "params": [],
+        "returns": "number, number",
+        "signature": "sprite:size()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Flips the sprite horizontally / vertically.",
+        "name": "Sprite:set_flip",
+        "params": [
+          "flipX: boolean",
+          "flipY: boolean"
+        ],
+        "returns": "",
+        "signature": "sprite:set_flip(flipX, flipY)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Shows or hides the sprite.",
+        "name": "Sprite:set_visible",
+        "params": [
+          "visible: boolean"
+        ],
+        "returns": "",
+        "signature": "sprite:set_visible(visible)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Switches the sprite texture (project-relative path).",
+        "name": "Sprite:set_texture",
+        "params": [
+          "path: string"
+        ],
+        "returns": "",
+        "signature": "sprite:set_texture(path)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the linear velocity (vx, vy).",
+        "name": "RigidBody2D:velocity",
+        "params": [],
+        "returns": "number, number",
+        "signature": "rb:velocity()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the linear velocity.",
+        "name": "RigidBody2D:set_velocity",
+        "params": [
+          "vx: number",
+          "vy: number"
+        ],
+        "returns": "",
+        "signature": "rb:set_velocity(vx, vy)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the angular velocity (degrees per second).",
+        "name": "RigidBody2D:angular_velocity",
+        "params": [],
+        "returns": "number",
+        "signature": "rb:angular_velocity()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the angular velocity (degrees per second).",
+        "name": "RigidBody2D:set_angular_velocity",
+        "params": [
+          "omega: number"
+        ],
+        "returns": "",
+        "signature": "rb:set_angular_velocity(omega)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Applies a force at the body center for this physics step.",
+        "name": "RigidBody2D:apply_force",
+        "params": [
+          "fx: number",
+          "fy: number"
+        ],
+        "returns": "",
+        "signature": "rb:apply_force(fx, fy)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Applies an instantaneous linear impulse.",
+        "name": "RigidBody2D:apply_impulse",
+        "params": [
+          "ix: number",
+          "iy: number"
+        ],
+        "returns": "",
+        "signature": "rb:apply_impulse(ix, iy)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the body mass.",
+        "name": "RigidBody2D:mass",
+        "params": [],
+        "returns": "number",
+        "signature": "rb:mass()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether the collider is a sensor (trigger).",
+        "name": "Collider2D:is_trigger",
+        "params": [],
+        "returns": "boolean",
+        "signature": "collider:is_trigger()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Makes the collider a sensor or a solid collider.",
+        "name": "Collider2D:set_trigger",
+        "params": [
+          "trigger: boolean"
+        ],
+        "returns": "",
+        "signature": "collider:set_trigger(trigger)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the collider shape offset relative to the node.",
+        "name": "Collider2D:set_offset",
+        "params": [
+          "x: number",
+          "y: number"
+        ],
+        "returns": "",
+        "signature": "collider:set_offset(x, y)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the collision layer bit mask (1..65535).",
+        "name": "Collider2D:set_category",
+        "params": [
+          "bits: integer"
+        ],
+        "returns": "",
+        "signature": "collider:set_category(bits)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets which collision layers this collider collides with.",
+        "name": "Collider2D:set_mask",
+        "params": [
+          "bits: integer"
+        ],
+        "returns": "",
+        "signature": "collider:set_mask(bits)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the collision layer bit mask.",
+        "name": "Collider2D:category",
+        "params": [],
+        "returns": "integer",
+        "signature": "collider:category()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the collision mask.",
+        "name": "Collider2D:mask",
+        "params": [],
+        "returns": "integer",
+        "signature": "collider:mask()"
       }
     ],
     "core": [
@@ -92,6 +818,86 @@
         "params": [],
         "returns": "string",
         "signature": "ge.version()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Reads an environment variable (empty string if unset). Handy for launch options, demos and benchmarks.",
+        "name": "ge.getenv",
+        "params": [
+          "name: string"
+        ],
+        "returns": "string",
+        "signature": "ge.getenv(name)"
+      }
+    ],
+    "hud": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Draws HUD text in screen pixels (origin top-left, y down). Call every frame to keep it visible; default size 24, white. CJK glyphs are rendered from a system font.",
+        "name": "ge.draw_text",
+        "params": [
+          "text: string",
+          "x: number",
+          "y: number",
+          "size?: number",
+          "r?: number",
+          "g?: number",
+          "b?: number",
+          "a?: number"
+        ],
+        "returns": "",
+        "signature": "ge.draw_text(text, x, y, size?, r?, g?, b?, a?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the measured HUD text width in pixels. ASCII uses the built-in font metrics; CJK uses the runtime font.",
+        "name": "ge.text_width",
+        "params": [
+          "text: string",
+          "size?: number"
+        ],
+        "returns": "number",
+        "signature": "ge.text_width(text, size?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Draws a filled HUD rectangle in screen pixels (origin top-left). Call every frame; default color white.",
+        "name": "ge.draw_rect",
+        "params": [
+          "x: number",
+          "y: number",
+          "w: number",
+          "h: number",
+          "r?: number",
+          "g?: number",
+          "b?: number",
+          "a?: number"
+        ],
+        "returns": "",
+        "signature": "ge.draw_rect(x, y, w, h, r?, g?, b?, a?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Draws a rotated thick HUD line in screen pixels (origin top-left). Call every frame; default thickness 2, white. Used for crosshairs, hit markers and reticles.",
+        "name": "ge.draw_line",
+        "params": [
+          "x1: number",
+          "y1: number",
+          "x2: number",
+          "y2: number",
+          "thickness?: number",
+          "r?: number",
+          "g?: number",
+          "b?: number",
+          "a?: number"
+        ],
+        "returns": "",
+        "signature": "ge.draw_line(x1, y1, x2, y2, thickness?, r?, g?, b?, a?)"
       }
     ],
     "input": [
@@ -159,6 +965,64 @@
         ],
         "returns": "boolean",
         "signature": "ge.is_mouse_down(button?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Mouse movement since the last frame (dx, dy); unbounded while captured.",
+        "name": "ge.mouse_delta",
+        "params": [],
+        "returns": "number, number",
+        "signature": "ge.mouse_delta()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Mouse wheel delta for this frame.",
+        "name": "ge.mouse_wheel",
+        "params": [],
+        "returns": "number",
+        "signature": "ge.mouse_wheel()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether a mouse button was pressed this frame (\"left\", \"right\", \"middle\").",
+        "name": "ge.is_mouse_pressed",
+        "params": [
+          "button?: string"
+        ],
+        "returns": "boolean",
+        "signature": "ge.is_mouse_pressed(button?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Enables/disables FPS-style relative mouse capture (hides the cursor).",
+        "name": "ge.set_mouse_captured",
+        "params": [
+          "captured: boolean"
+        ],
+        "returns": "",
+        "signature": "ge.set_mouse_captured(captured)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Whether relative mouse capture is active.",
+        "name": "ge.mouse_captured",
+        "params": [],
+        "returns": "boolean",
+        "signature": "ge.mouse_captured()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "UTF-8 text typed this frame (from SDL text input events).",
+        "name": "ge.text_input",
+        "params": [],
+        "returns": "string",
+        "signature": "ge.text_input()"
       }
     ],
     "node": [
@@ -302,7 +1166,7 @@
       {
         "api_version": "1.0",
         "deprecated": false,
-        "description": "Detaches and destroys a direct child node.",
+        "description": "Schedules a direct child node (and its subtree) for destruction at the end of the frame.",
         "name": "Node:remove_child",
         "params": [
           "child: Node"
@@ -318,6 +1182,323 @@
         "params": [],
         "returns": "boolean",
         "signature": "node:is_active_in_hierarchy()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the world position (x, y, z).",
+        "name": "Node:world_position",
+        "params": [],
+        "returns": "number, number, number",
+        "signature": "node:world_position()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the world position (z is optional).",
+        "name": "Node:set_world_position",
+        "params": [
+          "x: number",
+          "y: number",
+          "z?: number"
+        ],
+        "returns": "",
+        "signature": "node:set_world_position(x, y, z?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Tints the node's MeshComponent (hit flashes, damage feedback). Warns if the node has no MeshComponent.",
+        "name": "Node:set_mesh_color",
+        "params": [
+          "r: number",
+          "g: number",
+          "b: number",
+          "a?: number"
+        ],
+        "returns": "",
+        "signature": "node:set_mesh_color(r, g, b, a?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the MaterialComponent emissive boost (0..4). Warns if the node has no MaterialComponent or the value is invalid.",
+        "name": "Node:set_emissive",
+        "params": [
+          "value: number"
+        ],
+        "returns": "",
+        "signature": "node:set_emissive(value)"
+      }
+    ],
+    "particles": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Spawns a fixed-pool CPU particle burst. shape can be point, rect or ring. Returns spawned count.",
+        "name": "ge.particle_burst",
+        "params": [
+          "x: number",
+          "y: number",
+          "options?: table"
+        ],
+        "returns": "number",
+        "signature": "ge.particle_burst(x, y, {count?, speed?, angle?, spread?, vx?, vy?, life?, life_jitter?, size?, end_size?, r?, g?, b?, a?, end_r?, end_g?, end_b?, end_a?, gravity?, damping?, angular_velocity?, additive?, shape?, width?, height?, radius?})"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Adds a continuous emitter. Returns emitter id; use ge.particle_remove_emitter(id) to stop it.",
+        "name": "ge.particle_add_emitter",
+        "params": [
+          "x: number",
+          "y: number",
+          "options: table"
+        ],
+        "returns": "number",
+        "signature": "ge.particle_add_emitter(x, y, {rate?, speed?, angle?, spread?, life?, size?, ...})"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Stops and removes an emitter.",
+        "name": "ge.particle_remove_emitter",
+        "params": [
+          "id: number"
+        ],
+        "returns": "boolean",
+        "signature": "ge.particle_remove_emitter(id)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Advances emitters and particles. Call once per frame before drawing.",
+        "name": "ge.particle_update",
+        "params": [
+          "dt: number"
+        ],
+        "returns": "",
+        "signature": "ge.particle_update(dt)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Queues active particles for this frame; ox/oy are camera shake offsets.",
+        "name": "ge.particle_draw",
+        "params": [
+          "ox?: number",
+          "oy?: number"
+        ],
+        "returns": "",
+        "signature": "ge.particle_draw(ox?, oy?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Clears active particles and emitters.",
+        "name": "ge.particle_clear",
+        "params": [],
+        "returns": "",
+        "signature": "ge.particle_clear()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns active particle count.",
+        "name": "ge.particle_count",
+        "params": [],
+        "returns": "number",
+        "signature": "ge.particle_count()"
+      }
+    ],
+    "physics": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Casts a 2D ray against colliders; returns (hitNode, hitX, hitY) or (nil, 0, 0).",
+        "name": "ge.raycast",
+        "params": [
+          "x1: number",
+          "y1: number",
+          "x2: number",
+          "y2: number",
+          "ignoreName?: string"
+        ],
+        "returns": "Node|nil, number, number",
+        "signature": "ge.raycast(x1, y1, x2, y2, ignoreName?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Casts a 3D ray against active mesh nodes (oriented bounding boxes); returns (hitNode, distance, hitX, hitY, hitZ) or (nil, 0, 0, 0, 0).",
+        "name": "ge.raycast3d",
+        "params": [
+          "ox: number",
+          "oy: number",
+          "oz: number",
+          "dx: number",
+          "dy: number",
+          "dz: number",
+          "maxDist?: number",
+          "ignoreName?: string"
+        ],
+        "returns": "Node|nil, number, number, number, number",
+        "signature": "ge.raycast3d(ox, oy, oz, dx, dy, dz, maxDist?, ignoreName?)"
+      }
+    ],
+    "physics3d": [
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the global 3D gravity vector (m/s^2).",
+        "name": "ge.physics3d.set_gravity",
+        "params": [
+          "x: number",
+          "y: number",
+          "z: number"
+        ],
+        "returns": "nil",
+        "signature": "ge.physics3d.set_gravity(x, y, z)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the global gravity vector.",
+        "name": "ge.physics3d.gravity",
+        "params": [],
+        "returns": "x, y, z: number",
+        "signature": "ge.physics3d.gravity()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Number of active 3D physics bodies.",
+        "name": "ge.physics3d.body_count",
+        "params": [],
+        "returns": "number",
+        "signature": "ge.physics3d.body_count()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Applies a linear impulse to a dynamic rigid body.",
+        "name": "ge.physics3d.apply_impulse",
+        "params": [
+          "node: Node",
+          "x: number",
+          "y: number",
+          "z: number"
+        ],
+        "returns": "nil",
+        "signature": "ge.physics3d.apply_impulse(node, x, y, z)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Applies a force (accumulated over the next step) to a dynamic rigid body.",
+        "name": "ge.physics3d.apply_force",
+        "params": [
+          "node: Node",
+          "x: number",
+          "y: number",
+          "z: number"
+        ],
+        "returns": "nil",
+        "signature": "ge.physics3d.apply_force(node, x, y, z)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the linear velocity of a dynamic rigid body.",
+        "name": "ge.physics3d.set_velocity",
+        "params": [
+          "node: Node",
+          "x: number",
+          "y: number",
+          "z: number"
+        ],
+        "returns": "nil",
+        "signature": "ge.physics3d.set_velocity(node, x, y, z)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the linear velocity of a body.",
+        "name": "ge.physics3d.velocity",
+        "params": [
+          "node: Node"
+        ],
+        "returns": "x, y, z: number",
+        "signature": "ge.physics3d.velocity(node)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Sets the angular velocity of a dynamic rigid body.",
+        "name": "ge.physics3d.set_angular_velocity",
+        "params": [
+          "node: Node",
+          "x: number",
+          "y: number",
+          "z: number"
+        ],
+        "returns": "nil",
+        "signature": "ge.physics3d.set_angular_velocity(node, x, y, z)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns the mass of a body.",
+        "name": "ge.physics3d.mass",
+        "params": [
+          "node: Node"
+        ],
+        "returns": "number",
+        "signature": "ge.physics3d.mass(node)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Returns whether a character controller is grounded.",
+        "name": "ge.physics3d.is_grounded",
+        "params": [
+          "node: Node"
+        ],
+        "returns": "boolean",
+        "signature": "ge.physics3d.is_grounded(node)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Casts a ray against 3D colliders; returns node, distance, point and normal.",
+        "name": "ge.physics3d.raycast",
+        "params": [
+          "ox: number",
+          "oy: number",
+          "oz: number",
+          "dx: number",
+          "dy: number",
+          "dz: number",
+          "maxDist: number",
+          "ignore: Node?"
+        ],
+        "returns": "node: Node?, distance: number, px: number, py: number, pz: number, nx: number, ny: number, nz: number",
+        "signature": "ge.physics3d.raycast(ox, oy, oz, dx, dy, dz, maxDist[, ignore])"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Moves a capsule character with wall sliding and ground collision.",
+        "name": "ge.physics3d.move_character",
+        "params": [
+          "node: Node",
+          "dx: number",
+          "dy: number",
+          "dz: number",
+          "dt: number?"
+        ],
+        "returns": "grounded: boolean",
+        "signature": "ge.physics3d.move_character(node, dx, dy, dz[, dt])"
       }
     ],
     "scene": [
@@ -372,6 +1553,32 @@
         "params": [],
         "returns": "integer",
         "signature": "ge.node_count()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Instantiates a .geprefab under parent (default scene root) and optionally places it; returns the new instance root or nil.",
+        "name": "ge.spawn_prefab",
+        "params": [
+          "path: string",
+          "x?: number",
+          "y?: number",
+          "z?: number",
+          "parent?: Node"
+        ],
+        "returns": "Node|nil",
+        "signature": "ge.spawn_prefab(path, x?, y?, z?, parent?)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Requests loading another scene file (applied at the start of the next frame).",
+        "name": "ge.load_scene",
+        "params": [
+          "path: string"
+        ],
+        "returns": "boolean",
+        "signature": "ge.load_scene(path)"
       }
     ],
     "time": [
@@ -392,6 +1599,50 @@
         "params": [],
         "returns": "number",
         "signature": "ge.elapsed_time()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Monotonic high-resolution clock in milliseconds (for Lua-side profiling and cooldowns).",
+        "name": "ge.clock_ms",
+        "params": [],
+        "returns": "number",
+        "signature": "ge.clock_ms()"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Runs fn once after the given delay (game time); returns a timer id.",
+        "name": "ge.after",
+        "params": [
+          "seconds: number",
+          "fn: function"
+        ],
+        "returns": "integer",
+        "signature": "ge.after(seconds, fn)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Runs fn repeatedly every interval until cancelled; returns a timer id.",
+        "name": "ge.every",
+        "params": [
+          "seconds: number",
+          "fn: function"
+        ],
+        "returns": "integer",
+        "signature": "ge.every(seconds, fn)"
+      },
+      {
+        "api_version": "1.0",
+        "deprecated": false,
+        "description": "Cancels a pending or repeating timer.",
+        "name": "ge.cancel_timer",
+        "params": [
+          "id: integer"
+        ],
+        "returns": "",
+        "signature": "ge.cancel_timer(id)"
       }
     ]
   }

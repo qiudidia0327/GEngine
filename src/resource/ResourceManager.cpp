@@ -5,6 +5,7 @@
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
 #include "platform/Time.h"
+#include "profiler/Profiler.h"
 #include "resource/ResourceLoaders.h"
 
 #include <algorithm>
@@ -44,6 +45,14 @@ void ResourceManager::Shutdown() {
         }
     }
     if (workerToJoin.joinable()) workerToJoin.join();
+    {
+        // Drop undelivered async results (raw decoded resources are owned by nobody yet).
+        std::lock_guard<std::mutex> asyncLock(m_asyncMutex);
+        for (auto& d : m_done) delete d.resource;
+        m_done.clear();
+        m_jobs.clear();
+        m_asyncStates.clear();
+    }
     Clear();
     std::lock_guard<std::mutex> lock(m_mutex);
     m_reloadListeners.clear();
@@ -74,9 +83,11 @@ ResourceType ResourceManager::TypeFromExtension(const std::string& ext) {
     if (e == ".png" || e == ".jpg" || e == ".jpeg" || e == ".bmp" || e == ".tga" || e == ".gif") {
         return ResourceType::Texture;
     }
-    if (e == ".obj") return ResourceType::Mesh;
+    if (e == ".obj" || e == ".gltf" || e == ".glb") return ResourceType::Mesh;
     if (e == ".ogg" || e == ".wav" || e == ".mp3" || e == ".flac") return ResourceType::Audio;
-    if (e == ".geshader" || e == ".glsl" || e == ".vert" || e == ".frag") return ResourceType::Shader;
+    if (e == ".geshader" || e == ".glsl" || e == ".vert" || e == ".frag" || e == ".shader")
+        return ResourceType::Shader;
+    if (e == ".ttf" || e == ".otf") return ResourceType::Font;
     if (e == ".gelua" || e == ".json" || e == ".txt" || e == ".md") return ResourceType::Text;
     if (e == ".geprefab") return ResourceType::Prefab;
     return ResourceType::Unknown;
@@ -94,6 +105,7 @@ const char* ResourceManager::TypeName(ResourceType type) {
         case ResourceType::Shader: return "shader";
         case ResourceType::Text: return "text";
         case ResourceType::Prefab: return "prefab";
+        case ResourceType::Font: return "font";
         default: return "unknown";
     }
 }
@@ -106,6 +118,7 @@ const char* ResourceManager::ExtensionForType(ResourceType type) {
         case ResourceType::Shader: return ".geshader";
         case ResourceType::Text: return ".txt";
         case ResourceType::Prefab: return ".geprefab";
+        case ResourceType::Font: return ".ttf";
         default: return "";
     }
 }
@@ -117,6 +130,7 @@ Resource* ResourceManager::DecodeOrPlaceholder(const std::string& key, const std
         case ResourceType::Texture: fresh = res::DecodeTexture(absPath, key); break;
         case ResourceType::Mesh: fresh = res::DecodeMesh(absPath, key); break;
         case ResourceType::Audio: fresh = res::DecodeAudio(absPath, key); break;
+        case ResourceType::Font: fresh = res::DecodeFont(absPath, key); break;
         default:
             GE_WARNF("resource", ErrorCode::ResourceFormatUnsupported,
                      "Unsupported resource type '%s' for '%s'", TypeName(type), key.c_str());
@@ -214,6 +228,8 @@ void ResourceManager::StartWorkerLocked() {
 }
 
 void ResourceManager::WorkerMain() {
+    // GEngine 4.0 profiler: name the background loader lane in Chrome Trace.
+    Profiler::Get().RegisterThread("resource-loader");
     for (;;) {
         AsyncJob job;
         {
@@ -233,6 +249,7 @@ void ResourceManager::WorkerMain() {
             case ResourceType::Texture: decoded = res::DecodeTexture(absPath, job.key); break;
             case ResourceType::Mesh: decoded = res::DecodeMesh(absPath, job.key); break;
             case ResourceType::Audio: decoded = res::DecodeAudio(absPath, job.key); break;
+            case ResourceType::Font: decoded = res::DecodeFont(absPath, job.key); break;
             default: break;
         }
         AsyncDone done;
@@ -260,15 +277,19 @@ size_t ResourceManager::PumpAsync() {
     for (auto& d : done) {
         bool success = d.success;
         std::string absPath;
+        uint64_t loadedBytes = 0;
         {
             std::lock_guard<std::mutex> lock(m_mutex);
             absPath = ResolvePath(d.key);
             auto it = m_cache.find(d.key);
-            std::unique_ptr<Resource> fresh;
+            if (d.resource != nullptr) loadedBytes = d.resource->MemoryBytes();
             if (it != m_cache.end()) {
-                fresh.reset(d.resource); // already cached: drop duplicate decode
+                // Already cached (duplicate async request): drop the second decode.
+                delete d.resource;
+                d.resource = nullptr;
             } else if (d.resource != nullptr) {
-                fresh.reset(d.resource);
+                std::unique_ptr<Resource> fresh(d.resource);
+                d.resource = nullptr;
                 m_bytesLoaded += fresh->MemoryBytes();
                 m_modTimes[d.key] = fs::ModifiedTimeMs(absPath);
                 m_cache.emplace(d.key, std::move(fresh));
@@ -284,9 +305,9 @@ size_t ResourceManager::PumpAsync() {
                          "Async load failed for '%s'; placeholder installed", d.key.c_str());
             }
         }
-        if (success && d.resource != nullptr) {
+        if (success && loadedBytes > 0) {
             GE_DEBUGF("resource", ErrorCode::Ok, "Async loaded '%s' (%llu bytes)", d.key.c_str(),
-                      static_cast<unsigned long long>(d.resource->MemoryBytes()));
+                      static_cast<unsigned long long>(loadedBytes));
         }
         {
             std::lock_guard<std::mutex> lock(m_asyncMutex);
@@ -364,6 +385,7 @@ int ResourceManager::PollHotReload() {
     if (!m_hotReload) return 0;
     int reloaded = 0;
     std::vector<std::pair<std::string, Resource*>> events;
+    std::vector<ReloadListener> listeners;
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         for (auto& kv : m_cache) {
@@ -381,6 +403,7 @@ int ResourceManager::PollHotReload() {
                 case ResourceType::Texture: fresh = res::DecodeTexture(absPath, kv.first); break;
                 case ResourceType::Mesh: fresh = res::DecodeMesh(absPath, kv.first); break;
                 case ResourceType::Audio: fresh = res::DecodeAudio(absPath, kv.first); break;
+                case ResourceType::Font: fresh = res::DecodeFont(absPath, kv.first); break;
                 default: break;
             }
             if (fresh == nullptr) {
@@ -399,10 +422,11 @@ int ResourceManager::PollHotReload() {
                 GE_INFOF("resource", ErrorCode::Ok, "Hot reloaded '%s'", kv.first.c_str());
             }
         }
-        // Copy listeners so callbacks may subscribe/unsubscribe.
+        // Copy listeners so callbacks may subscribe/unsubscribe without racing this loop.
+        listeners = m_reloadListeners;
     }
     for (auto& ev : events) {
-        for (auto& listener : m_reloadListeners) {
+        for (auto& listener : listeners) {
             if (listener) listener(ev.first, ev.second);
         }
     }
@@ -421,6 +445,7 @@ bool ResourceManager::Reload(const std::string& path) {
         case ResourceType::Texture: fresh = res::DecodeTexture(absPath, key); break;
         case ResourceType::Mesh: fresh = res::DecodeMesh(absPath, key); break;
         case ResourceType::Audio: fresh = res::DecodeAudio(absPath, key); break;
+        case ResourceType::Font: fresh = res::DecodeFont(absPath, key); break;
         default: break;
     }
     if (fresh == nullptr) return false;

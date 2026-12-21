@@ -1,0 +1,210 @@
+{
+  "format_version": 1,
+  "name": "PickupHeal",
+  "root": {
+    "name": "PickupHeal",
+    "kind": "Node",
+    "uid": "c1000000-0000-4000-8000-00000000016b",
+    "active": true,
+    "transform": {
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "components": [],
+    "children": [
+      {
+        "name": "Orb",
+        "kind": "Node",
+        "uid": "c1000000-0000-4000-8000-000000000168",
+        "active": true,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.44,
+            0.44,
+            0.44
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/sphere.obj",
+            "color": [
+              0.25,
+              1,
+              0.55,
+              1
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "tiling": [
+              1,
+              1
+            ],
+            "uvOffset": [
+              0,
+              0
+            ],
+            "metallic": 0.25,
+            "roughness": 0.2,
+            "emissive": 3.2,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "CrossV",
+        "kind": "Node",
+        "uid": "c1000000-0000-4000-8000-000000000169",
+        "active": true,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.11,
+            0.58,
+            0.11
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.95,
+              1,
+              0.85,
+              1
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "tiling": [
+              1,
+              1
+            ],
+            "uvOffset": [
+              0,
+              0
+            ],
+            "metallic": 0.25,
+            "roughness": 0.2,
+            "emissive": 3.4,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "CrossH",
+        "kind": "Node",
+        "uid": "c1000000-0000-4000-8000-00000000016a",
+        "active": true,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            0.58,
+            0.11,
+            0.11
+          ]
+        },
+        "components": [
+          {
+            "type": "MeshComponent",
+            "mesh": "assets/models/cube.obj",
+            "color": [
+              0.95,
+              1,
+              0.85,
+              1
+            ],
+            "visible": true
+          },
+          {
+            "type": "MaterialComponent",
+            "material": "",
+            "shader": "",
+            "albedoTint": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "tiling": [
+              1,
+              1
+            ],
+            "uvOffset": [
+              0,
+              0
+            ],
+            "metallic": 0.25,
+            "roughness": 0.2,
+            "emissive": 3.4,
+            "albedoTexture": ""
+          }
+        ],
+        "children": []
+      }
+    ]
+  }
+}

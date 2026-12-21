@@ -44,7 +44,11 @@
 - [x] 23 真 3D 渲染与性能优化：`SceneRenderer`（OpenGL 3.3 Core：方向光 + 4 点光源 + 半球环境光 + 高光/边缘光/雾/自发光、线框网格着色器、网格 GPU 缓冲缓存、视锥 AABB 剔除、FBO 预览复用、渲染统计）；`LightComponent` + `MaterialComponent.emissive`；内置 `cube/plane/sphere.obj` 与生成脚本；`Scene3DViewport`（轨道相机/统计 HUD/坐标轴/选中标记/空场景提示，Scene 工作区自动识别 3D，Play 自动用游戏主相机）；`GERuntime`/`--runtime` 直接 3D 渲染到窗口
 - [x] 24 引擎内 3D 游戏「Neon Range」：升级 `templates/fps_target` 为可玩的 3D FPS 打靶场（3D 场景/光源/旋转靶球/预制体，Lua 控制器 WASD+方向键+射击命中+重生+计分日志）；`PlayNeonRange.cmd` 一键启动独立运行时；新增 4 个无头测试（总计 113）
 
+- [x] 25 质量升级与 3D 能力补齐（v0.18.0）：修复确定性 Bug（崩溃处理 VEH、ResourceManager UAF、Lua 生命周期、Physics2D 世界旋转/回写、固定步顺序、版本号统一 0.18.0）；3D 渲染贴图材质（`albedoTexture`）/法线矩阵/metallic-roughness/透明排序/1024 阴影贴图/`.gemat` 自定义材质；2D 运行时 `SpriteBatchRenderer` + HUD（`HudDrawList`、点阵字体、Lua `ge.draw_text/draw_rect`）；Lua API 扩展（组件 usertype、`ge.raycast`、定时器 `after/every/cancel_timer`、`spawn_prefab`、`load_scene`、鼠标捕获/文本输入、音频暂停/主音量）；音频声部池/`PlayShared`/Pause-Resume；AI 写工具 `scene.delete_node`/`scene.remove_component`；`.gepak` zstd 压缩与 `.gepak_stamp` 提取缓存；蓝图玩法节点（数学/输入/场景/音频/时间）；`SpriteAnimationComponent` 帧动画；3D 视口拾取与平移 Gizmo；欢迎页视觉重做；新增 10 个无头测试（总计 123）
+- [x] 26 Vulkan 渲染后端迁移（ADR-019，v0.19.0）：`VulkanLoader` 动态加载（SDL_LoadObject，无导入库/无 `windows.h`）+ `VulkanContext`（Instance/Device/Swapchain/RenderPass/深度/Framebuffer/帧同步/交换链重建）+ 8 个 GLSL 450 SPIR-V 着色器内嵌；`SceneRenderer`（lit 贴图光照/阴影/网格/透明）、`SpriteBatchRenderer`（精灵 + HUD 点阵文字）Vulkan 实现与 `VulkanRenderer`；`EditorShell` 接入 `imgui_impl_vulkan` + 3D 视口离屏纹理钩子；`--renderer auto|vulkan|opengl`（默认 auto 优先 Vulkan，失败回退 OpenGL）；CMake 自动探测 `GE_HAVE_VULKAN`；新增 `tests/unit/TestVulkan.cpp`（总计 126）；真实 GPU 呈现需在带 Vulkan 驱动的机器上实测
+
+- [x] 27 2D 僵尸肉鸽模板 `templates/zombie_rogue`（Dead Grid）与万人同屏性能优化：波次刷怪 / 四类僵尸（含 Boss）/ 九张升级卡三选一 / 宝石掉落 / 子弹与粒子 / 贴地血迹；Lua 侧单次空间哈希重建 + `updateZombies` 微优化 + 压实后重建不变量；运行时 `--profile <n>` 分阶段计时；Lua `ge.draw_sheet_batch` 批量精灵绘制（48 字节小端记录，跨语言一次调用）+ `WorldDrawList::DrawSheetBatch` + `SpriteBatchRenderer::DrawWorldSpriteUV` 轴对齐快路径 + 精灵贴图缓存；`ge.clock_ms()`；离屏模式关闭 vsync；`ge_lua` Debug 构建强制 `-O2`；新增 `tests/unit/TestHordeBatch.cpp`（总计 133）；`scripts/zombie_stress.ps1` + `docs/horde_stress_report.md`（1500~10000 僵尸 600 帧实测：10000 僵尸平均 11.56 ms / 86.5 fps，5000 僵尸 5.78 ms / 172.9 fps，Debug 构建）
+
 ## 后续候选（未开始）
 
-- [ ] 25 Vulkan 渲染后端迁移（ADR-017）：引入 Vulkan-Headers + 导入库与 SPIR-V 编译工具链；先把 3D 场景渲染切到 Vulkan（Instance/Device/Swapchain/RenderPass/GraphicsPipeline/Depth/Uniform/描述符 + SPIR-V 着色器），保留 OpenGL 回退；再迁移 ImGui 到 `imgui_impl_vulkan`；需要真实 GUI 验证（黑屏/驱动兼容/Resize/最小化）
-- [ ] 26 更多 3D 能力：纹理贴图材质（UV/PBR）、阴影贴图、天空盒、骨骼/动画、3D 物理碰撞与射线检测
+- [ ] 28 更多 3D 能力：天空盒、阴影级联/软阴影、骨骼动画、3D 物理碰撞（Bullet/Jolt）、3D 视口框选；（已完成：3D 场景射线 ge.raycast3d、3D 视口旋转/缩放 Gizmo、HUD 线段/网格颜色/自发光脚本接口）

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -42,5 +43,9 @@ std::string Normalize(const std::string& path);      // generic slashes, no trai
 std::string Absolute(const std::string& path);
 std::string Relative(const std::string& path, const std::string& base);
 std::string CurrentWorkingDir();
+
+// Converts a UTF-8 engine path to the native std::filesystem path so std::fstream works with
+// non-ASCII (e.g. Chinese) Windows paths as well.
+std::filesystem::path ToNativePath(const std::string& path);
 
 } // namespace ge::fs

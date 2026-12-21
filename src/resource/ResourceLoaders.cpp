@@ -9,16 +9,30 @@
 
 #include "resource/ResourceLoaders.h"
 
+#include "import/GltfLoader.h"
+
 #include "core/ErrorCode.h"
 #include "log/Logger.h"
 #include "platform/FileSystem.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <limits>
 #include <sstream>
 
 namespace ge::res {
+
+namespace {
+
+std::string LowerExt(const std::string& path) {
+    std::string ext = fs::Extension(path);
+    std::transform(ext.begin(), ext.end(), ext.begin(),
+                  [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return ext;
+}
+
+} // namespace
 
 Resource* DecodeTexture(const std::string& absPath, const std::string& keyPath) {
     std::vector<uint8_t> bytes;
@@ -42,11 +56,17 @@ Resource* DecodeTexture(const std::string& absPath, const std::string& keyPath) 
     tex->height = height;
     tex->channels = channels;
     tex->pixels.assign(data, data + static_cast<size_t>(width) * height * 4);
+    tex->nearestFilter = keyPath.find("pixel_") != std::string::npos ||
+                         keyPath.find(".pixel.") != std::string::npos;
     stbi_image_free(data);
     return tex;
 }
 
 Resource* DecodeMesh(const std::string& absPath, const std::string& keyPath) {
+    const std::string ext = LowerExt(keyPath);
+    if (ext == ".gltf" || ext == ".glb") {
+        return ge::import::LoadGltfMesh(absPath, keyPath);
+    }
     std::string content;
     if (!fs::ReadTextFile(absPath, content) || content.empty()) {
         GE_WARNF("resource", ErrorCode::ResourceNotFound, "Mesh file missing or empty: '%s'",
@@ -154,6 +174,30 @@ Resource* DecodeAudio(const std::string& absPath, const std::string& keyPath) {
     return audio;
 }
 
+Resource* DecodeFont(const std::string& absPath, const std::string& keyPath) {
+    std::vector<uint8_t> bytes;
+    if (!fs::ReadBinaryFile(absPath, bytes) || bytes.size() < 4) {
+        GE_WARNF("resource", ErrorCode::ResourceNotFound, "Font file missing or empty: '%s'",
+                 keyPath.c_str());
+        return nullptr;
+    }
+    const uint32_t magic = (static_cast<uint32_t>(bytes[0]) << 24) |
+                           (static_cast<uint32_t>(bytes[1]) << 16) |
+                           (static_cast<uint32_t>(bytes[2]) << 8) |
+                           static_cast<uint32_t>(bytes[3]);
+    // 0x00010000 = TrueType, 'true' = TrueType (Apple), 'OTTO' = CFF/OpenType, 'typ1' = PostScript.
+    const bool valid = magic == 0x00010000u || magic == 0x74727565u || magic == 0x4F54544Fu ||
+                       magic == 0x74797031u;
+    if (!valid) {
+        GE_ERRORF("resource", ErrorCode::ResourceDecodeFailed,
+                  "Font '%s' has no valid TTF/OTF magic (got 0x%08X)", keyPath.c_str(), magic);
+        return nullptr;
+    }
+    auto* font = new FontData(keyPath);
+    font->bytes = std::move(bytes);
+    return font;
+}
+
 Resource* CreatePlaceholder(ResourceType type, const std::string& keyPath) {
     switch (type) {
         case ResourceType::Texture: {
@@ -178,6 +222,9 @@ Resource* CreatePlaceholder(ResourceType type, const std::string& keyPath) {
             audio->sampleRate = 44100;
             audio->samples.assign(441, 0.0f); // 10ms silence
             return audio;
+        }
+        case ResourceType::Font: {
+            return new FontData(keyPath, true);
         }
         default: {
             return new Resource(keyPath, type, true);

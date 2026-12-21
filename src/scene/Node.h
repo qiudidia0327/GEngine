@@ -28,6 +28,11 @@ public:
     explicit Node(std::string name = "Node");
     virtual ~Node();
 
+    // True while `node` points at a live Node. Script bindings use this to reject stale handles
+    // (e.g. a Lua variable still referencing a node destroyed by ge.destroy_node) instead of
+    // dereferencing freed memory.
+    static bool IsAlive(const Node* node);
+
     Node(const Node&) = delete;
     Node& operator=(const Node&) = delete;
 

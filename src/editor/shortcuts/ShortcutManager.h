@@ -75,9 +75,18 @@ public:
     // Polls ImGui input and triggers matching shortcuts. Call once per frame (GUI only).
     void Process();
 
+    // While capture mode is on, Process() does nothing (the settings window is recording a
+    // new key combo). Escape always cancels the capture, not binds it.
+    void SetCaptureMode(bool capturing) { m_captureMode = capturing; }
+    bool IsCaptureMode() const { return m_captureMode; }
+    // Builds a binding from the keyboard state of the current frame using the bindable key table.
+    // Returns false when no bindable key was pressed; sets `cancel` when Escape was pressed.
+    static bool PollPressedKey(ShortcutBinding& out, bool& cancel);
+
 private:
     std::vector<Shortcut> m_shortcuts;
     std::string m_focusedPanel = "scene";
+    bool m_captureMode = false;
 };
 
 } // namespace ge::editor

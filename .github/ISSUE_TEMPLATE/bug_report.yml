@@ -1,0 +1,51 @@
+name: 🐞 Bug 反馈
+description: 报告 GEngine 编辑器、运行时、CLI、MCP 或示例游戏中的问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: 感谢反馈！请尽量写清复现步骤，帮助我们快速定位。无 GitHub 账号也可以发邮件到 qiudidia@qq.com。
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块
+      options:
+        - 编辑器 / UI
+        - 2D 渲染 / 像素游戏
+        - 3D 渲染 / 物理
+        - 动画 / 音效 / 瓦片地图
+        - 实时光照
+        - 资源导入
+        - Lua 脚本 / 蓝图
+        - AI / MCP / 行内助手
+        - GEngine-CLI / 性能追踪
+        - 安装包 / 导出
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 问题描述
+      description: 发生了什么？你期望怎样？
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: "1. 打开 ...\n2. 点击 ...\n3. 出现 ..."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本与系统
+      placeholder: "GEngine 4.0.0 / Windows 11 x64 / OpenGL 或 Vulkan"
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志或截图
+      description: 可直接粘贴报错信息、trace 文件片段或拖入截图
+      render: text

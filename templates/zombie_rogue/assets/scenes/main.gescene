@@ -1,0 +1,44 @@
+{
+  "format_version": 1,
+  "name": "DeadGrid",
+  "root": {
+    "name": "DeadGrid",
+    "kind": "Node",
+    "uid": "c0de0000-0000-4000-8000-000000000001",
+    "active": true,
+    "transform": { "position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+    "components": [],
+    "children": [
+      {
+        "name": "Camera",
+        "kind": "Node",
+        "uid": "c0de0000-0000-4000-8000-000000000002",
+        "active": true,
+        "transform": { "position": [0.0, 0.0, 10.0], "rotation": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+        "components": [
+          {
+            "type": "CameraComponent",
+            "orthographic": true,
+            "orthoSize": 7.0,
+            "fovY": 60.0,
+            "near": 0.1,
+            "far": 100.0,
+            "clearColor": [0.02, 0.024, 0.032, 1.0],
+            "primary": true
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "Game",
+        "kind": "Node",
+        "uid": "c0de0000-0000-4000-8000-000000000003",
+        "active": true,
+        "transform": { "position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+        "script": "assets/scripts/zombie_rogue.gelua",
+        "components": [],
+        "children": []
+      }
+    ]
+  }
+}

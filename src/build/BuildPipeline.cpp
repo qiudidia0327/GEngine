@@ -1,5 +1,6 @@
 #include "build/BuildPipeline.h"
 
+#include "build/PeSubsystem.h"
 #include "log/Logger.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
@@ -340,10 +341,12 @@ bool BuildPipeline::Export(const BuildConfig& inputConfig, const std::string& pr
     outResult.executablePath = exeDest;
     outResult.pakPath = pakDest;
 
+    bool exeCopied = false;
     if (ToLower(runtimeExe) != ToLower(exeDest)) {
         if (!fs::CopyFile(runtimeExe, exeDest, true)) {
             return fail(ErrorCode::BuildStageFailed, "failed to copy runtime executable to " + exeDest);
         }
+        exeCopied = true;
     }
     outResult.stages.push_back("Copied runtime executable -> " + exeDest);
 
@@ -375,9 +378,32 @@ bool BuildPipeline::Export(const BuildConfig& inputConfig, const std::string& pr
     }
 #endif
 
+    // Optional: hide the CMD console window for the shipped game. The PE
+    // subsystem is patched ONLY on the copied export; the development runtime
+    // (GERuntime.exe) is never modified.
+    if (config.hideConsole) {
+#if defined(_WIN32)
+        if (exeCopied) {
+            std::string peError;
+            if (!PatchPeSubsystemFile(exeDest, kPeSubsystemWindowsGui, &peError)) {
+                return fail(ErrorCode::BuildStageFailed, "hide console failed: " + peError);
+            }
+            outResult.stages.push_back("Patched PE subsystem to WINDOWS_GUI (hidden console)");
+        } else {
+            outResult.stages.push_back(
+                "Warning: hide_console skipped because output executable is the development "
+                "runtime itself; it was not modified");
+        }
+#else
+        outResult.stages.push_back("hide_console ignored: PE subsystem patching is Windows-only");
+#endif
+    }
+
 
     ErrorCode pakError = ErrorCode::Ok;
-    if (!PakArchive::Write(pakDest, files, &pakError)) {
+    PakArchive::WriteOptions pakOptions;
+    pakOptions.compress = config.compressPak && PakArchive::CompressSupported();
+    if (!PakArchive::Write(pakDest, files, pakOptions, &pakError)) {
         return fail(ErrorCode::BuildPackageFailed, "failed to write .gepak archive: " + pakDest);
     }
     outResult.pakBytes = fs::FileSize(pakDest);

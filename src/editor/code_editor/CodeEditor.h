@@ -7,12 +7,14 @@
 #include "editor/code_editor/LuaCompletion.h"
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace ge::editor {
 
 struct EditorContext;
+class InlineAiSession;
 
 // One tab of the built-in Lua code editor: ImGuiColorTextEdit widget bound to a
 // CodeEditorBuffer with Godot theme palette, Lua syntax highlighting, completion popup and
@@ -88,6 +90,13 @@ public:
     // Swallows widget keyboard input for the current frame (shortcut actions such as Ctrl+/).
     void SuppressInputThisFrame();
 
+    // ---- inline AI (Ctrl+K) ----
+    // Captures the current line/selection and opens the inline instruction overlay.
+    void OpenInlineAi(bool demo = false);
+    // Applies an AI-generated full-document replacement through the undo-aware buffer path.
+    void ApplyAiReplacement(const std::string& newText);
+    InlineAiSession* InlineAi() { return m_inlineAi.get(); }
+
     // Called after programmatic edits (completion, comment toggle, replace all).
     std::function<void(CodeEditor&, const std::string& description)> onProgrammaticEdit;
 
@@ -114,6 +123,7 @@ private:
     int m_completionSelection = 0;
     bool m_suppressAutoComplete = false;
     int m_suppressInputFrame = -1;
+    std::unique_ptr<InlineAiSession> m_inlineAi;
 };
 
 } // namespace ge::editor
