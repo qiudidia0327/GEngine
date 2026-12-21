@@ -26,7 +26,7 @@
 - 脚本：Lua 5.4（sol2）+ 蓝图可视化（解释执行），二者双向互通
 - 物理：2D Box2D 2.4.1 + 自研 3D 物理
 - 音频：miniaudio；AI：可插拔 Provider（OpenAI 兼容 / Anthropic / 本地 mock）+ MCP STDIO/HTTP 服务器
-- 官网与文档：https://qiudidia0327.github.io/GEngine/ （源码在 `website/`，GitHub Pages `gh-pages` 分支托管）；官方宣传片工程：`promo/`
+- 官网与文档：https://qiudidia0327.github.io/ （源码在 `website/`，GitHub Pages `gh-pages` 分支托管）；官方宣传片工程：`promo/`
 
 详细设计见 `docs/` 与 `ARCHITECTURE.md`；版本变更见 `CHANGELOG.md`。
 
