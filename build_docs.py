@@ -60,6 +60,7 @@ EXTRA_40 = [
     ("import.md", "import", "资源导入增强", "图片、音频、模型与 Tiled 地图的导入与转码。"),
     ("asset_import.md", "import", "资源导入增强", "图片、音频、模型与 Tiled 地图的导入与转码。"),
     ("cli.md", "cli", "GEngine-CLI", "命令行子命令参考与自动化脚本示例。"),
+    ("gui.md", "gui", "GUI 框架", "自研 ECS 驱动 retained-mode UI 框架：布局、控件、HUD 桥接与 Lua ge.gui.* API。"),
     ("profiler.md", "profiler", "线程追踪 Profiler", "帧/线程时间线、逐行归因、热点调用栈与 Chrome Trace 导出。"),
     ("trace.md", "profiler", "线程追踪 Profiler", "帧/线程时间线、逐行归因、热点调用栈与 Chrome Trace 导出。"),
     ("GEngine-CLI.md", "cli", "GEngine-CLI", "命令行子命令参考与自动化脚本示例。"),
