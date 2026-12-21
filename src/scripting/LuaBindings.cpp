@@ -36,6 +36,10 @@
 #include "tilemap/TileMapBindings.h"
 #define GE_HAS_TILEMAP_BINDINGS 1
 #endif
+#if __has_include("gui/GuiBindings.h")
+#include "gui/GuiBindings.h"
+#define GE_HAS_GUI_BINDINGS 1
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -1188,6 +1192,9 @@ void RegisterLuaBindings(LuaVM& vm) {
 #endif
 #if defined(GE_HAS_TILEMAP_BINDINGS) && GE_HAS_TILEMAP_BINDINGS
     RegisterTileMapBindings(ge, vm);
+#endif
+#if defined(GE_HAS_GUI_BINDINGS) && GE_HAS_GUI_BINDINGS
+    RegisterGuiBindings(ge, vm);
 #endif
 }
 

@@ -831,6 +831,170 @@
         "signature": "ge.getenv(name)"
       }
     ],
+    "gui": [
+      {
+        "api_version": "4.1",
+        "deprecated": false,
+        "description": "Creates a full-viewport GUI root canvas entity and returns its handle.",
+        "name": "ge.gui.canvas",
+        "params": [
+          "name"
+        ],
+        "returns": "integer",
+        "signature": "ge.gui.canvas([name]) -> id"
+      },
+      {
+        "api_version": "4.1",
+        "deprecated": false,
+        "description": "Creates a themed panel entity (UIRect + UIStyle + UILayout).",
+        "name": "ge.gui.panel",
+        "params": [
+          "parent",
+          "name"
+        ],
+        "returns": "integer",
+        "signature": "ge.gui.panel([parent], [name]) -> id"
+      },
+      {
+        "api_version": "4.1",
+        "deprecated": false,
+        "description": "Creates a text label entity sized to its content.",
+        "name": "ge.gui.label",
+        "params": [
+          "text",
+          "parent",
+          "name"
+        ],
+        "returns": "integer",
+        "signature": "ge.gui.label(text, [parent], [name]) -> id"
+      },
+      {
+        "api_version": "4.1",
+        "deprecated": false,
+        "description": "Creates a button entity; click events are drained with ge.gui.poll().",
+        "name": "ge.gui.button",
+        "params": [
+          "label",
+          "parent",
+          "name"
+        ],
+        "returns": "integer",
+        "signature": "ge.gui.button(label, [parent], [name]) -> id"
+      },
+      {
+        "api_version": "4.1",
+        "deprecated": false,
+        "description": "Creates a checkbox entity; toggles emit checked_changed events.",
+        "name": "ge.gui.checkbox",
+        "params": [
+          "label",
+          "checked",
+          "parent",
+          "name"
+        ],
+        "returns": "integer",
+        "signature": "ge.gui.checkbox(label, [checked], [parent], [name]) -> id"
+      },
+      {
+        "api_version": "4.1",
+        "deprecated": false,
+        "description": "Creates a draggable slider entity; value changes emit value_changed events.",
+        "name": "ge.gui.slider",
+        "params": [
+          "min",
+          "max",
+          "value",
+          "parent",
+          "name"
+        ],
+        "returns": "integer",
+        "signature": "ge.gui.slider(min, max, value, [parent], [name]) -> id"
+      },
+      {
+        "api_version": "4.1",
+        "deprecated": false,
+        "description": "Creates a progress bar entity (value in 0..1 by default).",
+        "name": "ge.gui.progress",
+        "params": [
+          "value",
+          "parent",
+          "name"
+        ],
+        "returns": "integer",
+        "signature": "ge.gui.progress(value, [parent], [name]) -> id"
+      },
+      {
+        "api_version": "4.1",
+        "deprecated": false,
+        "description": "Creates a clipped scroll view with vertical wheel scrolling and scrollbar.",
+        "name": "ge.gui.scroll",
+        "params": [
+          "parent",
+          "name"
+        ],
+        "returns": "integer",
+        "signature": "ge.gui.scroll([parent], [name]) -> id"
+      },
+      {
+        "api_version": "4.1",
+        "deprecated": false,
+        "description": "Configures ECS layout flow: 'row', 'column', 'grid' or 'none'.",
+        "name": "ge.gui.set_layout",
+        "params": [
+          "id",
+          "kind",
+          "gap",
+          "padding"
+        ],
+        "returns": "boolean",
+        "signature": "ge.gui.set_layout(id, kind, [gap], [padding]) -> bool"
+      },
+      {
+        "api_version": "4.1",
+        "deprecated": false,
+        "description": "Pops one queued UI event: {type='click'|'value_changed'|'checked_changed', id, value, checked}.",
+        "name": "ge.gui.poll",
+        "params": [],
+        "returns": "table|nil",
+        "signature": "ge.gui.poll() -> table|nil"
+      },
+      {
+        "api_version": "4.1",
+        "deprecated": false,
+        "description": "Changes label/button/checkbox text and fits the widget to its content.",
+        "name": "ge.gui.set_text",
+        "params": [
+          "id",
+          "text"
+        ],
+        "returns": "boolean",
+        "signature": "ge.gui.set_text(id, text) -> bool"
+      },
+      {
+        "api_version": "4.1",
+        "deprecated": false,
+        "description": "Sets a slider or progress bar value without firing a change event.",
+        "name": "ge.gui.set_value",
+        "params": [
+          "id",
+          "value"
+        ],
+        "returns": "boolean",
+        "signature": "ge.gui.set_value(id, value) -> bool"
+      },
+      {
+        "api_version": "4.1",
+        "deprecated": false,
+        "description": "Sets a checkbox state without firing a change event.",
+        "name": "ge.gui.set_checked",
+        "params": [
+          "id",
+          "checked"
+        ],
+        "returns": "boolean",
+        "signature": "ge.gui.set_checked(id, checked) -> bool"
+      }
+    ],
     "hud": [
       {
         "api_version": "1.0",

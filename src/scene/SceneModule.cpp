@@ -15,6 +15,7 @@
 #include "render/VulkanContext.h"
 #include "components/SpriteComponent.h"
 #include "components/TileMapComponent.h"
+#include "gui/GuiSystem.h"
 #include "resource/ResourceManager.h"
 #include "scene/SceneSerializer.h"
 
@@ -99,6 +100,7 @@ bool SceneModule::OnInitialize(Application& app) {
     }
 
     m_initialized = true;
+    gui::GuiSystem::Get().Clear();
     // Standalone runtime (GERuntime / --runtime): draw the 3D scene into the window each frame.
     // The editor renders 3D through the orbit Scene3D viewport FBO instead.
     m_runtimeRender = !headless && app.Options().noEditor;
@@ -124,6 +126,7 @@ bool SceneModule::OnInitialize(Application& app) {
 
 void SceneModule::OnShutdown() {
     if (!m_initialized) return;
+    gui::GuiSystem::Get().Clear();
     if (m_sceneRenderer) {
         m_sceneRenderer->Shutdown();
         m_sceneRenderer.reset();
@@ -147,6 +150,7 @@ void SceneModule::OnShutdown() {
 
 void SceneModule::SetScene(std::unique_ptr<Scene> scene) {
     if (m_scene) m_scene->Clear();
+    gui::GuiSystem::Get().Clear();
     Physics2D::Get().Clear();
 #if defined(GE_HAS_PHYSICS3D) && GE_HAS_PHYSICS3D
     Physics3D::Get().Clear();
@@ -170,6 +174,7 @@ bool SceneModule::LoadSceneFile(const std::string& scenePath) {
     Physics3D::Get().Clear();
 #endif
     m_scene->Clear();
+    gui::GuiSystem::Get().Clear();
     m_simPaused = false;
     ErrorCode err = ErrorCode::Ok;
     const bool ok = SceneSerializer::LoadFromFile(*m_scene, resolved, &err);
@@ -216,6 +221,15 @@ void SceneModule::OnUpdate(float dt) {
     }
     m_scene->Update(dt);
     AudioSystem::Get().Update();
+    if (gui::GuiSystem::Get().EntityCount() > 0) {
+        if (m_app != nullptr) {
+            Window* window = m_app->GetWindow();
+            if (window != nullptr && window->Width() > 0 && window->Height() > 0) {
+                gui::GuiSystem::Get().SetViewport(window->Width(), window->Height());
+            }
+        }
+        gui::GuiSystem::Get().UpdateFromInput(dt);
+    }
 }
 
 void SceneModule::OnRender(float dt) {
@@ -383,7 +397,11 @@ void SceneModule::OnRender(float dt) {
                                                  cmd.u1, cmd.v1, cmd.additive);
             }
         }
-        // Screen-space HUD layer (ge.draw_rect / ge.draw_text).
+        // Screen-space HUD layer (ge.draw_rect / ge.draw_text) plus the ECS-driven GUI framework.
+        gui::GuiSystem::Get().SetViewport(w, h);
+        if (gui::GuiSystem::Get().EntityCount() > 0) {
+            gui::GuiSystem::Get().RenderToHud(HudDrawList::Get());
+        }
         m_spriteBatch->BeginHud(w, h);
         for (const auto& rect : HudDrawList::Get().Rects()) {
             m_spriteBatch->DrawHudRect(rect.x, rect.y, rect.w, rect.h, rect.color);

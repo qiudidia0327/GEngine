@@ -1,0 +1,44 @@
+{
+  "format_version": 1,
+  "name": "GuiShowcase",
+  "root": {
+    "name": "GuiShowcase",
+    "kind": "Node",
+    "uid": "a11a0000-0000-4000-8000-000000000001",
+    "active": true,
+    "transform": { "position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+    "components": [],
+    "children": [
+      {
+        "name": "Camera",
+        "kind": "Node",
+        "uid": "a11a0000-0000-4000-8000-000000000002",
+        "active": true,
+        "transform": { "position": [0.0, 0.0, 10.0], "rotation": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+        "components": [
+          {
+            "type": "CameraComponent",
+            "orthographic": true,
+            "orthoSize": 5.0,
+            "fovY": 60.0,
+            "near": 0.1,
+            "far": 100.0,
+            "clearColor": [0.027, 0.043, 0.071, 1.0],
+            "primary": true
+          }
+        ],
+        "children": []
+      },
+      {
+        "name": "GuiRoot",
+        "kind": "Node",
+        "uid": "a11a0000-0000-4000-8000-000000000003",
+        "active": true,
+        "transform": { "position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0], "scale": [1.0, 1.0, 1.0] },
+        "script": "assets/scripts/gui_showcase.gelua",
+        "components": [],
+        "children": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,172 @@
+-- GEngine GUI showcase: the entire interface below is created at runtime from Lua through
+-- ge.gui.* (ECS entities + layout/input/render stages + HudDrawList bridge). No scene UI nodes.
+local ids = {}
+local ui = {}
+
+local CYAN = {0.24, 0.80, 0.90}
+local TEXT = {0.90, 0.95, 0.98}
+local MUTED = {0.54, 0.68, 0.78}
+
+local function setStatus(text)
+  if ui.status then ge.gui.set_text(ui.status, "状态：" .. text) end
+end
+
+local function label(parent, text, size, color, name)
+  local id = ge.gui.label(text, parent, name)
+  ge.gui.set_text_color(id, color[1], color[2], color[3], 1)
+  ge.gui.set_font_size(id, size)
+  return id
+end
+
+local function build()
+  ge.gui.clear()
+  ids = {}
+  ui = {}
+
+  local canvas = ge.gui.canvas("GuiShowcaseCanvas")
+  ge.gui.set_background(canvas, 0.027, 0.043, 0.071, 1.0)
+  ge.gui.set_border(canvas, 0, 0, 0, 0, 0, 0)
+
+  -- ── Header ────────────────────────────────────────────────────────────────
+  local header = ge.gui.panel(canvas, "Header")
+  ge.gui.set_anchor(header, 0, 0, 1, 0)
+  ge.gui.set_rect(header, 0, 0, 0, 66)
+  ge.gui.set_background(header, 0.043, 0.071, 0.114, 1.0)
+  ge.gui.set_border(header, 0.102, 0.196, 0.271, 1.0, 1, 0)
+  ge.gui.set_layout(header, "row", 12, 14)
+  ge.gui.set_align(header, "start", "center")
+
+  label(header, "GEngine GUI", 24, CYAN, "Brand")
+  label(header, "ECS 驱动的自定义 Retained UI 框架 · v4.1", 13, MUTED, "BrandSub")
+
+  local spacer = ge.gui.panel(header, "Spacer")
+  ge.gui.set_layout(spacer, "none", 0, 0)
+  ge.gui.set_background(spacer, 0, 0, 0, 0)
+  ge.gui.set_border(spacer, 0, 0, 0, 0, 0, 0)
+  ge.gui.set_size(spacer, 10, 10)
+  ge.gui.set_grow(spacer, 1)
+
+  local docsBtn = ge.gui.button("文档", header, "HeaderDocs")
+  ge.gui.set_variant(docsBtn, "ghost")
+  local apiBtn = ge.gui.button("ge.gui API", header, "HeaderApi")
+  ge.gui.set_variant(apiBtn, "primary")
+
+  -- ── Left control panel ────────────────────────────────────────────────────
+  local side = ge.gui.panel(canvas, "Controls")
+  ge.gui.set_rect(side, 24, 90, 224, 486)
+  ge.gui.set_background(side, 0.047, 0.078, 0.122, 1.0)
+  ge.gui.set_border(side, 0.11, 0.21, 0.29, 1.0, 1, 12)
+  ge.gui.set_layout(side, "column", 10, 16)
+  ge.gui.set_align(side, "start", "stretch")
+
+  label(side, "控件面板", 20, TEXT, "ControlsTitle")
+  label(side, "按钮 / 复选框 / 滑块 / 进度条", 12, MUTED, "ControlsSub")
+
+  ids.start = ge.gui.button("开始游戏", side, "StartButton")
+  ge.gui.set_variant(ids.start, "primary")
+  ge.gui.set_size(ids.start, 0, 38)
+
+  local settingsBtn = ge.gui.button("设置", side, "SettingsButton")
+  ge.gui.set_variant(settingsBtn, "secondary")
+  ge.gui.set_size(settingsBtn, 0, 36)
+
+  ids.quit = ge.gui.button("退出", side, "QuitButton")
+  ge.gui.set_variant(ids.quit, "danger")
+  ge.gui.set_size(ids.quit, 0, 34)
+
+  local sep = ge.gui.panel(side, "Separator")
+  ge.gui.set_layout(sep, "none", 0, 0)
+  ge.gui.set_size(sep, 0, 1)
+  ge.gui.set_background(sep, 0.14, 0.23, 0.31, 0.8)
+  ge.gui.set_border(sep, 0, 0, 0, 0, 0, 0)
+
+  ids.highQuality = ge.gui.checkbox("高画质模式", true, side, "QualityCheck")
+  ge.gui.set_size(ids.highQuality, 0, 26)
+
+  label(side, "音量", 13, MUTED, "VolumeCaption")
+  ids.volume = ge.gui.slider(0, 100, 65, side, "VolumeSlider")
+  ge.gui.set_size(ids.volume, 0, 26)
+
+  ids.progressLabel = label(side, "加载进度 68%", 13, MUTED, "ProgressCaption")
+  ids.progress = ge.gui.progress(0.68, side, "LoadProgress")
+  ge.gui.set_size(ids.progress, 0, 18)
+
+  ui.status = label(side, "状态：就绪", 12, {0.55, 0.85, 0.95}, "StatusLabel")
+  ge.gui.set_size(ui.status, 0, 22)
+
+  -- ── Right content panel ───────────────────────────────────────────────────
+  local main = ge.gui.panel(canvas, "Content")
+  ge.gui.set_rect(main, 268, 90, 668, 486)
+  ge.gui.set_background(main, 0.045, 0.073, 0.115, 1.0)
+  ge.gui.set_border(main, 0.11, 0.21, 0.29, 1.0, 1, 12)
+  ge.gui.set_layout(main, "column", 10, 18)
+  ge.gui.set_align(main, "start", "stretch")
+
+  label(main, "Layout → Input → Update → Render", 20, TEXT, "PipelineTitle")
+  label(main, "实体 + 稀疏集组件 + 阶段系统，绘制命令统一桥接到 GEngine HudDrawList", 12, MUTED,
+        "PipelineSub")
+
+  local cards = ge.gui.panel(main, "Cards")
+  ge.gui.set_layout(cards, "row", 12, 0)
+  ge.gui.set_align(cards, "start", "stretch")
+  ge.gui.set_size(cards, 0, 88)
+  ge.gui.set_background(cards, 0, 0, 0, 0)
+  ge.gui.set_border(cards, 0, 0, 0, 0, 0, 0)
+
+  local cardData = {
+    {"4", "ECS 阶段"},
+    {"8", "内置控件"},
+    {"100%", "Lua 可编程"},
+  }
+  for i, data in ipairs(cardData) do
+    local card = ge.gui.panel(cards, "Card" .. i)
+    ge.gui.set_size(card, 10, 10)
+    ge.gui.set_grow(card, 1)
+    ge.gui.set_layout(card, "column", 2, 12)
+    ge.gui.set_align(card, "start", "start")
+    ge.gui.set_background(card, 0.068, 0.108, 0.168, 1.0)
+    ge.gui.set_border(card, 0.15, 0.42, 0.52, 1.0, 1, 10)
+    label(card, data[1], 26, CYAN, "CardValue" .. i)
+    label(card, data[2], 11, MUTED, "CardCaption" .. i)
+  end
+
+  label(main, "ScrollView · 滚动列表（鼠标滚轮 / 右侧滚动条）", 13, MUTED, "ScrollCaption")
+  local scroll = ge.gui.scroll(main, "TaskScroll")
+  ge.gui.set_size(scroll, 0, 190)
+  ge.gui.set_align(scroll, "start", "stretch")
+  for i = 1, 12 do
+    local item = ge.gui.button(string.format("任务 %02d  ·  ECS 列表项  ·  进度 %d%%", i, (i * 17) % 100),
+                               scroll, "Task" .. i)
+    ge.gui.set_size(item, 0, 34)
+    if i % 4 == 0 then ge.gui.set_variant(item, "primary") end
+  end
+
+  label(main, "GUI 4.1 · 全部界面由 ge.gui.* 在运行时创建，不依赖编辑器 ImGui", 11, MUTED, "Footer")
+end
+
+function OnStart(self)
+  build()
+end
+
+function OnUpdate(self, dt)
+  while true do
+    local ev = ge.gui.poll()
+    if not ev then break end
+    if ev.type == "click" then
+      if ev.id == ids.start then
+        setStatus("已点击『开始游戏』")
+      elseif ev.id == ids.quit then
+        setStatus("已点击『退出』（演示不退出）")
+      else
+        setStatus("按钮点击 · 控件可响应点击与焦点")
+      end
+    elseif ev.type == "value_changed" then
+      local v = math.floor(ev.value + 0.5)
+      ge.gui.set_text(ids.progressLabel, "加载进度 " .. v .. "%")
+      ge.gui.set_value(ids.progress, ev.value / 100.0)
+      setStatus("滑块 → " .. v)
+    elseif ev.type == "checked_changed" then
+      setStatus("高画质模式：" .. (ev.checked and "开启" or "关闭"))
+    end
+  end
+end

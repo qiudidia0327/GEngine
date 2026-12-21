@@ -10,6 +10,7 @@ cmake-build-*/
 /projects/*
 !/projects/PixelRogue/
 !/projects/AetherBreach/
+!/projects/GuiShowcase/
 /projects/*/dist/
 /projects/*/build_verify/
 /projects/*/tools/

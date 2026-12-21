@@ -15,6 +15,7 @@
 - **AI 原生**：行内代码助手 `Ctrl+K`（单输入框改写代码并支持撤销）、AI 面板实时对话与 MCP 状态查看；MCP 同时支持 **STDIO 与 HTTP**，面向任意客户端（Claude / Cursor / Cline / Trae / Qoder / 豆包等）。
 - **GEngine-CLI**：独立的通用命令行工具 `bin\GEngine-CLI.exe`（**不是 AI 客户端，也没有图形界面**），含 `version / help / doctor / init / template / run / test / export / lua / import / trace` 以及可选的 `mcp` 子命令组，共 13 个子命令；面向自动化脚本与 CI，双击可直接进入 `GEngine>` 交互模式。
 - **线程级性能追踪 Profiler**：帧 / 线程时间线、热点调用栈、**源码文件:行号** 归因，可导出 Chrome Trace JSON。
+- **自研 GUI 框架**：ECS 驱动的 retained-mode UI 框架（`ge::gui` / `GuiSystem::Get()`），实体-组件 + Layout→Input→Update→Render 阶段系统，支持锚点/Row/Column/Grid/Scroll 布局、按钮/复选框/滑块/进度条/滚动视图、焦点导航，绘制命令桥接到 `HudDrawList`，并提供 Lua `ge.gui.*` API。
 - **更人性化的编辑器**：十个工作区标签、工作区切换快捷键、Workspace 菜单、重置布局确认、图标化工具栏、中文界面完善。
 - **完整示例游戏**：2D 像素肉鸽《晶石地牢》PixelRogue 与 3D 第一人称射击《晶核突围》AetherBreach，全程手动操作、无自动演示。
 
@@ -83,6 +84,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
 - **AI + MCP + 行内 AI**：MCP 状态监控面板与 22 个工具（含 `ai_ask`）、代码编辑器 Ctrl+K 行内 AI、`安装/启动/停止/查看MCP状态.bat` 一键脚本。
 - **性能与 Profiler**：`ge_core` 内置作用域 profiler，Profiler 面板 + Chrome Trace/摘要导出（`logs/profiler_trace.json`、`logs/profiler_summary.json`）。
 - **GEngine-CLI**：`build_agent\bin\GEngine-CLI.exe`（通用命令行工具，非 AI 客户端；`version/doctor/init/template/run/test/export/lua/import/trace` + 可选 `mcp` 子命令组），见 `docs/cli.md`。
+- **GUI 框架（`GUI`）**：`src/gui/` 自研 ECS 驱动 retained-mode UI 框架（`GuiSystem::Get()`），Layout/Input/Update/Render 四阶段、稀疏集 ECS、锚点与 Row/Column/Grid/Scroll 布局、按钮/复选框/滑块/进度条/滚动视图、Tab 焦点与键鼠交互、HUD 桥接与裁剪、Lua `ge.gui.*`；示例工程 `projects/GuiShowcase`，详见 `docs/gui.md`。
 - **UI 人性化**：工作区标签图标、欢迎页与 1280 宽度响应式布局。
 
 ### GEngine-CLI 快速使用
@@ -98,7 +100,7 @@ build_agent\bin\GEngine-CLI.exe import <资源路径> --project <工程目录>
 build_agent\bin\GEngine-CLI.exe --help
 ```
 
-详细子命令见 `docs/cli.md`；各模块文档见 `docs/` 下 `lighting.md`、`physics3d.md`、`asset_import.md`、`profiler.md`、`performance_baseline.md`、`ai_agent.md`、`MCP使用手册.md`、`installer.md`。
+详细子命令见 `docs/cli.md`；各模块文档见 `docs/` 下 `gui.md`、`lighting.md`、`physics3d.md`、`asset_import.md`、`profiler.md`、`performance_baseline.md`、`ai_agent.md`、`MCP使用手册.md`、`installer.md`。
 
 安装包只包含发布所需文件（`bin`、`assets`、`templates`、`docs`、`tools\mcp`、安装脚本、可选 Python 3.12 Embedded），暂存副本自动 `strip`；默认按当前用户安装到 `%LOCALAPPDATA%\Programs\GEngine`。安装向导的组件页可勾选/取消 **命令行工具 gengine**：勾选后安装 `bin\GEngine-CLI.exe` 与 `bin\gengine.cmd`，把 `<安装目录>\bin` 加入用户 PATH，新终端可直接运行 `gengine --version`；取消勾选则只安装编辑器与运行时，卸载时会自动清理 PATH。安装向导组件、MCP 配置、Python 兜底、静默安装/卸载与搬家说明见 `docs/installer.md`。
 
