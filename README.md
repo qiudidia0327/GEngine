@@ -1,6 +1,6 @@
-# VeeStudio 官网 · GEngine 4.0
+# VeeStudio 官网 · GEngine 4.1
 
-GEngine 4.0.0 的官方门户，单文件 + 本地静态资源，通过 **GitHub Pages** 发布在 `https://qiudidia0327.github.io/`（`gh-pages` 分支托管，纯静态无构建依赖）。
+GEngine 4.1.0 的官方门户，单文件 + 本地静态资源，通过 **GitHub Pages** 发布在 `https://qiudidia0327.github.io/`（`gh-pages` 分支托管，纯静态无构建依赖）。
 
 ## 页面
 
