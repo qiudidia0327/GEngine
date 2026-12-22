@@ -4,6 +4,7 @@
 #include "components/ComponentRegistry.h"
 #include "components/EventSheetComponent.h"
 #include "editor/theme/GodotTheme.h"
+#include "editor/welcome/DeveloperAccount.h"
 #include "editor/welcome/WelcomeScreen.h"
 #include "math/Math.h"
 #include "nlohmann/json.hpp"
@@ -302,4 +303,38 @@ GE_TEST(beginner, developer_registration_helpers) {
     GE_CHECK_EQ(pass.size(), 12u);
     GE_CHECK_EQ(pass, ge::editor::MakeDeveloperPass("dev@example.com"));
     GE_CHECK(pass != ge::editor::MakeDeveloperPass("other@example.com"));
+    // Cross-client vectors mirrored 1:1 in website/index.html (email normalized to lowercase).
+    GE_CHECK_EQ(ge::editor::NormalizeDeveloperEmail("  QiuDiDia@QQ.com "),
+                std::string("qiudidia@qq.com"));
+    GE_CHECK_EQ(ge::editor::MakeDeveloperPass("KaLi@Example.COM"),
+                std::string("VEE-GE4-4330"));
+    GE_CHECK_EQ(ge::editor::DeveloperAccountKey("kali@example.com"),
+                std::string("g4u_0dae7e02"));
+    GE_CHECK_EQ(ge::editor::DeveloperAccountMetaKey("kali@example.com"),
+                std::string("g4u_0dae7e02_m"));
+}
+
+GE_TEST(beginner, developer_account_profile_chunks_roundtrip) {
+    uint64_t meta = 0;
+    const std::string name = "开发者 Kali";
+    const std::string project = "像素肉鸽 / 3D 冒险 🎮";
+    const std::vector<uint64_t> chunks =
+        ge::editor::EncodeDeveloperProfileChunks(name, 2, project, &meta);
+    GE_CHECK(!chunks.empty());
+    GE_CHECK_EQ(static_cast<size_t>(meta & 0xFFu), size_t{8});
+    GE_CHECK_EQ(static_cast<int>((meta >> 8) & 0xFu), 2);
+    GE_CHECK_GT(static_cast<size_t>((meta >> 12) & 0xFFu), 0u);
+    // UTF-16 code unit count (emoji contributes a surrogate pair = 2 units).
+    const size_t nameUnits = (meta & 0xFFu);
+    const size_t projectUnits = ((meta >> 12) & 0xFFu);
+    GE_CHECK_EQ(nameUnits, size_t{8});
+    GE_CHECK_EQ(projectUnits, size_t{15});
+    std::string decodedName;
+    std::string decodedProject;
+    GE_CHECK(ge::editor::DecodeDeveloperProfileChunks(chunks, nameUnits, projectUnits,
+                                                      &decodedName, &decodedProject));
+    GE_CHECK_EQ(decodedName, name);
+    GE_CHECK_EQ(decodedProject, project);
+    GE_CHECK_EQ(ge::editor::PackDeveloperProfileMeta(5, 3, 80),
+                uint64_t{5} | (uint64_t{3} << 8) | (uint64_t{80} << 12));
 }

@@ -278,7 +278,7 @@ void BuildThumb(const std::string& rel, std::vector<uint32_t>& out) {
 
 void DrawFileManagerPanel(EditorContext& ctx) {
     static FileManagerState st;
-    if (!ImGui::Begin(tr("panel.file_manager").c_str())) {
+    if (!ImGui::Begin(ui::StableWindowTitle(tr("panel.file_manager"), "panel_file_manager").c_str())) {
         ImGui::End();
         return;
     }

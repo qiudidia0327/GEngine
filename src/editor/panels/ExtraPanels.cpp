@@ -9,6 +9,7 @@
 #include "editor/onboarding/Onboarding.h"
 #include "editor/shell/EditorContext.h"
 #include "editor/theme/GodotTheme.h"
+#include "editor/ui/Widgets.h"
 #include "platform/Desktop.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
@@ -147,7 +148,7 @@ void DrawImportWizard(EditorContext& ctx) {
     }
 
     ImGui::SetNextWindowSize(ImVec2(640, 480), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(tr("import.title").c_str(), &ctx.showImportWizard)) {
+    if (ImGui::Begin(ui::StableWindowTitle(tr("import.title"), "window_import").c_str(), &ctx.showImportWizard)) {
         ImGui::TextUnformatted(tr("import.hint").c_str());
         ImGui::SetNextItemWidth(-1.0f);
         ImGui::InputTextWithHint("##import_path", tr("import.path_hint").c_str(), s_path,
@@ -314,7 +315,7 @@ void DrawExportDialog(EditorContext& ctx) {
                             ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(winW, winH), ImGuiCond_Appearing);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16.0f * s, 14.0f * s));
-    if (ImGui::Begin(tr("export.title").c_str(), &ctx.showExportDialog, ImGuiWindowFlags_NoCollapse)) {
+    if (ImGui::Begin(ui::StableWindowTitle(tr("export.title"), "window_export").c_str(), &ctx.showExportDialog, ImGuiWindowFlags_NoCollapse)) {
         ImGui::TextColored(GodotTheme::AccentColor(), "%s", tr("export.heading").c_str());
         ImGui::TextWrapped("%s", tr("export.intro").c_str());
         ImGui::Spacing();
@@ -586,7 +587,7 @@ void DrawOnboardingWindow(EditorContext& ctx) {
     Onboarding& guide = Onboarding::Get();
     const std::string settingsPath = Onboarding::SettingsPath();
     ImGui::SetNextWindowSize(ImVec2(560, 320), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(tr("guide.title").c_str(), &ctx.showOnboarding,
+    if (ImGui::Begin(ui::StableWindowTitle(tr("guide.title"), "window_guide").c_str(), &ctx.showOnboarding,
                      ImGuiWindowFlags_NoCollapse)) {
         const int step = guide.Step();
         ImGui::TextColored(GodotTheme::AccentColor(), "%s %d / %d", tr("guide.progress").c_str(),
@@ -635,26 +636,87 @@ void DrawOnboardingWindow(EditorContext& ctx) {
     ImGui::End();
 }
 
-// ---- 16.1 Help -> Check for Updates (read-only, silent failure) -----------------------
+// ---- 16.1 Help -> Check for Updates (read-only GitHub Releases sync) -----------------
 void RunUpdateCheckAction(EditorContext& ctx) {
     const std::string settingsPath = fs::JoinPath(paths::ProjectRoot(), "user_settings.json");
-    const std::string url = UpdateChecker::LoadUrlFromSettings(settingsPath);
+    std::string url = UpdateChecker::LoadUrlFromSettings(settingsPath);
+    // Default to the project's GitHub Releases feed; an explicit update_url still overrides it.
+    if (url.empty()) url = UpdateChecker::DefaultFeedUrl();
     const UpdateCheckResult result = UpdateChecker::CheckForUpdates(url, kEngineVersion);
     switch (result.status) {
         case UpdateStatus::Disabled:
             ctx.statusMessage = tr("update.disabled");
             break;
-        case UpdateStatus::UpdateAvailable:
-            ctx.statusMessage = std::string(tr("update.available")) + ": " + result.latestVersion;
+        case UpdateStatus::UpdateAvailable: {
+            std::string latest = result.latestVersion;
+            if (!latest.empty() && (latest[0] == 'v' || latest[0] == 'V')) latest.erase(0, 1);
+            ctx.statusMessage = std::string(tr("update.available")) + " " + latest;
+            ctx.updateLatestVersion = latest;
+            ctx.updateNotes = result.notes;
+            ctx.updateDownloadUrl = result.downloadUrl.empty() ? url : result.downloadUrl;
+            ctx.showUpdateDialog = true;
             break;
+        }
         case UpdateStatus::UpToDate:
-            ctx.statusMessage = tr("update.uptodate");
+            ctx.statusMessage = std::string(tr("update.uptodate")) + " (" + kEngineVersion +
+                                " · GitHub)";
             break;
         case UpdateStatus::Failed:
         default:
-            // Failure stays silent in the UI; the Warn log is written by UpdateChecker.
+            ctx.statusMessage = tr("update.failed");
             break;
     }
+}
+
+void DrawUpdateDialog(EditorContext& ctx) {
+    if (!ctx.showUpdateDialog) return;
+    const float s = ctx.uiScale > 0.0f ? ctx.uiScale : 1.0f;
+    const char* popupId = "##update_available_modal";
+    static bool s_opened = false;
+    if (!s_opened) {
+        ImGui::OpenPopup(popupId);
+        s_opened = true;
+    }
+    ImGui::SetNextWindowSize(ImVec2(540.0f * s, 0.0f), ImGuiCond_Appearing);
+    if (ImGui::BeginPopupModal(popupId, nullptr,
+                               ImGuiWindowFlags_AlwaysAutoResize |
+                                   ImGuiWindowFlags_NoSavedSettings)) {
+        ImGui::PushStyleColor(ImGuiCol_Text, GodotTheme::AccentTextColor());
+        ImGui::TextUnformatted(tr("update.dialog_title").c_str());
+        ImGui::PopStyleColor();
+        ImGui::Text("%s: v%s", tr("update.current").c_str(), kEngineVersion);
+        ImGui::Text("%s: v%s", tr("update.latest").c_str(), ctx.updateLatestVersion.c_str());
+        ImGui::TextDisabled("%s", tr("update.source").c_str());
+        ImGui::Separator();
+        if (!ctx.updateNotes.empty()) {
+            ImGui::TextDisabled("%s", tr("update.notes").c_str());
+            ImGui::BeginChild("##update_notes", ImVec2(500.0f * s, 150.0f * s), true);
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 480.0f * s);
+            ImGui::TextUnformatted(ctx.updateNotes.c_str());
+            ImGui::PopTextWrapPos();
+            ImGui::EndChild();
+        }
+        ImGui::Spacing();
+        if (ui::IconTextButton("update_open_release", ui::Icon::Sparkle,
+                               tr("update.open_release").c_str(), ImVec2(210.0f * s, 36.0f * s),
+                               false, true)) {
+            if (!ctx.updateDownloadUrl.empty()) {
+                platform::OpenExternalUrl(ctx.updateDownloadUrl);
+            }
+            ctx.showUpdateDialog = false;
+            s_opened = false;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ui::IconTextButton("update_close", ui::Icon::Close, tr("update.close").c_str(),
+                               ImVec2(100.0f * s, 36.0f * s))) {
+            ctx.showUpdateDialog = false;
+            s_opened = false;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (!ctx.showUpdateDialog && !ImGui::IsPopupOpen(popupId)) s_opened = false;
 }
 
 } // namespace ge::editor

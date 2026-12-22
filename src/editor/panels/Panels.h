@@ -36,5 +36,6 @@ void DrawImportWizard(EditorContext& ctx);
 void DrawExportDialog(EditorContext& ctx);
 void DrawOnboardingWindow(EditorContext& ctx);
 void RunUpdateCheckAction(EditorContext& ctx);
+void DrawUpdateDialog(EditorContext& ctx);
 
 } // namespace ge::editor

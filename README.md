@@ -9,6 +9,9 @@
 - **修复设置切换主题出现黑块且越点越大**：主题应用改为每次从基础样式重算，不再重复累加缩放；`WindowMinSize` 保持最小正值（1,1），高 DPI 下工具栏/状态栏不会被撑成黑色遮挡。
 - **主界面精简**：移除欢迎页「创作工作台 · 快速进入」四列快捷入口。
 - **MCP 修复**：AI 面板启动 HTTP MCP 后后台服务保持存活（不再随辅助进程结束被 Job Object 杀掉）；自动清理已退出服务的过期状态文件；安装包补齐 `查看MCP状态.bat`。
+- **共享开发者账号**：主界面注册/登录的账号与官网共用云端账号目录，引擎注册后官网可直接登录，官网注册的账号也能在引擎登录；欢迎页右上角显示 `已登录 · 昵称`，旧本地账号可一键同步。
+- **英文界面布局修复**：Dock 面板与弹窗改用不随语言变化的稳定窗口 ID，切换中英文后布局不再错乱；旧版 `editor_layout.ini` 自动迁移，快捷键名称与上下文同步支持中英文。
+- **检查更新接入 GitHub Releases**：帮助/设置的「检查更新」默认请求 `qiudidia0327/GEngine` 最新 Release，解析版本、更新说明与安装包下载链接，并弹出更新对话框。
 
 ### 核心能力（4.1 起）
 
@@ -84,6 +87,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1
 - **主题切换黑块修复**：`GodotTheme::Apply()` 重置 `ImGuiStyle` 后再应用主题与缩放，重复切换主题/强调色/UI 缩放不再累加放大样式；`WindowMinSize=(1,1)` 避免高 DPI 下固定高度工具栏、状态栏被 ImGui 强行撑高形成黑色遮挡。
 - **欢迎页精简**：移除主界面「创作工作台 · 快速进入」快捷入口及对应 i18n 文案，首屏更干净。
 - **MCP HTTP 常驻修复**：`McpMonitor::StartHttp` 调用脚本时不再放进 kill-on-close 的 Job Object，后台 `pythonw` MCP 服务在 AI 面板启动后可长期存活并持续心跳；`ge_mcp.py` 启动/状态查询时自动清理已退出进程的过期状态快照；安装包补装 `查看MCP状态.bat`。
+- **账号与官网同步**：新增 `DeveloperAccount`（Abacus 公共目录 `veestudio`）与官网 JS 镜像实现；欢迎页注册/登录/同步状态完整接入，官网导航与社区区显示当前登录账号，支持登录、注册、退出与旧账号迁移。
+- **英文/布局修复**：`ui::StableWindowTitle()` 为全部 Dock 面板与弹窗提供稳定 `###id`；旧布局自动备份重建；快捷键名称、上下文与新增设置/更新文案完成中英文双语。
+- **检查更新 GitHub 同步**：`UpdateChecker::DefaultFeedUrl()` 指向 GitHub Releases API，兼容 `tag_name/body/assets` 并选择安装包资产；编辑器更新弹窗展示当前/最新版本、更新说明与打开 Release 按钮。
 
 ### 4.1.0 起已有能力
 

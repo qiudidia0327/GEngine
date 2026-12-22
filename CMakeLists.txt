@@ -362,6 +362,7 @@ set(GE_EDITOR_LIB_SOURCES
   src/editor/scene_editor/Scene3DViewport.cpp
   src/editor/scene_editor/Scene3DPicking.cpp
   src/editor/ui/Widgets.cpp
+  src/editor/welcome/DeveloperAccount.cpp
   src/editor/welcome/WelcomeScreen.cpp
   src/editor/EditorModules.cpp
 )

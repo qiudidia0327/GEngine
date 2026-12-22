@@ -62,6 +62,10 @@ std::string JsonString(const nlohmann::json& doc, const char* key) {
 
 } // namespace
 
+std::string UpdateChecker::DefaultFeedUrl() {
+    return "https://api.github.com/repos/qiudidia0327/GEngine/releases/latest";
+}
+
 int UpdateChecker::CompareVersions(const std::string& a, const std::string& b) {
     const std::vector<int> pa = ParseVersionParts(a);
     const std::vector<int> pb = ParseVersionParts(b);
@@ -87,6 +91,9 @@ UpdateCheckResult UpdateChecker::ParseVersionList(const std::string& jsonText,
     }
     result.latestVersion = JsonString(doc, "version");
     if (result.latestVersion.empty()) result.latestVersion = JsonString(doc, "latest_version");
+    // GitHub Releases API payload: { "tag_name": "v4.2.0", "html_url": "...", "body": "...",
+    // "assets": [{ "name": "GEngine-Setup-4.2.0.exe", "browser_download_url": "..." }] }
+    if (result.latestVersion.empty()) result.latestVersion = JsonString(doc, "tag_name");
     if (result.latestVersion.empty()) {
         result.status = UpdateStatus::Failed;
         result.message = "version manifest has no version field";
@@ -94,7 +101,35 @@ UpdateCheckResult UpdateChecker::ParseVersionList(const std::string& jsonText,
     }
     result.downloadUrl = JsonString(doc, "url");
     if (result.downloadUrl.empty()) result.downloadUrl = JsonString(doc, "download_url");
+    if (result.downloadUrl.empty()) result.downloadUrl = JsonString(doc, "html_url");
+    if (doc.contains("assets") && doc["assets"].is_array()) {
+        std::string fallbackAsset;
+        for (const auto& asset : doc["assets"]) {
+            if (!asset.is_object()) continue;
+            const std::string dl = JsonString(asset, "browser_download_url");
+            if (dl.empty()) continue;
+            const std::string name = JsonString(asset, "name");
+            if (fallbackAsset.empty()) fallbackAsset = dl;
+            const std::string lower = [&name]() {
+                std::string s = name;
+                for (char& c : s) {
+                    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+                }
+                return s;
+            }();
+            if (lower.find(".exe") != std::string::npos &&
+                (lower.find("setup") != std::string::npos ||
+                 lower.find("installer") != std::string::npos)) {
+                result.downloadUrl = dl;
+                break;
+            }
+        }
+        if (result.downloadUrl.empty() || result.downloadUrl.find(".exe") == std::string::npos) {
+            if (!fallbackAsset.empty()) result.downloadUrl = fallbackAsset;
+        }
+    }
     result.notes = JsonString(doc, "notes");
+    if (result.notes.empty()) result.notes = JsonString(doc, "body");
     if (CompareVersions(result.latestVersion, currentVersion) > 0) {
         result.status = UpdateStatus::UpdateAvailable;
         result.message = "update available: " + result.latestVersion;
@@ -126,9 +161,11 @@ UpdateCheckResult UpdateChecker::CheckForUpdates(const std::string& url,
     request.method = "GET";
     request.url = trimmed;
     request.headers["Accept"] = "application/json";
-    request.connectTimeoutMs = 3000;
+    request.headers["User-Agent"] = "GEngine/4.2.0 (UpdateChecker)";
+    request.headers["X-GitHub-Api-Version"] = "2022-11-28";
+    request.connectTimeoutMs = 3500;
     request.sendTimeoutMs = 5000;
-    request.receiveTimeoutMs = 5000;
+    request.receiveTimeoutMs = 6000;
     request.totalTimeoutMs = timeoutMs > 0 ? timeoutMs : 8000;
     const platform::HttpResponse response = platform::HttpSend(request);
     if (!response.ok || response.status != 200) {

@@ -71,6 +71,11 @@ bool ToggleSwitch(const char* id, const char* label, bool* value, const char* to
 // multi-byte codepoint). Returns the original text when it already fits.
 std::string EllipsizeText(const std::string& text, float maxWidth);
 
+// Returns "<visibleTitle>###<stableId>". The visible title may be localized and change at runtime
+// while ImGui keeps the same window identity / dock node / saved-layout entry, so switching UI
+// language never breaks docking or leaves floating windows behind.
+std::string StableWindowTitle(const std::string& visibleTitle, const char* stableId);
+
 // ---- workspace tab bar (GEngine 4.1: 10 workspaces) ----------------------------------------
 // Icon for a workspace tab; index matches ge::editor::Workspace (0..9). Out-of-range -> Icon::Dot.
 constexpr int kWorkspaceIconCount = 10;

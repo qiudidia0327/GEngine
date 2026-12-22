@@ -6,6 +6,7 @@
 #include "editor/shell/EditorContext.h"
 #include "editor/theme/GodotTheme.h"
 #include "editor/ui/Widgets.h"
+#include "editor/welcome/DeveloperAccount.h"
 #include "log/Logger.h"
 #include "platform/Desktop.h"
 #include "platform/FileSystem.h"
@@ -83,21 +84,22 @@ void RememberRecentProject(const std::string& projectDir) {
     AddRecentProjectToFile(RecentProjectsSettingsPath(), projectDir, 8);
 }
 
-// ---- local developer registration / VeeStudio developer pass -----------------------------
-// Mirrors the website's free registration (name + email + role + optional project) without a
-// server. The profile is persisted under the engine root so reinstalling keeps the pass.
-struct DeveloperProfile {
-    bool registered = false;
-    std::string name;
-    std::string email;
-    std::string role;
-    std::string project;
-    std::string pass;
-    std::string registeredAt;
-};
-
+// ---- developer account / VeeStudio developer pass ----------------------------------------
+// The account record lives in developer_profile.json under the engine root and is published to
+// the shared VeeStudio directory so the official website recognizes the same login.
 std::string DeveloperProfilePath() {
     return fs::JoinPath(paths::EngineRoot(), "developer_profile.json");
+}
+
+int RoleIndexFromName(const std::string& role) {
+    static const char* kRolesZh[] = {"独立开发者", "学生 / 爱好者", "游戏工作室",
+                                     "美术 / 音乐创作者", "其他"};
+    static const char* kRolesEn[] = {"Indie Developer", "Student / Hobbyist", "Game Studio",
+                                     "Art / Music Creator", "Other"};
+    for (int i = 0; i < 5; ++i) {
+        if (role == kRolesZh[i] || role == kRolesEn[i]) return i;
+    }
+    return 0;
 }
 
 DeveloperProfile LoadDeveloperProfile() {
@@ -112,6 +114,12 @@ DeveloperProfile LoadDeveloperProfile() {
     out.project = doc.value("project", std::string());
     out.pass = doc.value("pass", std::string());
     out.registeredAt = doc.value("registeredAt", std::string());
+    out.synced = doc.value("synced", false);
+    if (doc.contains("roleIndex") && doc["roleIndex"].is_number_integer()) {
+        out.roleIndex = std::clamp(doc["roleIndex"].get<int>(), 0, 4);
+    } else {
+        out.roleIndex = RoleIndexFromName(out.role);
+    }
     out.registered = !out.name.empty() && !out.pass.empty();
     return out;
 }
@@ -121,32 +129,14 @@ bool SaveDeveloperProfile(const DeveloperProfile& p) {
     doc["name"] = p.name;
     doc["email"] = p.email;
     doc["role"] = p.role;
+    doc["roleIndex"] = p.roleIndex;
     doc["project"] = p.project;
     doc["pass"] = p.pass;
     doc["registeredAt"] = p.registeredAt;
+    doc["synced"] = p.synced;
     doc["product"] = std::string("GEngine ") + kEngineVersion;
     fs::CreateParentDirectories(DeveloperProfilePath());
     return fs::WriteTextFile(DeveloperProfilePath(), doc.dump(2) + "\n");
-}
-
-std::string MakeDeveloperPass(const std::string& email) {
-    uint32_t h = 2166136261u;
-    const std::string seed = email + "|veestudio|gengine";
-    for (unsigned char c : seed) {
-        h ^= c;
-        h *= 16777619u;
-    }
-    const unsigned int n = 1000u + (h % 9000u);
-    char buf[32];
-    std::snprintf(buf, sizeof(buf), "VEE-GE4-%04u", n);
-    return std::string(buf);
-}
-
-bool IsValidEmail(const std::string& email) {
-    const size_t at = email.find('@');
-    if (at == std::string::npos || at == 0 || at + 1 >= email.size()) return false;
-    const size_t dot = email.find('.', at + 1);
-    return dot != std::string::npos && dot + 1 < email.size();
 }
 
 namespace {
@@ -605,6 +595,12 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
     static int s_regRole = 0;
     static std::string s_regMessage;
     static bool s_regOk = false;
+    static int s_devMode = 0; // 0 = register, 1 = login
+    static char s_loginEmail[96] = "";
+    static char s_loginPass[32] = "";
+    static std::string s_loginMessage;
+    static bool s_loginOk = false;
+    static bool s_devForceForm = false;
     static bool s_autoRegChecked = false;
     if (!s_autoRegChecked) {
         s_autoRegChecked = true;
@@ -797,13 +793,14 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
         }
     }
 
-    // ---- top-right: developer registration / pass entry ----
+    // ---- top-right: developer sign-in / pass entry ----
     {
         const std::string regLabel =
             s_profile.registered
-                ? (s_profile.name + " · " + s_profile.pass)
+                ? (s_profile.synced ? (tr("ui.dev.signed_in") + " · " + s_profile.name)
+                                    : (s_profile.name + " · " + tr("ui.dev.not_synced")))
                 : std::string(tr("ui.dev.register"));
-        const float btnW = 210.0f * s;
+        const float btnW = 236.0f * s;
         const float btnH = 32.0f * s;
         ImGui::SetCursorPos(ImVec2(x0 + contentW - btnW, 46.0f * s + 10.0f * s));
         if (ui::IconTextButton("welcome_register", ui::Icon::Sparkle, regLabel.c_str(),
@@ -812,7 +809,16 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
             if (s_regName[0] == '\0') std::snprintf(s_regName, sizeof(s_regName), "%s", s_profile.name.c_str());
             if (s_regEmail[0] == '\0') std::snprintf(s_regEmail, sizeof(s_regEmail), "%s", s_profile.email.c_str());
             if (s_regProject[0] == '\0') std::snprintf(s_regProject, sizeof(s_regProject), "%s", s_profile.project.c_str());
+            if (s_profile.registered) {
+                s_regRole = std::clamp(s_profile.roleIndex, 0, 4);
+                if (s_loginEmail[0] == '\0')
+                    std::snprintf(s_loginEmail, sizeof(s_loginEmail), "%s", s_profile.email.c_str());
+            }
             s_regMessage.clear();
+            s_loginMessage.clear();
+            s_regOk = false;
+            s_loginOk = false;
+            s_devForceForm = false;
             g_openDeveloperModal = true;
         }
     }
@@ -1209,7 +1215,7 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
                     ToU32(TextDimColor(), 0.8f), skip.c_str());
     }
 
-    // ---- developer pass modal ----
+    // ---- developer account modal (register / login / synced profile) ----
     if (g_openDeveloperModal) {
         ImGui::OpenPopup("##dev_register_modal");
         g_openDeveloperModal = false;
@@ -1221,10 +1227,61 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
                                ImGuiWindowFlags_AlwaysAutoResize |
                                    ImGuiWindowFlags_NoSavedSettings)) {
         const std::string lang = I18n::Get().Language();
+        static const char* kRolesZh[] = {"独立开发者", "学生 / 爱好者", "游戏工作室",
+                                         "美术 / 音乐创作者", "其他"};
+        static const char* kRolesEn[] = {"Indie Developer", "Student / Hobbyist", "Game Studio",
+                                         "Art / Music Creator", "Other"};
+        const char* const* roles = lang == "en-US" ? kRolesEn : kRolesZh;
+        auto trimText = [](std::string v) {
+            size_t a = 0;
+            while (a < v.size() && (v[a] == ' ' || v[a] == '\t' || v[a] == '\r' || v[a] == '\n'))
+                ++a;
+            size_t b = v.size();
+            while (b > a && (v[b - 1] == ' ' || v[b - 1] == '\t' || v[b - 1] == '\r' ||
+                             v[b - 1] == '\n'))
+                --b;
+            return v.substr(a, b - a);
+        };
+        auto errorText = [&](const std::string& slug) -> std::string {
+            if (slug == "invalid_email") return tr("ui.dev.err_email");
+            if (slug == "invalid_name") return tr("ui.dev.err_name");
+            if (slug == "network" || slug == "http_unavailable") return tr("ui.dev.err_network");
+            if (slug == "rate_limited") return tr("ui.dev.err_rate");
+            if (slug == "not_found") return tr("ui.dev.err_no_account");
+            if (slug == "incomplete_profile") return tr("ui.dev.err_incomplete");
+            return std::string(tr("ui.dev.err_sync")) + " (" + slug + ")";
+        };
+        auto fillFieldsFromProfile = [&]() {
+            if (s_profile.email.empty()) return;
+            std::snprintf(s_regName, sizeof(s_regName), "%s", s_profile.name.c_str());
+            std::snprintf(s_regEmail, sizeof(s_regEmail), "%s", s_profile.email.c_str());
+            std::snprintf(s_regProject, sizeof(s_regProject), "%s", s_profile.project.c_str());
+            std::snprintf(s_loginEmail, sizeof(s_loginEmail), "%s", s_profile.email.c_str());
+            s_regRole = std::clamp(s_profile.roleIndex, 0, 4);
+        };
+        auto logoutProfile = [&]() {
+            fs::RemoveFile(DeveloperProfilePath());
+            s_profile = DeveloperProfile{};
+            s_devForceForm = false;
+            s_devMode = 0;
+            s_regName[0] = '\0';
+            s_regEmail[0] = '\0';
+            s_regProject[0] = '\0';
+            s_regRole = 0;
+            s_loginEmail[0] = '\0';
+            s_loginPass[0] = '\0';
+            s_regMessage.clear();
+            s_loginMessage.clear();
+            s_regOk = false;
+            s_loginOk = false;
+            ImGui::CloseCurrentPopup();
+        };
+
         ImGui::PushStyleColor(ImGuiCol_Text, theme::GodotTheme::AccentTextColor());
         ImGui::TextUnformatted(tr("ui.dev.title").c_str());
         ImGui::PopStyleColor();
-        if (s_profile.registered && !s_regOk) {
+
+        if (s_profile.registered && !s_devForceForm) {
             ImGui::TextWrapped("%s", tr("ui.dev.welcome_back").c_str());
             ImGui::Spacing();
             ImGui::Text("%s: %s", tr("ui.dev.name").c_str(), s_profile.name.c_str());
@@ -1233,83 +1290,276 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
             if (!s_profile.project.empty())
                 ImGui::Text("%s: %s", tr("ui.dev.project").c_str(), s_profile.project.c_str());
             ImGui::Spacing();
-            if (ImGui::Button(tr("ui.dev.close").c_str(), ImVec2(120.0f * s, 0.0f))) {
-                ImGui::CloseCurrentPopup();
+            if (s_profile.synced) {
+                ImGui::PushStyleColor(ImGuiCol_Text, theme::GodotTheme::SuccessColor());
+                ImGui::TextWrapped("%s", tr("ui.dev.synced_ok").c_str());
+                ImGui::PopStyleColor();
+            } else {
+                ImGui::PushStyleColor(ImGuiCol_Text, theme::GodotTheme::WarnColor());
+                ImGui::TextWrapped("%s", tr("ui.dev.not_synced_hint").c_str());
+                ImGui::PopStyleColor();
             }
-            ImGui::SameLine();
-            if (ImGui::Button(tr("ui.dev.reregister").c_str(), ImVec2(140.0f * s, 0.0f))) {
-                s_profile.registered = false;
-                s_regMessage.clear();
-                s_regOk = false;
-            }
-        } else {
-            ImGui::TextWrapped("%s", tr("ui.dev.desc").c_str());
-            ImGui::Spacing();
-            ImGui::TextUnformatted(tr("ui.dev.name").c_str());
-            ImGui::SetNextItemWidth(460.0f * s);
-            ImGui::InputText("##dev_name", s_regName, sizeof(s_regName));
-            ImGui::TextUnformatted(tr("ui.dev.email").c_str());
-            ImGui::SetNextItemWidth(460.0f * s);
-            ImGui::InputText("##dev_email", s_regEmail, sizeof(s_regEmail));
-            ImGui::TextUnformatted(tr("ui.dev.role").c_str());
-            ImGui::SetNextItemWidth(460.0f * s);
-            static const char* kRolesZh[] = {"独立开发者", "学生 / 爱好者", "游戏工作室",
-                                             "美术 / 音乐创作者", "其他"};
-            static const char* kRolesEn[] = {"Indie Developer", "Student / Hobbyist",
-                                             "Game Studio", "Art / Music Creator", "Other"};
-            const char* const* roles = lang == "en-US" ? kRolesEn : kRolesZh;
-            ImGui::Combo("##dev_role", &s_regRole, roles, 5);
-            ImGui::TextUnformatted(tr("ui.dev.project").c_str());
-            ImGui::SetNextItemWidth(460.0f * s);
-            ImGui::InputText("##dev_project", s_regProject, sizeof(s_regProject));
-            ImGui::Spacing();
             if (!s_regMessage.empty()) {
-                const ImVec4 msgCol = s_regOk ? theme::GodotTheme::SuccessColor()
-                                              : theme::GodotTheme::ErrorColor();
-                ImGui::PushStyleColor(ImGuiCol_Text, msgCol);
+                ImGui::PushStyleColor(ImGuiCol_Text,
+                                      s_regOk ? theme::GodotTheme::SuccessColor()
+                                              : theme::GodotTheme::ErrorColor());
                 ImGui::TextWrapped("%s", s_regMessage.c_str());
                 ImGui::PopStyleColor();
-                ImGui::Spacing();
             }
-            const float btnW = 170.0f * s;
-            ImGui::PushStyleColor(ImGuiCol_Button, AccentColor());
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, AccentHover());
-            ImGui::PushStyleColor(ImGuiCol_ButtonActive, AccentActive());
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.03f, 0.06f, 0.10f, 1.0f));
-            const bool submit = ImGui::Button(tr("ui.dev.submit").c_str(), ImVec2(btnW, 36.0f * s));
-            ImGui::PopStyleColor(4);
-            ImGui::SameLine();
-            if (ImGui::Button(tr("ui.dev.close").c_str(), ImVec2(100.0f * s, 36.0f * s))) {
-                ImGui::CloseCurrentPopup();
-            }
-            if (submit) {
-                const std::string name = s_regName;
-                const std::string email = s_regEmail;
-                if (name.empty()) {
-                    s_regMessage = tr("ui.dev.err_name");
-                    s_regOk = false;
-                } else if (!IsValidEmail(email)) {
-                    s_regMessage = tr("ui.dev.err_email");
-                    s_regOk = false;
-                } else {
-                    DeveloperProfile p;
-                    p.registered = true;
-                    p.name = name;
-                    p.email = email;
-                    p.role = roles[std::clamp(s_regRole, 0, 4)];
-                    p.project = s_regProject;
-                    p.pass = MakeDeveloperPass(email);
-                    const std::time_t now = std::time(nullptr);
-                    char tbuf[32] = {};
-                    std::strftime(tbuf, sizeof(tbuf), "%Y-%m-%d %H:%M", std::localtime(&now));
-                    p.registeredAt = tbuf;
-                    if (SaveDeveloperProfile(p)) {
-                        s_profile = p;
-                        s_regOk = true;
-                        s_regMessage = std::string(tr("ui.dev.success")) + " " + p.pass;
+            ImGui::Spacing();
+
+            if (!s_profile.synced) {
+                ImGui::PushStyleColor(ImGuiCol_Button, AccentColor());
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, AccentHover());
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive, AccentActive());
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.03f, 0.06f, 0.10f, 1.0f));
+                const bool syncNow =
+                    ImGui::Button(tr("ui.dev.sync_now").c_str(), ImVec2(160.0f * s, 36.0f * s));
+                ImGui::PopStyleColor(4);
+                ImGui::SameLine();
+                if (ImGui::Button(tr("ui.dev.close").c_str(), ImVec2(100.0f * s, 36.0f * s))) {
+                    ImGui::CloseCurrentPopup();
+                }
+                if (syncNow) {
+                    DeveloperProfile p = s_profile;
+                    p.email = NormalizeDeveloperEmail(p.email);
+                    p.pass = MakeDeveloperPass(p.email);
+                    const DeveloperAccountResult res = PublishDeveloperAccount(p);
+                    if (res.ok) {
+                        DeveloperProfile saved = res.profile;
+                        if (saved.registeredAt.empty()) saved.registeredAt = s_profile.registeredAt;
+                        if (SaveDeveloperProfile(saved)) {
+                            s_profile = saved;
+                            s_regOk = true;
+                            s_regMessage = tr("ui.dev.sync_success");
+                        } else {
+                            s_regOk = false;
+                            s_regMessage = tr("ui.dev.err_save");
+                        }
                     } else {
                         s_regOk = false;
-                        s_regMessage = tr("ui.dev.err_save");
+                        s_regMessage = errorText(res.error);
+                    }
+                }
+                ImGui::Spacing();
+                if (ImGui::Button(tr("ui.dev.switch_account").c_str(), ImVec2(150.0f * s, 0.0f))) {
+                    s_devForceForm = true;
+                    s_devMode = 1;
+                    fillFieldsFromProfile();
+                    s_loginPass[0] = '\0';
+                    s_regMessage.clear();
+                    s_loginMessage.clear();
+                    s_regOk = false;
+                    s_loginOk = false;
+                }
+                ImGui::SameLine();
+                if (ImGui::Button(tr("ui.dev.logout").c_str(), ImVec2(120.0f * s, 0.0f))) {
+                    logoutProfile();
+                }
+            } else {
+                if (ImGui::Button(tr("ui.dev.close").c_str(), ImVec2(110.0f * s, 36.0f * s))) {
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::SameLine();
+                if (ImGui::Button(tr("ui.dev.switch_account").c_str(),
+                                  ImVec2(150.0f * s, 36.0f * s))) {
+                    s_devForceForm = true;
+                    s_devMode = 1;
+                    fillFieldsFromProfile();
+                    s_loginPass[0] = '\0';
+                    s_regMessage.clear();
+                    s_loginMessage.clear();
+                    s_regOk = false;
+                    s_loginOk = false;
+                }
+                ImGui::SameLine();
+                if (ImGui::Button(tr("ui.dev.logout").c_str(), ImVec2(120.0f * s, 36.0f * s))) {
+                    logoutProfile();
+                }
+            }
+        } else {
+            if (ui::IconTextButton("dev_tab_register", ui::Icon::Sparkle,
+                                   tr("ui.dev.tab_register").c_str(), ImVec2(140.0f * s, 32.0f * s),
+                                   s_devMode == 0)) {
+                s_devMode = 0;
+            }
+            ImGui::SameLine();
+            if (ui::IconTextButton("dev_tab_login", ui::Icon::Check,
+                                   tr("ui.dev.tab_login").c_str(), ImVec2(140.0f * s, 32.0f * s),
+                                   s_devMode == 1)) {
+                s_devMode = 1;
+            }
+            ImGui::Spacing();
+
+            if (s_devMode == 0) {
+                ImGui::TextWrapped("%s", tr("ui.dev.desc").c_str());
+                ImGui::Spacing();
+                ImGui::TextUnformatted(tr("ui.dev.name").c_str());
+                ImGui::SetNextItemWidth(460.0f * s);
+                ImGui::InputText("##dev_name", s_regName, sizeof(s_regName));
+                ImGui::TextUnformatted(tr("ui.dev.email").c_str());
+                ImGui::SetNextItemWidth(460.0f * s);
+                ImGui::InputText("##dev_email", s_regEmail, sizeof(s_regEmail));
+                ImGui::TextUnformatted(tr("ui.dev.role").c_str());
+                ImGui::SetNextItemWidth(460.0f * s);
+                ImGui::Combo("##dev_role", &s_regRole, roles, 5);
+                ImGui::TextUnformatted(tr("ui.dev.project").c_str());
+                ImGui::SetNextItemWidth(460.0f * s);
+                ImGui::InputText("##dev_project", s_regProject, sizeof(s_regProject));
+                ImGui::Spacing();
+                if (!s_regMessage.empty()) {
+                    const ImVec4 msgCol = s_regOk ? theme::GodotTheme::SuccessColor()
+                                                  : theme::GodotTheme::ErrorColor();
+                    ImGui::PushStyleColor(ImGuiCol_Text, msgCol);
+                    ImGui::TextWrapped("%s", s_regMessage.c_str());
+                    ImGui::PopStyleColor();
+                    ImGui::Spacing();
+                }
+                const float btnW = 190.0f * s;
+                ImGui::PushStyleColor(ImGuiCol_Button, AccentColor());
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, AccentHover());
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive, AccentActive());
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.03f, 0.06f, 0.10f, 1.0f));
+                const bool submit =
+                    ImGui::Button(tr("ui.dev.submit").c_str(), ImVec2(btnW, 36.0f * s));
+                ImGui::PopStyleColor(4);
+                ImGui::SameLine();
+                if (ImGui::Button(tr("ui.dev.close").c_str(), ImVec2(100.0f * s, 36.0f * s))) {
+                    s_devForceForm = false;
+                    ImGui::CloseCurrentPopup();
+                }
+                if (submit) {
+                    const std::string name = trimText(s_regName);
+                    const std::string email = NormalizeDeveloperEmail(s_regEmail);
+                    if (name.empty()) {
+                        s_regMessage = tr("ui.dev.err_name");
+                        s_regOk = false;
+                    } else if (!IsValidEmail(email)) {
+                        s_regMessage = tr("ui.dev.err_email");
+                        s_regOk = false;
+                    } else {
+                        DeveloperProfile p;
+                        p.registered = true;
+                        p.name = name;
+                        p.email = email;
+                        p.roleIndex = std::clamp(s_regRole, 0, 4);
+                        p.role = roles[p.roleIndex];
+                        p.project = trimText(s_regProject);
+                        p.pass = MakeDeveloperPass(email);
+                        const std::time_t now = std::time(nullptr);
+                        char tbuf[32] = {};
+                        std::strftime(tbuf, sizeof(tbuf), "%Y-%m-%d %H:%M",
+                                      std::localtime(&now));
+                        p.registeredAt = tbuf;
+                        const DeveloperAccountResult res = PublishDeveloperAccount(p);
+                        if (res.ok) {
+                            DeveloperProfile saved = res.profile;
+                            saved.roleIndex = std::clamp(saved.roleIndex, 0, 4);
+                            saved.role = roles[saved.roleIndex];
+                            if (saved.name.empty()) saved.name = p.name;
+                            saved.email = p.email;
+                            saved.pass = MakeDeveloperPass(saved.email);
+                            if (saved.registeredAt.empty()) saved.registeredAt = p.registeredAt;
+                            saved.synced = true;
+                            if (SaveDeveloperProfile(saved)) {
+                                s_profile = saved;
+                                fillFieldsFromProfile();
+                                s_devForceForm = false;
+                                s_devMode = 0;
+                                s_regOk = true;
+                                if (res.alreadyExisted) {
+                                    s_regMessage = std::string(tr("ui.dev.already_registered_login")) +
+                                                   " " + saved.pass;
+                                } else {
+                                    s_regMessage = std::string(tr("ui.dev.success")) + " " +
+                                                   saved.pass + " · " +
+                                                   tr("ui.dev.synced_ok");
+                                }
+                            } else {
+                                s_regOk = false;
+                                s_regMessage = tr("ui.dev.err_save");
+                            }
+                        } else {
+                            s_regOk = false;
+                            s_regMessage = errorText(res.error);
+                        }
+                    }
+                }
+            } else {
+                ImGui::TextWrapped("%s", tr("ui.dev.login_desc").c_str());
+                ImGui::Spacing();
+                ImGui::TextUnformatted(tr("ui.dev.email").c_str());
+                ImGui::SetNextItemWidth(460.0f * s);
+                ImGui::InputText("##dev_login_email", s_loginEmail, sizeof(s_loginEmail));
+                ImGui::TextUnformatted(tr("ui.dev.pass").c_str());
+                ImGui::SetNextItemWidth(460.0f * s);
+                ImGui::InputText("##dev_login_pass", s_loginPass, sizeof(s_loginPass));
+                ImGui::Spacing();
+                if (!s_loginMessage.empty()) {
+                    const ImVec4 msgCol = s_loginOk ? theme::GodotTheme::SuccessColor()
+                                                    : theme::GodotTheme::ErrorColor();
+                    ImGui::PushStyleColor(ImGuiCol_Text, msgCol);
+                    ImGui::TextWrapped("%s", s_loginMessage.c_str());
+                    ImGui::PopStyleColor();
+                    ImGui::Spacing();
+                }
+                const float btnW = 190.0f * s;
+                ImGui::PushStyleColor(ImGuiCol_Button, AccentColor());
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, AccentHover());
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive, AccentActive());
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.03f, 0.06f, 0.10f, 1.0f));
+                const bool login =
+                    ImGui::Button(tr("ui.dev.login_submit").c_str(), ImVec2(btnW, 36.0f * s));
+                ImGui::PopStyleColor(4);
+                ImGui::SameLine();
+                if (ImGui::Button(tr("ui.dev.close").c_str(), ImVec2(100.0f * s, 36.0f * s))) {
+                    s_devForceForm = false;
+                    ImGui::CloseCurrentPopup();
+                }
+                if (login) {
+                    const std::string email = NormalizeDeveloperEmail(s_loginEmail);
+                    std::string pass = trimText(s_loginPass);
+                    for (char& c : pass) {
+                        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+                    }
+                    if (!IsValidEmail(email)) {
+                        s_loginOk = false;
+                        s_loginMessage = tr("ui.dev.err_email");
+                    } else if (pass != MakeDeveloperPass(email)) {
+                        s_loginOk = false;
+                        s_loginMessage = tr("ui.dev.err_pass");
+                    } else {
+                        const DeveloperAccountResult res = FetchDeveloperAccount(email);
+                        if (res.notFound) {
+                            s_loginOk = false;
+                            s_loginMessage = tr("ui.dev.err_no_account");
+                        } else if (!res.ok) {
+                            s_loginOk = false;
+                            s_loginMessage = errorText(res.error);
+                        } else {
+                            DeveloperProfile saved = res.profile;
+                            saved.roleIndex = std::clamp(saved.roleIndex, 0, 4);
+                            saved.role = roles[saved.roleIndex];
+                            const std::time_t now = std::time(nullptr);
+                            char tbuf[32] = {};
+                            std::strftime(tbuf, sizeof(tbuf), "%Y-%m-%d %H:%M",
+                                          std::localtime(&now));
+                            if (saved.registeredAt.empty()) saved.registeredAt = tbuf;
+                            if (SaveDeveloperProfile(saved)) {
+                                s_profile = saved;
+                                fillFieldsFromProfile();
+                                s_devForceForm = false;
+                                s_devMode = 0;
+                                s_regOk = true;
+                                s_regMessage = std::string(tr("ui.dev.login_success")) + " " +
+                                               saved.pass + " · " + tr("ui.dev.synced_ok");
+                                s_loginOk = true;
+                                s_loginMessage.clear();
+                            } else {
+                                s_loginOk = false;
+                                s_loginMessage = tr("ui.dev.err_save");
+                            }
+                        }
                     }
                 }
             }

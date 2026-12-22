@@ -1,5 +1,6 @@
 #include "editor/shortcuts/ShortcutManager.h"
 
+#include "editor/i18n/I18n.h"
 #include "platform/FileSystem.h"
 
 #include "nlohmann/json.hpp"
@@ -56,8 +57,8 @@ std::string KeyToName(ImGuiKey key) {
     return "None";
 }
 
-ShortcutDef Def(const char* id, const char* name, const char* panel, ImGuiKey key, bool ctrl,
-                bool shift = false, bool alt = false) {
+ShortcutDef Def(const char* id, const std::string& name, const char* panel, ImGuiKey key,
+                bool ctrl, bool shift = false, bool alt = false) {
     ShortcutDef d;
     d.id = id;
     d.name = name;
@@ -105,34 +106,35 @@ ShortcutManager::ShortcutManager() = default;
 
 void ShortcutManager::RegisterDefaults() {
     // Table 4.8 of the design document (Godot-style shortcuts).
-    Register(Def("save", "保存当前场景/脚本/蓝图", "global", ImGuiKey_S, true));
-    Register(Def("save_as", "另存为", "global", ImGuiKey_S, true, true));
-    Register(Def("undo", "撤销", "global", ImGuiKey_Z, true));
-    Register(Def("redo", "重做", "global", ImGuiKey_Y, true));
-    Register(Def("duplicate", "复制选中节点/蓝图节点", "scene", ImGuiKey_D, true));
-    Register(Def("delete_selection", "删除选中节点", "scene", ImGuiKey_Delete, false));
-    Register(Def("rename_node", "重命名节点", "scene_tree", ImGuiKey_F2, false));
-    Register(Def("play", "运行（Play）", "global", ImGuiKey_F5, false));
-    Register(Def("stop", "停止运行", "global", ImGuiKey_F6, false));
-    Register(Def("pause", "暂停/继续", "global", ImGuiKey_F7, false));
-    Register(Def("new", "新建场景/脚本/蓝图", "global", ImGuiKey_N, true));
-    Register(Def("open", "打开工程/资源", "global", ImGuiKey_O, true));
-    Register(Def("find", "查找", "script", ImGuiKey_F, true));
-    Register(Def("goto_line", "跳转到行", "script", ImGuiKey_G, true));
-    Register(Def("toggle_comment", "注释/取消注释", "script", ImGuiKey_Slash, true));
-    Register(Def("autocomplete", "触发 Lua API 补全", "script", ImGuiKey_Space, true));
-    Register(Def("gizmo_select", "选择工具", "viewport", ImGuiKey_Q, false));
-    Register(Def("gizmo_move", "移动工具", "viewport", ImGuiKey_W, false));
-    Register(Def("gizmo_rotate", "旋转工具", "viewport", ImGuiKey_E, false));
-    Register(Def("gizmo_scale", "缩放工具", "viewport", ImGuiKey_R, false));
-    Register(Def("focus_selected", "聚焦选中物体", "viewport", ImGuiKey_F, false));
-    Register(Def("search_global", "全局搜索资源/节点", "global", ImGuiKey_F, true, true));
-    Register(Def("workspace_1", "切换到工作区：场景", "global", ImGuiKey_1, true));
-    Register(Def("workspace_2", "切换到工作区：2D", "global", ImGuiKey_2, true));
-    Register(Def("workspace_3", "切换到工作区：3D", "global", ImGuiKey_3, true));
-    Register(Def("workspace_4", "切换到工作区：蓝图", "global", ImGuiKey_4, true));
-    Register(Def("workspace_5", "切换到工作区：脚本", "global", ImGuiKey_5, true));
-    Register(Def("workspace_6", "切换到工作区：AI", "global", ImGuiKey_6, true));
+    Register(Def("save", tr("shortcut.save"), "global", ImGuiKey_S, true));
+    Register(Def("save_as", tr("shortcut.save_as"), "global", ImGuiKey_S, true, true));
+    Register(Def("undo", tr("shortcut.undo"), "global", ImGuiKey_Z, true));
+    Register(Def("redo", tr("shortcut.redo"), "global", ImGuiKey_Y, true));
+    Register(Def("duplicate", tr("shortcut.duplicate"), "scene", ImGuiKey_D, true));
+    Register(Def("delete_selection", tr("shortcut.delete_selection"), "scene", ImGuiKey_Delete,
+                 false));
+    Register(Def("rename_node", tr("shortcut.rename_node"), "scene_tree", ImGuiKey_F2, false));
+    Register(Def("play", tr("shortcut.play"), "global", ImGuiKey_F5, false));
+    Register(Def("stop", tr("shortcut.stop"), "global", ImGuiKey_F6, false));
+    Register(Def("pause", tr("shortcut.pause"), "global", ImGuiKey_F7, false));
+    Register(Def("new", tr("shortcut.new"), "global", ImGuiKey_N, true));
+    Register(Def("open", tr("shortcut.open"), "global", ImGuiKey_O, true));
+    Register(Def("find", tr("shortcut.find"), "script", ImGuiKey_F, true));
+    Register(Def("goto_line", tr("shortcut.goto_line"), "script", ImGuiKey_G, true));
+    Register(Def("toggle_comment", tr("shortcut.toggle_comment"), "script", ImGuiKey_Slash, true));
+    Register(Def("autocomplete", tr("shortcut.autocomplete"), "script", ImGuiKey_Space, true));
+    Register(Def("gizmo_select", tr("shortcut.gizmo_select"), "viewport", ImGuiKey_Q, false));
+    Register(Def("gizmo_move", tr("shortcut.gizmo_move"), "viewport", ImGuiKey_W, false));
+    Register(Def("gizmo_rotate", tr("shortcut.gizmo_rotate"), "viewport", ImGuiKey_E, false));
+    Register(Def("gizmo_scale", tr("shortcut.gizmo_scale"), "viewport", ImGuiKey_R, false));
+    Register(Def("focus_selected", tr("shortcut.focus_selected"), "viewport", ImGuiKey_F, false));
+    Register(Def("search_global", tr("shortcut.search_global"), "global", ImGuiKey_F, true, true));
+    Register(Def("workspace_1", tr("shortcut.workspace_1"), "global", ImGuiKey_1, true));
+    Register(Def("workspace_2", tr("shortcut.workspace_2"), "global", ImGuiKey_2, true));
+    Register(Def("workspace_3", tr("shortcut.workspace_3"), "global", ImGuiKey_3, true));
+    Register(Def("workspace_4", tr("shortcut.workspace_4"), "global", ImGuiKey_4, true));
+    Register(Def("workspace_5", tr("shortcut.workspace_5"), "global", ImGuiKey_5, true));
+    Register(Def("workspace_6", tr("shortcut.workspace_6"), "global", ImGuiKey_6, true));
 }
 
 void ShortcutManager::Register(const ShortcutDef& def, std::function<void()> action) {

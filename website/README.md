@@ -52,16 +52,16 @@ git -c http.sslVerify=false push origin gh-pages --force
 
 > GitHub Pages 单文件限制 100 MB、仓库建议 < 1 GB；官网静态资源约 15 MB（含 11 MB 720p 在线宣传片），无需构建步骤。
 
-## 免费、无服务器的注册与反馈
+## 免费、无服务器的共享账号与反馈
 
 | 能力 | 实现 | 成本 |
 | --- | --- | --- |
-| 开发者注册 | 表单校验 → 生成 `VEE-GE4-000N` 通行证 → 本机 `localStorage` 保存 | 免费 |
-| 官网实时人数 | [Abacus](https://abacus.jasoncameron.dev) 公共计数器 `veestudio/gengine4_users`，`GET /hit` 注册 +1，`GET /get` 每 20 秒刷新 | 免费、无需账号与服务器 |
+| 开发者账号 | 官网与 GEngine 引擎共用 [Abacus](https://abacus.jasoncameron.dev) 公共目录 `veestudio`：注册写入昵称/角色/项目资料，生成 `VEE-GE4-xxxx` 通行证，官网与引擎两端均可登录并保持同步 | 免费、无需自建服务器 |
+| 官网实时人数 | 公共计数器 `veestudio/gengine4_users`，首次注册 +1，`GET /get` 每 20 秒刷新 | 免费 |
 | 反馈中心 | 本机反馈记录 + 计数器 `veestudio/gengine4_feedback` + GitHub Issues 公开列表（GitHub API 只读） | 免费 |
 | 社区跟进 | 预填 GitHub Issue 标题/正文，或生成 `mailto:qiudidia@qq.com` 草稿 | 免费 |
 
-同一设备重复提交不会重复计数。若日后需要保存完整注册表单/反馈内容到服务端，只需给页面注入 `window.GE_API_BASE`（例如自建 Cloudflare Worker）并在 `/api/register`、`/api/feedback` 返回 `{count}` 即可，前端会自动切换到服务端模式。
+账号数据编码后存入 Abacus（`g4u_<hash>` 存在标记、`g4u_<hash>_m` 元数据、`g4u_<hash>_<i>` 分块），官网 JS 与引擎 C++ 使用完全一致的哈希/通行证/编码算法，因此引擎注册的账号可直接在官网登录，官网注册的账号也可在引擎登录。这是轻量社区身份体系，请勿使用重要密码。
 
 - 联系邮箱：qiudidia@qq.com
 - 工作室：VeeStudio · 浙江湖州

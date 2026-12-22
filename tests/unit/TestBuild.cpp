@@ -567,6 +567,23 @@ GE_TEST(packaging, update_checker_readonly_and_silent_failure) {
     GE_CHECK_EQ(result.notes, std::string("new stuff"));
     result = UpdateChecker::ParseVersionList(R"({"latest_version":"0.13.0"})", "0.14.0");
     GE_CHECK(result.status == UpdateStatus::UpToDate);
+    GE_CHECK(UpdateChecker::DefaultFeedUrl().find(
+                 "api.github.com/repos/qiudidia0327/GEngine/releases/latest") != std::string::npos);
+    // GitHub Releases API payload: tag_name + html_url/body + downloadable .exe asset.
+    result = UpdateChecker::ParseVersionList(
+        R"({"tag_name":"v9.9.9","html_url":"https://github.com/qiudidia0327/GEngine/releases/tag/v9.9.9","body":"release notes","assets":[{"name":"GEngine-Setup-9.9.9.exe","browser_download_url":"https://github.com/qiudidia0327/GEngine/releases/download/v9.9.9/GEngine-Setup-9.9.9.exe"}]})",
+        "4.2.0");
+    GE_CHECK(result.status == UpdateStatus::UpdateAvailable);
+    GE_CHECK_EQ(result.latestVersion, std::string("v9.9.9"));
+    GE_CHECK_EQ(result.downloadUrl,
+                std::string("https://github.com/qiudidia0327/GEngine/releases/download/v9.9.9/GEngine-Setup-9.9.9.exe"));
+    GE_CHECK_EQ(result.notes, std::string("release notes"));
+    result = UpdateChecker::ParseVersionList(
+        R"({"tag_name":"v4.2.0","html_url":"https://github.com/qiudidia0327/GEngine/releases/tag/v4.2.0","body":"notes"})",
+        "4.2.0");
+    GE_CHECK(result.status == UpdateStatus::UpToDate);
+    GE_CHECK_EQ(result.downloadUrl,
+                std::string("https://github.com/qiudidia0327/GEngine/releases/tag/v4.2.0"));
     result = UpdateChecker::ParseVersionList("not json", "0.14.0");
     GE_CHECK(result.status == UpdateStatus::Failed);
     result = UpdateChecker::ParseVersionList(R"({"notes":"no version"})", "0.14.0");

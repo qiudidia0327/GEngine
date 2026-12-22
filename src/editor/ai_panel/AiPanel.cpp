@@ -301,7 +301,7 @@ void DrawAiConnectWindowInternal(EditorContext& ctx) {
                              ImGuiCond_Appearing);
     ImGui::SetNextWindowSizeConstraints(ImVec2(560.0f * s, 460.0f * s),
                                         ImVec2(disp.x, disp.y));
-    if (ImGui::Begin(tr("ai.connect.window_title").c_str(), &ctx.showAiConnect,
+    if (ImGui::Begin(ui::StableWindowTitle(tr("ai.connect.window_title"), "window_ai_connect").c_str(), &ctx.showAiConnect,
                      ImGuiWindowFlags_NoCollapse)) {
         ImGui::TextColored(theme::GodotTheme::AccentColor(), "%s", tr("ai.connect.heading").c_str());
         ImGui::TextWrapped("%s", tr("ai.connect.intro").c_str());
@@ -875,7 +875,7 @@ void DrawAiConnectWindow(EditorContext& ctx) { DrawAiConnectWindowInternal(ctx);
 
 void DrawAiPanel(EditorContext& ctx) {
     if (ctx.aiRuntime == nullptr) return;
-    if (!ImGui::Begin(tr("panel.ai").c_str())) {
+    if (!ImGui::Begin(ui::StableWindowTitle(tr("panel.ai"), "panel_ai").c_str())) {
         ImGui::End();
         return;
     }

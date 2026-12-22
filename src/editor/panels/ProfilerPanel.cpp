@@ -254,7 +254,7 @@ void DrawProfilerPanel(EditorContext& ctx) {
 
     if (std::getenv("GE_PROFILE") != nullptr && s_frame < 60) ImGui::SetNextWindowFocus();
 
-    if (!ImGui::Begin(tr("panel.profiler").c_str())) {
+    if (!ImGui::Begin(ui::StableWindowTitle(tr("panel.profiler"), "panel_profiler").c_str())) {
         ImGui::End();
         return;
     }

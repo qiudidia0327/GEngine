@@ -35,6 +35,11 @@ ImU32 ColorU32(const ImVec4& c, float alphaOverride) {
     return IM_COL32(ch(c.x), ch(c.y), ch(c.z), ch(a));
 }
 
+std::string StableWindowTitle(const std::string& visibleTitle, const char* stableId) {
+    if (stableId == nullptr || stableId[0] == '\0') return visibleTitle;
+    return visibleTitle + "###" + stableId;
+}
+
 void DrawIcon(ImDrawList* dl, Icon icon, const ImVec2& c, float size, ImU32 col) {
     if (dl == nullptr || size <= 0.0f) return;
     const float r = size * 0.5f;

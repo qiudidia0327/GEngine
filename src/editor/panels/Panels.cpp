@@ -542,7 +542,7 @@ Node* InstantiateDroppedAsset(EditorContext& ctx, const std::string& rel, Node* 
 }
 
 void DrawSceneTreePanel(EditorContext& ctx) {
-    if (!ImGui::Begin(tr("panel.scene_tree").c_str())) {
+    if (!ImGui::Begin(ui::StableWindowTitle(tr("panel.scene_tree"), "panel_scene_tree").c_str())) {
         ImGui::End();
         return;
     }
@@ -702,7 +702,7 @@ void DrawSceneTreePanel(EditorContext& ctx) {
 }
 
 void DrawFileSystemPanel(EditorContext& ctx) {
-    if (!ImGui::Begin(tr("panel.file_system").c_str())) {
+    if (!ImGui::Begin(ui::StableWindowTitle(tr("panel.file_system"), "panel_file_system").c_str())) {
         ImGui::End();
         return;
     }
@@ -795,7 +795,7 @@ void DrawFileSystemPanel(EditorContext& ctx) {
 }
 
 void DrawInspectorPanel(EditorContext& ctx) {
-    if (!ImGui::Begin(tr("panel.inspector").c_str())) {
+    if (!ImGui::Begin(ui::StableWindowTitle(tr("panel.inspector"), "panel_inspector").c_str())) {
         ImGui::End();
         return;
     }
@@ -980,7 +980,7 @@ size_t LogHeaderEnd(const std::string& raw) {
 }
 
 void DrawOutputPanel(EditorContext& ctx) {
-    if (!ImGui::Begin(tr("panel.output").c_str())) {
+    if (!ImGui::Begin(ui::StableWindowTitle(tr("panel.output"), "panel_output").c_str())) {
         ImGui::End();
         return;
     }
@@ -1124,7 +1124,7 @@ void DrawOutputPanel(EditorContext& ctx) {
 }
 
 void DrawDebuggerPanel(EditorContext& ctx) {
-    if (!ImGui::Begin(tr("panel.debugger").c_str())) {
+    if (!ImGui::Begin(ui::StableWindowTitle(tr("panel.debugger"), "panel_debugger").c_str())) {
         ImGui::End();
         return;
     }
@@ -1150,7 +1150,7 @@ void DrawDebuggerPanel(EditorContext& ctx) {
 
 void DrawResourcePanel(EditorContext& ctx) {
     (void)ctx;
-    if (!ImGui::Begin(tr("panel.resources").c_str())) {
+    if (!ImGui::Begin(ui::StableWindowTitle(tr("panel.resources"), "panel_resources").c_str())) {
         ImGui::End();
         return;
     }
@@ -1266,7 +1266,7 @@ void DrawSearchPanel(EditorContext& ctx) {
     const float s = ctx.uiScale > 0.0f ? ctx.uiScale : 1.0f;
     const bool wantFocus = ctx.focusSearchPanel;
     if (wantFocus) ImGui::SetNextWindowFocus();
-    if (!ImGui::Begin(tr("panel.search").c_str())) {
+    if (!ImGui::Begin(ui::StableWindowTitle(tr("panel.search"), "panel_search").c_str())) {
         ImGui::End();
         return;
     }
@@ -1383,7 +1383,7 @@ void DrawSearchPanel(EditorContext& ctx) {
 void DrawShortcutsWindow(EditorContext& ctx) {
     if (!ctx.showShortcutsWindow) return;
     ImGui::SetNextWindowSize(ImVec2(560, 520), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(tr("shortcuts.title").c_str(), &ctx.showShortcutsWindow)) {
+    if (ImGui::Begin(ui::StableWindowTitle(tr("shortcuts.title"), "window_shortcuts").c_str(), &ctx.showShortcutsWindow)) {
         const std::vector<std::string> conflicts = ctx.shortcuts.FindConflicts();
         if (ImGui::BeginTable("##shortcuts", 3,
                               ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY)) {
@@ -1404,7 +1404,10 @@ void DrawShortcutsWindow(EditorContext& ctx) {
                     ImGui::TextColored(GodotTheme::ErrorColor(), "(%s)", tr("shortcuts.conflict").c_str());
                 }
                 ImGui::TableSetColumnIndex(1);
-                ImGui::TextUnformatted(sc.def.panel.c_str());
+                const std::string contextKey = "shortcut.context." + sc.def.panel;
+                const std::string& contextLabel =
+                    I18n::Get().HasKey(contextKey) ? tr(contextKey) : sc.def.panel;
+                ImGui::TextUnformatted(contextLabel.c_str());
                 ImGui::TableSetColumnIndex(2);
                 ImGui::TextUnformatted(sc.binding.ToString().c_str());
             }
@@ -1465,7 +1468,7 @@ void DrawEditorSettingsWindow(EditorContext& ctx) {
     ImGui::SetNextWindowSize(ImVec2(winW, winH), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowPos(ImVec2(vp->Pos.x + (vp->Size.x - winW) * 0.5f, vp->Pos.y + (vp->Size.y - winH) * 0.5f),
                             ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin(tr("settings.title").c_str(), &ctx.showEditorSettings)) {
+    if (!ImGui::Begin(ui::StableWindowTitle(tr("settings.title"), "window_settings").c_str(), &ctx.showEditorSettings)) {
         ImGui::End();
         return;
     }
@@ -1678,7 +1681,7 @@ void DrawEditorSettingsWindow(EditorContext& ctx) {
 void DrawAboutWindow(EditorContext& ctx) {
     if (!ctx.showAboutWindow) return;
     ImGui::SetNextWindowSize(ImVec2(380, 150), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(tr("about.title").c_str(), &ctx.showAboutWindow)) {
+    if (ImGui::Begin(ui::StableWindowTitle(tr("about.title"), "window_about").c_str(), &ctx.showAboutWindow)) {
         ImGui::TextUnformatted(tr("about.version").c_str());
         ImGui::TextUnformatted(kEngineTagline);
     }
@@ -1688,7 +1691,7 @@ void DrawAboutWindow(EditorContext& ctx) {
 void DrawProjectWizard(EditorContext& ctx) {
     if (!ctx.showProjectWizard) return;
     ImGui::SetNextWindowSize(ImVec2(580, 440), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(tr("wizard.title").c_str(), &ctx.showProjectWizard)) {
+    if (ImGui::Begin(ui::StableWindowTitle(tr("wizard.title"), "window_project_wizard").c_str(), &ctx.showProjectWizard)) {
         static std::vector<ProjectTemplateInfo> s_templates;
         static bool s_loaded = false;
         static int s_selected = 0;

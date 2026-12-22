@@ -81,6 +81,10 @@ struct EditorContext {
     bool showImGuiMetrics = false;
     bool showEditorSettings = false;
     bool showRecoveryDialog = false;
+    bool showUpdateDialog = false;
+    std::string updateLatestVersion;
+    std::string updateNotes;
+    std::string updateDownloadUrl;
     std::string recoveryAutosaveDir; // <ProjectRoot>/.autosave holding a crash snapshot
     std::string importAssetPath; // optional seed path for the import wizard
     // Global search (Ctrl+Shift+F): when set the Search panel takes keyboard focus next frame.

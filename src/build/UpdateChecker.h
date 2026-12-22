@@ -26,6 +26,8 @@ struct UpdateCheckResult {
 // reported silently (Warn log only).
 class UpdateChecker {
 public:
+    // Default release feed: the project's latest GitHub Release (API JSON).
+    static std::string DefaultFeedUrl();
     // Numeric semver comparison (leading 'v' and pre-release/build suffixes are ignored).
     // Returns -1 when a < b, 0 when equal, 1 when a > b.
     static int CompareVersions(const std::string& a, const std::string& b);

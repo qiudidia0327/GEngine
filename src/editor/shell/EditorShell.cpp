@@ -186,6 +186,18 @@ bool EditorShell::OnInitialize(Application& app) {
     // Persist the docking layout next to the engine instead of the process working directory so
     // launching GEEditor.exe from Explorer / a shortcut still restores the user's layout.
     static std::string s_layoutIniPath = fs::JoinPath(paths::EngineRoot(), "editor_layout.ini");
+    // 4.2.0 and older stored dock windows under their localized titles, so changing language broke
+    // the saved tree. Panels now use language-independent "###panel_*" IDs; migrate legacy INI files
+    // once by keeping a backup and letting the default layout be rebuilt.
+    if (fs::Exists(s_layoutIniPath)) {
+        std::string layoutText;
+        if (fs::ReadTextFile(s_layoutIniPath, layoutText) &&
+            layoutText.find("###panel_workspace") == std::string::npos) {
+            const std::string backupPath = s_layoutIniPath + ".legacy.bak";
+            fs::RemoveFile(backupPath);
+            fs::RenameFile(s_layoutIniPath, backupPath);
+        }
+    }
     io.IniFilename = s_layoutIniPath.c_str();
 
     // Saved appearance settings: light theme + accent color + manual UI scale (GE_UI_SCALE wins).
@@ -463,19 +475,29 @@ void EditorShell::BuildDefaultLayout(unsigned int dockId, const ImGuiViewport* v
     const ImGuiID bottomRow = ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Down, 0.24f, nullptr, &centerId);
     ImGuiID leftTop = leftCol;
     const ImGuiID leftBottom = ImGui::DockBuilderSplitNode(leftTop, ImGuiDir_Down, 0.45f, nullptr, &leftTop);
-    ImGui::DockBuilderDockWindow(tr("panel.scene_tree").c_str(), leftTop);
-    ImGui::DockBuilderDockWindow(tr("panel.file_system").c_str(), leftBottom);
-    ImGui::DockBuilderDockWindow(tr("panel.inspector").c_str(), rightCol);
-    ImGui::DockBuilderDockWindow(tr("panel.ai").c_str(), rightCol);
-    ImGui::DockBuilderDockWindow(tr("panel.output").c_str(), bottomRow);
-    ImGui::DockBuilderDockWindow(tr("panel.file_manager").c_str(), bottomRow);
-    ImGui::DockBuilderDockWindow(tr("panel.debugger").c_str(), bottomRow);
-    ImGui::DockBuilderDockWindow(tr("panel.resources").c_str(), bottomRow);
-    ImGui::DockBuilderDockWindow(tr("panel.search").c_str(), bottomRow);
+    ImGui::DockBuilderDockWindow(
+        ui::StableWindowTitle(tr("panel.scene_tree"), "panel_scene_tree").c_str(), leftTop);
+    ImGui::DockBuilderDockWindow(
+        ui::StableWindowTitle(tr("panel.file_system"), "panel_file_system").c_str(), leftBottom);
+    ImGui::DockBuilderDockWindow(
+        ui::StableWindowTitle(tr("panel.inspector"), "panel_inspector").c_str(), rightCol);
+    ImGui::DockBuilderDockWindow(ui::StableWindowTitle(tr("panel.ai"), "panel_ai").c_str(), rightCol);
+    ImGui::DockBuilderDockWindow(ui::StableWindowTitle(tr("panel.output"), "panel_output").c_str(),
+                                 bottomRow);
+    ImGui::DockBuilderDockWindow(
+        ui::StableWindowTitle(tr("panel.file_manager"), "panel_file_manager").c_str(), bottomRow);
+    ImGui::DockBuilderDockWindow(
+        ui::StableWindowTitle(tr("panel.debugger"), "panel_debugger").c_str(), bottomRow);
+    ImGui::DockBuilderDockWindow(
+        ui::StableWindowTitle(tr("panel.resources"), "panel_resources").c_str(), bottomRow);
+    ImGui::DockBuilderDockWindow(ui::StableWindowTitle(tr("panel.search"), "panel_search").c_str(),
+                                 bottomRow);
 #if defined(GE_HAS_PROFILER_PANEL) && GE_HAS_PROFILER_PANEL
-    ImGui::DockBuilderDockWindow(tr("panel.profiler").c_str(), bottomRow);
+    ImGui::DockBuilderDockWindow(
+        ui::StableWindowTitle(tr("panel.profiler"), "panel_profiler").c_str(), bottomRow);
 #endif
-    ImGui::DockBuilderDockWindow(tr("panel.workspace").c_str(), centerId);
+    ImGui::DockBuilderDockWindow(
+        ui::StableWindowTitle(tr("panel.workspace"), "panel_workspace").c_str(), centerId);
     ImGui::DockBuilderFinish(dockId);
 }
 
@@ -815,8 +837,9 @@ void EditorShell::DrawDockHost(const ImGuiViewport* viewport, float topOffset,
 
 void EditorShell::DrawWorkspace() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    const bool open = ImGui::Begin(tr("panel.workspace").c_str(), nullptr,
-                                   ImGuiWindowFlags_NoScrollbar);
+    const bool open = ImGui::Begin(
+        ui::StableWindowTitle(tr("panel.workspace"), "panel_workspace").c_str(), nullptr,
+        ImGuiWindowFlags_NoScrollbar);
     ImGui::PopStyleVar();
     if (open) {
         // Shortcut focus context follows the active workspace.
@@ -1035,6 +1058,7 @@ void EditorShell::OnUpdate(float dt) {
     DrawImportWizard(m_ctx);
     DrawExportDialog(m_ctx);
     DrawOnboardingWindow(m_ctx);
+    DrawUpdateDialog(m_ctx);
     if (m_ctx.showImGuiMetrics) ImGui::ShowMetricsWindow(&m_ctx.showImGuiMetrics);
     DrawStatusBar(viewport, statusH);
 
