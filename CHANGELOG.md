@@ -23,7 +23,7 @@
 ### Tests
 - 全量引擎单元测试 **293/293 PASS**（新增账号哈希/通行证/资料分块往返与 GitHub Release JSON 解析断言，保留 `editor.godot_theme_palette_and_style` 回归），`scripts\run_tests_isolated.ps1 -SkipBuild -Mode smoke` 通过（60 帧）。
 - 构建 `BUILD_EXIT=0`：`GEEditor.exe` / `GERuntime.exe` / `GEngine-CLI.exe` 均输出 `4.2.0`。
-- 安装包 `dist\GEngine-Setup-4.2.0.exe`：18,118,749 字节，SHA-256 `12F4638708B9E8B43EED360513B95A9408FB1522A23D97BC3BA0B07D573CB51F`；静默安装含 `core,cli,examples,mcp,python` 退出码 0，安装目录 `bin\GEngine-CLI.exe version` 输出 `4.2.0`，`gengine.cmd` 与 `查看MCP状态.bat` 均存在。
+- 安装包 `dist\GEngine-Setup-4.2.0.exe`（约 18.1 MB，SHA-256 以 GitHub Release `v4.2.0` 资产页为准）；静默安装含 `core,cli,examples,mcp,python` 退出码 0，安装目录 `bin\GEngine-CLI.exe version` 输出 `4.2.0`，`gengine.cmd` 与 `查看MCP状态.bat` 均存在。
 - MCP HTTP 常驻实测：使用 `RunProcessHidden(..., containInJob=false)` 调用 `start_mcp_http.ps1`，脚本返回 7 秒后 `/health` 仍返回 200 且心跳持续更新；`-Stop` 可正常停止并清理状态文件。
 - 截图验证（`build_agent\_shots\welcome_420`、`settings_420_dpi15`、`settings_420_light`、`en_fix_editor`、`en_fix_welcome`、`en_fix_settings`、`zh_after_en_layout`）：欢迎页无「快速进入」入口；150% 缩放深浅主题设置窗口布局正常；英文欢迎页显示 `Signed in · kali`，英文编辑器 Dock 布局正常、设置快捷键表全英文，中英文来回切换后布局保持一致。
 - 实时验证：C++ `PublishDeveloperAccount/FetchDeveloperAccount` 发布并读回 `kali`（`VEE-GE4-5714`、roleIndex=2），官网 JS 使用同账号登录成功显示 `已登录 · kali`；`UpdateChecker::CheckForUpdates(DefaultFeedUrl(), "4.2.0")` 真实请求 GitHub API 返回 `UpToDate`、latest=`v4.2.0` 及安装包 URL。
