@@ -51,10 +51,10 @@ struct GodotTheme {
     static constexpr float kGrabRounding = 6.0f;
     static constexpr float kTabRounding = 7.0f;
     static constexpr float kPanelPadding = 12.0f;
-    static constexpr float kFramePaddingX = 9.0f;
-    static constexpr float kFramePaddingY = 5.0f;
+    static constexpr float kFramePaddingX = 8.0f;
+    static constexpr float kFramePaddingY = 4.0f;
     static constexpr float kItemSpacingX = 8.0f;
-    static constexpr float kItemSpacingY = 6.0f;
+    static constexpr float kItemSpacingY = 5.0f;
     static constexpr float kScrollbarSize = 12.0f;
     static constexpr float kFontSize = 15.0f; // ~13px Godot feel scaled for Windows DPI
 

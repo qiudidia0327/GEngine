@@ -18,6 +18,10 @@
 - `assets/i18n/zh-CN.json`、`en-US.json` 扩至 953 键（快捷键 28 项 + 上下文 5 项、更新对话框、账号注册/登录/同步文案），中英文键集合保持一致；`website/README.md` 更新为共享账号目录说明。
 
 ### Changed
+- **编辑器界面重排（解决“太乱”）**：工具栏容器改为低对比面板底 + 细分隔线，工具按钮/暂停/停止改为平铺风格，工作区标签改用无边框 `TabButton`；默认 Dock 比例调整（左侧 19–20%、右侧 24%，窄屏/高 DPI 下右侧 26% 保证检查器可读，底部输出面板由 24% 压到 19%，左列上下 58/42），并在引擎根 `user_settings.json` 记录 `layout_version=2`，旧布局/旧语言 INI 首次启动自动备份为 `.legacy.bak` 并重建一次。
+- **主界面精简**：欢迎页最大内容宽度 1120px，顶部收敛为单行紧凑栏（Logo + 字标 + 版本胶囊 + 账号胶囊），移除右侧装饰圆环与重复副标题，主操作卡 104px、特性卡 78px，最近工程保持紧凑列表。
+- **切换过渡动画**：工作区标签增加 22/s 指数平滑滑动高亮胶囊 + 底部强调短线，工作区内容切换叠加 170ms 淡出遮罩与顶部扫光；主题切换对整屏做 220ms 基色淡出；欢迎页「主页 ↔ 新建工程」180ms 淡入淡出；按钮/卡片/列表行悬停、开关拨钮均为平滑过渡，并遵守 `GE_REDUCED_MOTION`（直接跳到终态）。
+- **主题度量收敛与场景画布降噪**：窗口纵向内边距 10→8、FramePaddingY 5→4、ItemSpacingY 6→5、Dock 分隔条 3→4、边框透明度收敛；场景画布由密实网格改为暗色点阵 + 淡主网格线 + 细坐标轴，HUD 胶囊改为更轻的圆角与透明度。
 - 版本号统一升至 **4.2.0**：`src/core/Version.h`、`CMakeLists.txt`、`cmake/modules/module_cli.cmake`、`src/cli/CliCore.cpp`、`src/profiler/Profiler.*`、`installer/GEngine.iss`、`installer/LICENSE.txt`、`scripts/build_installer.ps1`、全部模板/示例工程 `project.geproj`、README、CHANGELOG 之外的文档与官网版本标注同步更新；历史 CHANGELOG 条目保留。
 
 ### Tests
@@ -26,6 +30,7 @@
 - 安装包 `dist\GEngine-Setup-4.2.0.exe`（约 18.1 MB，SHA-256 以 GitHub Release `v4.2.0` 资产页为准）；静默安装含 `core,cli,examples,mcp,python` 退出码 0，安装目录 `bin\GEngine-CLI.exe version` 输出 `4.2.0`，`gengine.cmd` 与 `查看MCP状态.bat` 均存在。
 - MCP HTTP 常驻实测：使用 `RunProcessHidden(..., containInJob=false)` 调用 `start_mcp_http.ps1`，脚本返回 7 秒后 `/health` 仍返回 200 且心跳持续更新；`-Stop` 可正常停止并清理状态文件。
 - 截图验证（`build_agent\_shots\welcome_420`、`settings_420_dpi15`、`settings_420_light`、`en_fix_editor`、`en_fix_welcome`、`en_fix_settings`、`zh_after_en_layout`）：欢迎页无「快速进入」入口；150% 缩放深浅主题设置窗口布局正常；英文欢迎页显示 `Signed in · kali`，英文编辑器 Dock 布局正常、设置快捷键表全英文，中英文来回切换后布局保持一致。
+- UI 重排验收截图（`build_agent\_shots\ui_welcome`、`ui_final_1440`、`ui_final_720`、`ui_final_scale15`、`ui_en_editor`、`ui_en_welcome`、`ui_light_editor`、`ui_light_settings`）：中英文主界面与编辑器在 1440×960 / 1280×720 / 150% 缩放下布局稳定无溢出；切换主题与布局迁移后无黑块。
 - 实时验证：C++ `PublishDeveloperAccount/FetchDeveloperAccount` 发布并读回 `kali`（`VEE-GE4-5714`、roleIndex=2），官网 JS 使用同账号登录成功显示 `已登录 · kali`；`UpdateChecker::CheckForUpdates(DefaultFeedUrl(), "4.2.0")` 真实请求 GitHub API 返回 `UpToDate`、latest=`v4.2.0` 及安装包 URL。
 
 ## [4.1.0] - 2026-12-21（引擎本体与编辑器大版本：动画/音效/光照/瓦片/3D 物理/导入/AI+MCP/Profiler/CLI）

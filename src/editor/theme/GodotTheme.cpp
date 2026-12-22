@@ -241,7 +241,7 @@ void GodotTheme::Apply(float uiScale) {
     style.GrabRounding = kGrabRounding;
     style.TabRounding = kTabRounding;
     style.ScrollbarRounding = 10.0f;
-    style.WindowPadding = ImVec2(kPanelPadding, 10.0f);
+    style.WindowPadding = ImVec2(kPanelPadding, 8.0f);
     style.FramePadding = ImVec2(kFramePaddingX, kFramePaddingY);
     style.ItemSpacing = ImVec2(kItemSpacingX, kItemSpacingY);
     style.ItemInnerSpacing = ImVec2(6.0f, 5.0f);
@@ -254,8 +254,8 @@ void GodotTheme::Apply(float uiScale) {
     style.PopupBorderSize = 1.0f;
     style.TabBorderSize = 0.0f;
     style.TabBarBorderSize = 0.0f;
-    style.TabBarOverlineSize = 2.5f;
-    style.DockingSeparatorSize = 3.0f;
+    style.TabBarOverlineSize = 2.0f;
+    style.DockingSeparatorSize = 4.0f;
     style.SeparatorTextBorderSize = 1.0f;
     style.SeparatorTextPadding = ImVec2(10.0f, 5.0f);
     style.DisabledAlpha = 0.45f;
@@ -267,12 +267,13 @@ void GodotTheme::Apply(float uiScale) {
     const bool light = g_lightTheme;
     colors[ImGuiCol_Text] = TextColor();
     colors[ImGuiCol_TextDisabled] = TextDimColor();
+    const ImVec4 softBorder = BorderColor();
     colors[ImGuiCol_WindowBg] = PanelColor();
     colors[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);
     colors[ImGuiCol_PopupBg] =
         light ? ImVec4(PanelColor().x, PanelColor().y, PanelColor().z, 0.99f)
               : ImVec4(0.051f, 0.078f, 0.125f, 0.985f);
-    colors[ImGuiCol_Border] = BorderColor();
+    colors[ImGuiCol_Border] = ImVec4(softBorder.x, softBorder.y, softBorder.z, light ? 0.80f : 0.72f);
     colors[ImGuiCol_FrameBg] = PanelAltColor();
     colors[ImGuiCol_FrameBgHovered] = light ? Hex(0xe3eaf4) : Hex(0x12203a);
     colors[ImGuiCol_FrameBgActive] = light ? Hex(0xd3deec) : Hex(0x162842);

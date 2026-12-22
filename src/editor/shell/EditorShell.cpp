@@ -189,14 +189,38 @@ bool EditorShell::OnInitialize(Application& app) {
     // 4.2.0 and older stored dock windows under their localized titles, so changing language broke
     // the saved tree. Panels now use language-independent "###panel_*" IDs; migrate legacy INI files
     // once by keeping a backup and letting the default layout be rebuilt.
+    constexpr int kLayoutVersion = 2; // 4.2 UI polish: balanced dock ratios + calmer chrome
+    // The dock INI lives in EngineRoot, so its layout version must live in the engine-root
+    // settings too (not the per-project settings used by SaveUserSetting).
+    const std::string rootSettingsPath = fs::JoinPath(paths::EngineRoot(), "user_settings.json");
+    nlohmann::json rootSettings = nlohmann::json::object();
+    {
+        std::string text;
+        if (fs::ReadTextFile(rootSettingsPath, text)) {
+            const nlohmann::json parsed = nlohmann::json::parse(text, nullptr, false);
+            if (!parsed.is_discarded() && parsed.is_object()) rootSettings = parsed;
+        }
+    }
+    int savedLayoutVersion = 0;
+    if (rootSettings.contains("layout_version") && rootSettings["layout_version"].is_number_integer()) {
+        savedLayoutVersion = rootSettings["layout_version"].get<int>();
+    }
     if (fs::Exists(s_layoutIniPath)) {
         std::string layoutText;
-        if (fs::ReadTextFile(s_layoutIniPath, layoutText) &&
+        bool needsMigration = savedLayoutVersion < kLayoutVersion;
+        if (!needsMigration && fs::ReadTextFile(s_layoutIniPath, layoutText) &&
             layoutText.find("###panel_workspace") == std::string::npos) {
+            needsMigration = true;
+        }
+        if (needsMigration) {
             const std::string backupPath = s_layoutIniPath + ".legacy.bak";
             fs::RemoveFile(backupPath);
             fs::RenameFile(s_layoutIniPath, backupPath);
         }
+    }
+    if (savedLayoutVersion < kLayoutVersion) {
+        rootSettings["layout_version"] = kLayoutVersion;
+        fs::WriteTextFile(rootSettingsPath, rootSettings.dump(2) + "\n");
     }
     io.IniFilename = s_layoutIniPath.c_str();
 
@@ -238,6 +262,9 @@ bool EditorShell::OnInitialize(Application& app) {
     };
     m_ctx.applyTheme = [this]() {
         theme::GodotTheme::Apply(m_ctx.uiScale);
+        // Fade from the previously rendered base colour into the newly applied theme instead of
+        // hard-cutting every panel colour in one frame.
+        StartViewFade(m_lastBase[0], m_lastBase[1], m_lastBase[2], 0.22f);
         SaveUserSetting("theme", theme::GodotTheme::IsLightTheme() ? std::string("light")
                                                                    : std::string("dark"));
         SaveUserSetting("accent_color", theme::GodotTheme::AccentColorHex());
@@ -424,6 +451,7 @@ void EditorShell::RegisterShortcuts() {
         // simulating invisibly behind the welcome screen.
         if (m_ctx.playState != PlayState::Stopped) m_ctx.Stop();
         m_showWelcome = true;
+        StartViewFade(m_lastBase[0], m_lastBase[1], m_lastBase[2], 0.22f);
         ResetWelcomeTypewriter();
     });
     sm.SetAction("play", [this]() { m_ctx.Play(); });
@@ -467,14 +495,17 @@ void EditorShell::BuildDefaultLayout(unsigned int dockId, const ImGuiViewport* v
     // Leaves the central workspace noticeably larger than the old 22/27/27 split.
     // On narrow windows (1280/1366) the side columns are trimmed so the central workspace keeps
     // enough width; users can still drag the splitters and the layout is persisted afterwards.
+    // 4.2 UI polish: give the central workspace a clear majority, keep the inspector usable
+    // (~280 px at 1440p), and shrink the default bottom dock from 24% to 19% so the console no
+    // longer eats a third of the viewport. Left column is 58% scene tree / 42% file system.
     const bool narrow = viewport->Size.x < 1366.0f;
-    const float leftRatio = narrow ? 0.20f : 0.21f;
-    const float rightRatio = narrow ? 0.23f : 0.25f;
+    const float leftRatio = narrow ? 0.19f : 0.20f;
+    const float rightRatio = narrow ? 0.26f : 0.24f;
     const ImGuiID leftCol = ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Left, leftRatio, nullptr, &centerId);
     const ImGuiID rightCol = ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Right, rightRatio, nullptr, &centerId);
-    const ImGuiID bottomRow = ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Down, 0.24f, nullptr, &centerId);
+    const ImGuiID bottomRow = ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Down, 0.19f, nullptr, &centerId);
     ImGuiID leftTop = leftCol;
-    const ImGuiID leftBottom = ImGui::DockBuilderSplitNode(leftTop, ImGuiDir_Down, 0.45f, nullptr, &leftTop);
+    const ImGuiID leftBottom = ImGui::DockBuilderSplitNode(leftTop, ImGuiDir_Down, 0.42f, nullptr, &leftTop);
     ImGui::DockBuilderDockWindow(
         ui::StableWindowTitle(tr("panel.scene_tree"), "panel_scene_tree").c_str(), leftTop);
     ImGui::DockBuilderDockWindow(
@@ -659,8 +690,8 @@ void EditorShell::DrawToolbar(const ImGuiViewport* viewport, float topOffset, fl
         auto drawTrack = [&](float x0, float w, float y0, float h, float rounding) {
             const ImVec2 a(winPos.x + x0, winPos.y + y0);
             const ImVec2 b(winPos.x + x0 + w, winPos.y + y0 + h);
-            dl->AddRectFilled(a, b, ui::ColorU32(theme::GodotTheme::PanelAltColor(), 0.92f), rounding);
-            dl->AddRect(a, b, ui::ColorU32(theme::GodotTheme::BorderColor(), 0.95f), rounding, 0, 1.0f);
+            dl->AddRectFilled(a, b, ui::ColorU32(theme::GodotTheme::PanelColor(), 0.78f), rounding);
+            dl->AddRect(a, b, ui::ColorU32(theme::GodotTheme::SeparatorColor(), 0.72f), rounding, 0, 1.0f);
         };
 
         // ---- left: gizmo tool cluster inside a segmented pill track ----
@@ -683,7 +714,7 @@ void EditorShell::DrawToolbar(const ImGuiViewport* viewport, float topOffset, fl
                 ImVec2(padX + trackPad + static_cast<float>(i) * (iconBtn + toolGap), padY));
             if (ui::IconOnlyButton((std::string("gizmo_") + std::to_string(i)).c_str(), tools[i].icon,
                                    ImVec2(iconBtn, buttonH), m_ctx.gizmoMode == i,
-                                   tr(tools[i].tooltipKey).c_str())) {
+                                   tr(tools[i].tooltipKey).c_str(), false, true)) {
                 m_ctx.gizmoMode = i;
             }
         }
@@ -730,37 +761,99 @@ void EditorShell::DrawToolbar(const ImGuiViewport* viewport, float topOffset, fl
         }
         drawTrack(tabsStart, tabsBlockW, trackY, buttonH + trackPad * 2.0f,
                   (buttonH + trackPad * 2.0f) * 0.30f);
-        float cursorX = tabsStart + tabsPad;
-        auto drawWsTab = [&](int i, float w, bool iconOnly) {
-            const Workspace ws = static_cast<Workspace>(i);
+
+        // Workspace tabs use flat buttons + a smoothly sliding active pill behind them. The
+        // indicator glides to the newly selected tab instead of snapping, which makes workspace
+        // switching (click / Ctrl+1..0 / menu) feel deliberate without adding visual noise.
+        struct WsTabRect { int index; float x; float w; bool iconOnly; };
+        std::vector<WsTabRect> wsRects;
+        wsRects.reserve(wsCount + 1);
+        float layoutX = tabsStart + tabsPad;
+        if (tabLayout.mode == ui::TabBarMode::FullLabels) {
+            for (int i = 0; i < wsCount; ++i) {
+                wsRects.push_back({i, layoutX, tabFullW[i], false});
+                layoutX += tabFullW[i] + tabGap;
+            }
+        } else if (tabLayout.mode == ui::TabBarMode::CompactIcons) {
+            for (int i = 0; i < wsCount; ++i) {
+                wsRects.push_back({i, layoutX, compactTabW, true});
+                layoutX += compactTabW + tabGap;
+            }
+        } else {
+            for (int i = 0; i < tabLayout.visibleCount; ++i) {
+                wsRects.push_back({i, layoutX, compactTabW, true});
+                layoutX += compactTabW + tabGap;
+            }
+        }
+        const int activeIdx = static_cast<int>(m_ctx.workspace);
+        float targetIndX = tabsStart + tabsPad;
+        float targetIndW = compactTabW;
+        bool activeVisible = false;
+        for (const WsTabRect& r : wsRects) {
+            if (r.index == activeIdx) {
+                targetIndX = r.x;
+                targetIndW = r.w;
+                activeVisible = true;
+                break;
+            }
+        }
+        static float s_indX = 0.0f;
+        static float s_indW = 0.0f;
+        static double s_indLastTime = 0.0;
+        static int s_indMode = -1;
+        static bool s_indInit = false;
+        const double indNow = ImGui::GetTime();
+        const int modeInt = static_cast<int>(tabLayout.mode);
+        if (!s_indInit || s_indMode != modeInt || !activeVisible) {
+            s_indX = targetIndX;
+            s_indW = targetIndW;
+            s_indInit = activeVisible;
+            s_indMode = modeInt;
+        } else {
+            const float dt = s_indLastTime > 0.0
+                                 ? static_cast<float>(std::clamp(indNow - s_indLastTime, 0.0, 0.05))
+                                 : 0.016f;
+            const float k = 1.0f - std::exp(-dt * 22.0f);
+            s_indX += (targetIndX - s_indX) * k;
+            s_indW += (targetIndW - s_indW) * k;
+            if (std::fabs(targetIndX - s_indX) < 0.05f) s_indX = targetIndX;
+            if (std::fabs(targetIndW - s_indW) < 0.05f) s_indW = targetIndW;
+        }
+        s_indLastTime = indNow;
+        if (activeVisible) {
+            const float pillPad = 2.0f * s;
+            const ImVec2 ia(winPos.x + s_indX, winPos.y + trackY + pillPad);
+            const ImVec2 ib(winPos.x + s_indX + s_indW,
+                            winPos.y + trackY + buttonH + trackPad * 2.0f - pillPad);
+            const float indRound = (buttonH + trackPad * 2.0f - pillPad * 2.0f) * 0.30f;
+            const ImVec4 ac = theme::GodotTheme::AccentColor();
+            dl->AddRectFilled(ia, ib, ui::ColorU32(ac, 0.15f), indRound);
+            dl->AddRect(ia, ib, ui::ColorU32(ac, 0.42f), indRound, 0, 1.0f);
+            const float underlineW = std::min(s_indW * 0.40f, 34.0f * s);
+            const float ux = ia.x + (s_indW - underlineW) * 0.5f;
+            const float uy = ib.y - 4.0f * s;
+            dl->AddRectFilled(ImVec2(ux, uy), ImVec2(ux + underlineW, uy + 2.0f * s),
+                              ui::ColorU32(ac, 0.95f), 1.0f * s);
+        }
+        for (const WsTabRect& r : wsRects) {
+            const Workspace ws = static_cast<Workspace>(r.index);
             const std::string label = tr(WorkspaceKey(ws));
             const std::string tip = label + " (" + WorkspaceShortcutText(ws) + ")";
-            const std::string tabId = "ws_tab_" + std::to_string(i);
-            ImGui::SetCursorPos(ImVec2(cursorX, padY));
-            bool clicked = false;
-            if (iconOnly) {
-                clicked = ui::IconOnlyButton(tabId.c_str(), ui::WorkspaceIcon(i),
-                                             ImVec2(w, buttonH), m_ctx.workspace == ws,
-                                             tip.c_str());
-            } else {
-                clicked = ui::IconTextButton(tabId.c_str(), ui::WorkspaceIcon(i), label.c_str(),
-                                            ImVec2(w, buttonH), m_ctx.workspace == ws, false,
-                                            false, tip.c_str());
+            const std::string tabId = "ws_tab_" + std::to_string(r.index);
+            ImGui::SetCursorPos(ImVec2(r.x, padY));
+            const bool isActive = m_ctx.workspace == ws;
+            if (ui::TabButton(tabId.c_str(), ui::WorkspaceIcon(r.index),
+                              r.iconOnly ? nullptr : label.c_str(), ImVec2(r.w, buttonH), isActive,
+                              tip.c_str())) {
+                m_ctx.SetWorkspace(ws);
             }
-            if (clicked) m_ctx.SetWorkspace(ws);
-            cursorX += w + tabGap;
-        };
-        if (tabLayout.mode == ui::TabBarMode::FullLabels) {
-            for (int i = 0; i < wsCount; ++i) drawWsTab(i, tabFullW[i], false);
-        } else if (tabLayout.mode == ui::TabBarMode::CompactIcons) {
-            for (int i = 0; i < wsCount; ++i) drawWsTab(i, compactTabW, true);
-        } else {
+        }
+        if (tabLayout.mode == ui::TabBarMode::Overflow) {
             // Very narrow window: show the first icon tabs and put the rest behind "More".
-            for (int i = 0; i < tabLayout.visibleCount; ++i) drawWsTab(i, compactTabW, true);
-            ImGui::SetCursorPos(ImVec2(cursorX, padY));
+            ImGui::SetCursorPos(ImVec2(layoutX, padY));
             const bool moreClicked = ui::IconOnlyButton(
                 "ws_tabs_more", ui::Icon::More, ImVec2(moreBtnW, buttonH), false,
-                tr("ui.toolbar.more").c_str());
+                tr("ui.toolbar.more").c_str(), false, true);
             if (moreClicked) ImGui::OpenPopup("##ws_tabs_more_menu");
             if (ImGui::BeginPopup("##ws_tabs_more_menu")) {
                 for (int i = 0; i < wsCount; ++i) {
@@ -788,13 +881,13 @@ void EditorShell::DrawToolbar(const ImGuiViewport* viewport, float topOffset, fl
         const std::string pauseTip = pauseLabel + " (F7)";
         if (ui::IconTextButton("toolbar_pause", paused ? ui::Icon::Play : ui::Icon::Pause,
                                pauseLabel.c_str(), ImVec2(playW, buttonH), paused, false, false,
-                               pauseTip.c_str())) {
+                               pauseTip.c_str(), true)) {
             m_ctx.PauseResume();
         }
         ImGui::SameLine(0.0f, ctrlGap);
         const std::string stopTip = std::string(tr("play.stop")) + " (F6)";
         if (ui::IconTextButton("toolbar_stop", ui::Icon::Stop, tr("play.stop").c_str(),
-                               ImVec2(playW, buttonH), false, false, true, stopTip.c_str())) {
+                               ImVec2(playW, buttonH), false, false, true, stopTip.c_str(), true)) {
             m_ctx.Stop();
         }
     }
@@ -847,6 +940,18 @@ void EditorShell::DrawWorkspace() {
         else if (m_ctx.workspace == Workspace::Blueprint) m_ctx.shortcuts.SetFocusedPanel("blueprint");
         else m_ctx.shortcuts.SetFocusedPanel("scene");
         const int idx = static_cast<int>(m_ctx.workspace);
+        // Workspace switch transition: record the change time, then veil the freshly drawn
+        // workspace with its base colour and fade the veil out over ~170 ms (ease-out-cubic).
+        static int s_lastWsIndex = -1;
+        static double s_wsSwitchTime = -10.0;
+        const double wsNow = ImGui::GetTime();
+        if (s_lastWsIndex != idx) {
+            s_lastWsIndex = idx;
+            s_wsSwitchTime = wsNow;
+        }
+        const float wsT = std::getenv("GE_REDUCED_MOTION") != nullptr
+                              ? 1.0f
+                              : static_cast<float>(std::clamp((wsNow - s_wsSwitchTime) / 0.17, 0.0, 1.0));
         if (idx >= 0 && idx < static_cast<int>(Workspace::Count) &&
             m_ctx.workspaceContent[idx]) {
             m_ctx.workspaceContent[idx](m_ctx);
@@ -868,8 +973,49 @@ void EditorShell::DrawWorkspace() {
                             static_cast<int>(m_ctx.sceneModule->GetScene().NodeCount()));
             }
         }
+        if (wsT < 1.0f) {
+            const float veil = (1.0f - ui::EaseOutCubic(wsT)) * 0.82f;
+            ImDrawList* wdl = ImGui::GetWindowDrawList();
+            const ImVec2 wp = ImGui::GetWindowPos();
+            const ImVec2 ws = ImGui::GetWindowSize();
+            wdl->AddRectFilled(wp, ImVec2(wp.x + ws.x, wp.y + ws.y),
+                               ui::ColorU32(theme::GodotTheme::BaseColor(), veil));
+            // Thin accent glint sweeping across the top edge reinforces the switch direction.
+            const float sx = wp.x + ws.x * ui::EaseOutCubic(wsT);
+            const float glintW = 120.0f * (m_ctx.uiScale > 0.0f ? m_ctx.uiScale : 1.0f);
+            wdl->AddRectFilled(ImVec2(std::max(wp.x, sx - glintW), wp.y),
+                               ImVec2(std::min(wp.x + ws.x, sx), wp.y + 2.0f),
+                               ui::ColorU32(theme::GodotTheme::AccentColor(), (1.0f - wsT) * 0.55f));
+        }
     }
     ImGui::End();
+}
+
+void EditorShell::StartViewFade(float r, float g, float b, float duration) {
+    if (std::getenv("GE_REDUCED_MOTION") != nullptr) {
+        m_viewFadeStart = -1.0;
+        return;
+    }
+    m_viewFadeColor[0] = r;
+    m_viewFadeColor[1] = g;
+    m_viewFadeColor[2] = b;
+    m_viewFadeDuration = std::max(0.05f, duration);
+    m_viewFadeStart = ImGui::GetCurrentContext() != nullptr ? ImGui::GetTime() : -1.0;
+}
+
+void EditorShell::DrawViewFade() {
+    if (m_viewFadeStart < 0.0 || ImGui::GetCurrentContext() == nullptr) return;
+    const float t = static_cast<float>((ImGui::GetTime() - m_viewFadeStart) / m_viewFadeDuration);
+    if (t >= 1.0f) {
+        m_viewFadeStart = -1.0;
+        return;
+    }
+    const float alpha = (1.0f - ui::EaseOutCubic(std::max(0.0f, t))) * 0.92f;
+    if (alpha <= 0.002f) return;
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImGui::GetForegroundDrawList()->AddRectFilled(
+        vp->Pos, ImVec2(vp->Pos.x + vp->Size.x, vp->Pos.y + vp->Size.y),
+        ui::ColorU32(ImVec4(m_viewFadeColor[0], m_viewFadeColor[1], m_viewFadeColor[2], alpha)));
 }
 
 void EditorShell::DrawStatusBar(const ImGuiViewport* viewport, float statusHeight) {
@@ -1001,6 +1147,12 @@ void EditorShell::OnUpdate(float dt) {
     }
     ImGui_ImplSDL2_NewFrame();
     ImGui::NewFrame();
+    {
+        const ImVec4 base = theme::GodotTheme::BaseColor();
+        m_lastBase[0] = base.x;
+        m_lastBase[1] = base.y;
+        m_lastBase[2] = base.z;
+    }
 
     if (m_showWelcome) {
         const bool wasWelcome = m_showWelcome;
@@ -1008,7 +1160,9 @@ void EditorShell::OnUpdate(float dt) {
         if (wasWelcome && !m_showWelcome) {
             Onboarding::Get().LoadFromFile(UserSettingsPath());
             m_ctx.showOnboarding = Onboarding::Get().ShouldShowOnFirstRun();
+            StartViewFade(m_lastBase[0], m_lastBase[1], m_lastBase[2], 0.22f);
         }
+        DrawViewFade();
         ImGui::Render();
         logFirstFrame();
         return;
@@ -1061,6 +1215,7 @@ void EditorShell::OnUpdate(float dt) {
     DrawUpdateDialog(m_ctx);
     if (m_ctx.showImGuiMetrics) ImGui::ShowMetricsWindow(&m_ctx.showImGuiMetrics);
     DrawStatusBar(viewport, statusH);
+    DrawViewFade();
 
     // Periodic autosave snapshot (scene + open scripts) every 20 s while editing.
     if (m_ctx.playState == PlayState::Stopped && m_ctx.writeAutosave && m_ctx.sceneModule != nullptr) {

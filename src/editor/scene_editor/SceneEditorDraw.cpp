@@ -208,25 +208,49 @@ void SceneEditor::DrawViewport(EditorContext& ctx) {
     const Vec2 worldMax = CanvasToWorld(canvasEnd, origin, avail);
     const float zppu = kBasePixelsPerUnit * m_zoom;
 
-    // Grid (adaptive spacing so lines never get denser than ~16 px).
+    // Grid: calm dot matrix at half-step intersections plus faint major lines (adaptive so
+    // dots never get denser than ~16 px). Far less busy than the old full-line grid.
     float step = 1.0f;
-    while (step * zppu < 16.0f) step *= 2.0f;
-    const ImU32 gridColor = ToU32(GodotTheme::SeparatorColor());
-    const ImU32 axisXColor = ToU32(WithAlpha(GodotTheme::ErrorColor(), 0.55f));
-    const ImU32 axisYColor = ToU32(WithAlpha(GodotTheme::SuccessColor(), 0.55f));
+    while (step * zppu < 28.0f) step *= 2.0f;
+    const float halfStep = step * 0.5f;
+    const float dotPx = std::max(0.75f, 1.0f * (ctx.uiScale > 0.0f ? ctx.uiScale : 1.0f));
+    const ImU32 dotColor = ToU32(WithAlpha(GodotTheme::SeparatorColor(), 0.78f));
+    const ImU32 gridColor = ToU32(WithAlpha(GodotTheme::SeparatorColor(), 0.36f));
+    const ImU32 axisXColor = ToU32(WithAlpha(GodotTheme::ErrorColor(), 0.36f));
+    const ImU32 axisYColor = ToU32(WithAlpha(GodotTheme::SuccessColor(), 0.36f));
+    const float firstDotX = std::floor(worldMin.x / halfStep) * halfStep;
+    const float firstDotY = std::floor(worldMin.y / halfStep) * halfStep;
+    for (float x = firstDotX; x <= worldMax.x + halfStep; x += halfStep) {
+        const float px = origin.x + (x - static_cast<float>(m_cameraPos.x)) * zppu + avail.x * 0.5f;
+        if (px < origin.x || px > canvasEnd.x) continue;
+        for (float y = firstDotY; y <= worldMax.y + halfStep; y += halfStep) {
+            const float py = origin.y + (y - static_cast<float>(m_cameraPos.y)) * zppu + avail.y * 0.5f;
+            if (py < origin.y || py > canvasEnd.y) continue;
+            drawList->AddRectFilled(ImVec2(px - dotPx * 0.5f, py - dotPx * 0.5f),
+                                    ImVec2(px + dotPx * 0.5f, py + dotPx * 0.5f), dotColor);
+        }
+    }
     const float firstX = std::floor(worldMin.x / step) * step;
     for (float x = firstX; x <= worldMax.x + step; x += step) {
-        const Vec2 p0 = WorldToCanvas(Vec2{x, worldMin.y}, origin, avail);
-        const Vec2 p1 = WorldToCanvas(Vec2{x, worldMax.y}, origin, avail);
-        const ImU32 color = std::fabs(x) < 1e-4f ? axisYColor : gridColor;
-        drawList->AddLine(ImVec2(p0.x, origin.y), ImVec2(p1.x, canvasEnd.y), color, 1.0f);
+        if (std::fabs(x) < 1e-4f) continue;
+        const Vec2 wc = WorldToCanvas(Vec2{x, worldMin.y}, origin, avail);
+        drawList->AddLine(ImVec2(wc.x, origin.y), ImVec2(wc.x, canvasEnd.y), gridColor, 1.0f);
     }
     const float firstY = std::floor(worldMin.y / step) * step;
     for (float y = firstY; y <= worldMax.y + step; y += step) {
-        const Vec2 p0 = WorldToCanvas(Vec2{worldMin.x, y}, origin, avail);
-        const Vec2 p1 = WorldToCanvas(Vec2{worldMax.x, y}, origin, avail);
-        const ImU32 color = std::fabs(y) < 1e-4f ? axisXColor : gridColor;
-        drawList->AddLine(ImVec2(origin.x, p0.y), ImVec2(canvasEnd.x, p1.y), color, 1.0f);
+        if (std::fabs(y) < 1e-4f) continue;
+        const Vec2 wc = WorldToCanvas(Vec2{worldMin.x, y}, origin, avail);
+        drawList->AddLine(ImVec2(origin.x, wc.y), ImVec2(canvasEnd.x, wc.y), gridColor, 1.0f);
+    }
+    // World axes (drawn once, slightly brighter than the major grid).
+    const Vec2 axisOrigin = WorldToCanvas(Vec2{0.0f, 0.0f}, origin, avail);
+    if (axisOrigin.x >= origin.x && axisOrigin.x <= canvasEnd.x) {
+        drawList->AddLine(ImVec2(axisOrigin.x, origin.y), ImVec2(axisOrigin.x, canvasEnd.y),
+                          axisYColor, 1.2f);
+    }
+    if (axisOrigin.y >= origin.y && axisOrigin.y <= canvasEnd.y) {
+        drawList->AddLine(ImVec2(origin.x, axisOrigin.y), ImVec2(canvasEnd.x, axisOrigin.y),
+                          axisXColor, 1.2f);
     }
 
     Node* hoverNode = nullptr;
@@ -420,13 +444,13 @@ void SceneEditor::DrawViewport(EditorContext& ctx) {
         auto drawPill = [&](const char* text, float x, float y, const ImVec4& textCol,
                             const ImVec4& bgCol) -> ImVec2 {
             const ImVec2 ts = ImGui::CalcTextSize(text);
-            const float padX = 10.0f * hs;
-            const float padY = 5.0f * hs;
+            const float padX = 9.0f * hs;
+            const float padY = 4.0f * hs;
             const ImVec2 pmin(x, y);
             const ImVec2 pmax(x + ts.x + padX * 2.0f, y + ts.y + padY * 2.0f);
-            const float round = (pmax.y - pmin.y) * 0.5f;
+            const float round = 7.0f * hs;
             drawList->AddRectFilled(pmin, pmax, ToU32(bgCol), round);
-            drawList->AddRect(pmin, pmax, ToU32(WithAlpha(GodotTheme::BorderColor(), 0.85f)),
+            drawList->AddRect(pmin, pmax, ToU32(WithAlpha(GodotTheme::SeparatorColor(), 0.70f)),
                               round, 0, 1.0f);
             drawList->AddText(ImVec2(pmin.x + padX, pmin.y + padY), ToU32(textCol), text);
             return pmax;
@@ -438,7 +462,7 @@ void SceneEditor::DrawViewport(EditorContext& ctx) {
                       scene != nullptr ? static_cast<int>(scene->NodeCount()) : 0,
                       static_cast<int>(std::lround(m_zoom * 100.0f)));
         const ImVec4 pillBg =
-            WithAlpha(theme::GodotTheme::PanelAltColor(), GodotTheme::IsLightTheme() ? 0.88f : 0.82f);
+            WithAlpha(theme::GodotTheme::PanelAltColor(), GodotTheme::IsLightTheme() ? 0.86f : 0.68f);
         const ImVec2 statsMax = drawPill(info, origin.x + 10.0f * hs, origin.y + 8.0f * hs,
                                          GodotTheme::TextColor(), pillBg);
         const std::string hint = tr("scene2d.hud_hint");

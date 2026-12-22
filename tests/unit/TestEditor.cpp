@@ -6,6 +6,7 @@
 #include "editor/shortcuts/ShortcutManager.h"
 #include "editor/theme/GodotTheme.h"
 #include "editor/undo/UndoStack.h"
+#include "editor/ui/Widgets.h"
 #include "platform/FileSystem.h"
 #include "platform/Paths.h"
 #include "platform/Process.h"
@@ -70,6 +71,13 @@ GE_TEST(editor, godot_theme_palette_and_style) {
     GE_CHECK_NEAR(style.Colors[ImGuiCol_WindowBg].x, GodotTheme::PanelColor().x, 1e-5f);
     GE_CHECK_NEAR(style.Colors[ImGuiCol_ButtonHovered].x, GodotTheme::AccentHover().x, 1e-5f);
     GE_CHECK_NEAR(style.Colors[ImGuiCol_DockingPreview].w, 0.6f, 1e-4f);
+
+    // UI transition easing used by tab slide / view fades: clamped cubic ease-out.
+    GE_CHECK_NEAR(ui::EaseOutCubic(-1.0f), 0.0f, 1e-5f);
+    GE_CHECK_NEAR(ui::EaseOutCubic(0.0f), 0.0f, 1e-5f);
+    GE_CHECK_NEAR(ui::EaseOutCubic(0.5f), 0.875f, 1e-5f);
+    GE_CHECK_NEAR(ui::EaseOutCubic(1.0f), 1.0f, 1e-5f);
+    GE_CHECK_NEAR(ui::EaseOutCubic(2.5f), 1.0f, 1e-5f);
 
     // Repeated Apply() calls (settings theme/accent toggles at 150% DPI) must be idempotent:
     // WindowMinSize stays minimal so fixed-height toolbar/status windows are never clamped and

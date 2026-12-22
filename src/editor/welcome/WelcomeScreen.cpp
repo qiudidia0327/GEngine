@@ -305,15 +305,16 @@ bool ActionCard(const char* id, const char* title, const char* desc, bool primar
     const bool pressed = ImGui::InvisibleButton("##card", size);
     const bool hovered = ImGui::IsItemHovered();
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    const float lift = hovered ? 3.0f * s : 0.0f;
+    const float h = ui::SmoothFactor("##card_hover", hovered, 18.0f);
+    const float lift = h * 3.5f * s;
     const ImVec2 a(p.x, p.y - lift);
     const ImVec2 b(p.x + size.x, p.y + size.y - lift);
     const float rounding = 14.0f * s;
     const ImVec4 ac = AccentColor();
 
-    // Soft drop shadow (deeper when hovered).
+    // Soft drop shadow (deepens smoothly when hovered).
     dl->AddRectFilled(ImVec2(a.x + 2.0f * s, a.y + 7.0f * s), ImVec2(b.x + 2.0f * s, b.y + 7.0f * s),
-                      IM_COL32(0, 0, 0, hovered ? 96 : 64), rounding);
+                      IM_COL32(0, 0, 0, static_cast<int>(64 + 32 * h)), rounding);
     if (primary) {
         // Two-tone accent gradient + gentle glow pulse.
         const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(ImGui::GetTime()) * 2.4f);
@@ -326,22 +327,22 @@ bool ActionCard(const char* id, const char* title, const char* desc, bool primar
                             Lerp(bottomLeft, bottomRight, 0.5f), rounding);
         // Top gloss line.
         dl->AddLine(ImVec2(a.x + rounding, a.y + 1.0f * s), ImVec2(b.x - rounding, a.y + 1.0f * s),
-                    IM_COL32(255, 255, 255, hovered ? 70 : 44), 1.2f * s);
-        dl->AddRect(a, b, IM_COL32(255, 255, 255, hovered ? 64 : 30), rounding, 0, 1.0f * s);
-        if (hovered) {
+                    IM_COL32(255, 255, 255, static_cast<int>(44 + 26 * h)), 1.2f * s);
+        dl->AddRect(a, b, IM_COL32(255, 255, 255, static_cast<int>(30 + 34 * h)), rounding, 0, 1.0f * s);
+        if (h > 0.02f) {
             dl->AddRect(ImVec2(a.x - 2.0f * s, a.y - 2.0f * s), ImVec2(b.x + 2.0f * s, b.y + 2.0f * s),
-                        ToU32(ImVec4(1.0f, 1.0f, 1.0f, 0.20f + 0.14f * pulse)), rounding + 2.0f * s, 0,
-                        1.5f * s);
+                        ToU32(ImVec4(1.0f, 1.0f, 1.0f, (0.14f + 0.14f * pulse) * h)), rounding + 2.0f * s,
+                        0, 1.5f * s);
         }
     } else {
-        const ImVec4 fill = hovered ? Lerp(PanelColor(), PanelHeaderColor(), 0.65f) : PanelColor();
+        const ImVec4 fill = Lerp(PanelColor(), PanelHeaderColor(), 0.65f * h);
         dl->AddRectFilled(a, b, ToU32(fill), rounding);
         dl->AddRectFilled(a, ImVec2(b.x, a.y + size.y * 0.5f),
-                          IM_COL32(255, 255, 255, hovered ? 12 : 6), rounding,
+                          IM_COL32(255, 255, 255, static_cast<int>(6 + 6 * h)), rounding,
                           ImDrawFlags_RoundCornersTop);
-        const ImVec4 border = hovered ? ac : BorderColor();
-        dl->AddRect(a, b, ToU32(ImVec4(border.x, border.y, border.z, hovered ? 1.0f : 0.8f)), rounding, 0,
-                    (hovered ? 2.0f : 1.0f) * s);
+        const ImVec4 border = Lerp(BorderColor(), ac, h);
+        dl->AddRect(a, b, ToU32(ImVec4(border.x, border.y, border.z, 0.8f + 0.2f * h)), rounding, 0,
+                    (1.0f + h) * s);
     }
 
     // ---- icon badge ----
@@ -379,9 +380,9 @@ bool ActionCard(const char* id, const char* title, const char* desc, bool primar
                 size.x - (textX - a.x) - 34.0f * s);
 
     // ---- chevron (slides right on hover) ----
-    const ImU32 chev = primary ? IM_COL32(255, 255, 255, hovered ? 235 : 150)
-                               : ToU32(ac, hovered ? 0.95f : 0.45f);
-    DrawChevron(dl, ImVec2(b.x - 20.0f * s + (hovered ? 3.0f * s : 0.0f), a.y + size.y * 0.5f),
+    const ImU32 chev = primary ? IM_COL32(255, 255, 255, static_cast<int>(150 + 85 * h))
+                               : ToU32(ac, 0.45f + 0.5f * h);
+    DrawChevron(dl, ImVec2(b.x - 20.0f * s + (3.0f * s * h), a.y + size.y * 0.5f),
                 6.0f * s, chev, 2.4f * s);
     ImGui::PopID();
     return pressed;
@@ -396,21 +397,22 @@ bool RowCard(const char* id, const char* title, const char* subtitle, bool selec
     const bool hovered = ImGui::IsItemHovered();
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec4 ac = AccentColor();
-    const float shift = hovered ? 3.0f * s : 0.0f;
+    const float h = ui::SmoothFactor("##row_hover", hovered || selected, 18.0f);
+    const float shift = h * 3.0f * s;
     const ImVec2 p2(p.x + size.x, p.y + size.y);
     const float rounding = 10.0f * s;
     ImVec4 fill = PanelColor();
-    if (selected) fill = ImVec4(ac.x, ac.y, ac.z, 0.20f + 0.06f * std::sin(static_cast<float>(ImGui::GetTime()) * 3.0f));
-    else if (hovered) fill = Lerp(PanelColor(), PanelHeaderColor(), 0.7f);
+    if (selected) fill = ImVec4(ac.x, ac.y, ac.z, 0.18f + 0.05f * h + 0.04f * std::sin(static_cast<float>(ImGui::GetTime()) * 2.6f));
+    else fill = Lerp(PanelColor(), PanelHeaderColor(), 0.7f * h);
     dl->AddRectFilled(p, p2, ToU32(fill), rounding);
-    if (selected || hovered) {
-        // Accent rail on the left edge.
+    if (h > 0.02f) {
+        // Accent rail on the left edge (fades in with hover/selection).
         dl->AddRectFilled(ImVec2(p.x, p.y + 6.0f * s), ImVec2(p.x + 3.0f * s, p2.y - 6.0f * s),
-                          ToU32(ac, 1.0f), 1.5f);
+                          ToU32(ac, h), 1.5f);
     }
-    const ImVec4 border = (selected || hovered) ? ac : BorderColor();
-    dl->AddRect(p, p2, ToU32(ImVec4(border.x, border.y, border.z, selected ? 1.0f : (hovered ? 0.85f : 0.65f))),
-                rounding, 0, selected ? 1.8f * s : 1.0f * s);
+    const ImVec4 border = Lerp(BorderColor(), ac, h);
+    dl->AddRect(p, p2, ToU32(ImVec4(border.x, border.y, border.z, 0.65f + 0.35f * h)), rounding, 0,
+                (1.0f + (selected ? 0.8f : 0.0f) * h) * s);
 
     // Small badge on the left.
     const float badge = std::min(size.y - 16.0f * s, 28.0f * s);
@@ -439,9 +441,9 @@ bool RowCard(const char* id, const char* title, const char* subtitle, bool selec
         dl->AddText(font, fs * 0.86f, ImVec2(textX, titleY + fs + 2.0f * s), ToU32(TextDimColor()),
                     subFit.c_str());
     }
-    if (hovered || selected) {
+    if (h > 0.03f) {
         DrawChevron(dl, ImVec2(p2.x - 18.0f * s + shift, p.y + size.y * 0.5f), 5.5f * s,
-                    ToU32(ac, hovered ? 0.9f : 0.65f), 2.0f * s);
+                    ToU32(ac, 0.65f + 0.25f * h), 2.0f * s);
     }
     ImGui::PopID();
     return pressed;
@@ -645,6 +647,16 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
     const ImVec2 winMin = vp->Pos;
     const ImVec2 winMax(vp->Pos.x + vp->Size.x, vp->Pos.y + vp->Size.y);
     const ImVec4 ac = AccentColor();
+    static int s_lastPage = 0;
+    static double s_pageSwitchTime = -10.0;
+    const double pageNow = ImGui::GetTime();
+    if (s_lastPage != s_page) {
+        s_lastPage = s_page;
+        s_pageSwitchTime = pageNow;
+    }
+    const float pageT = std::getenv("GE_REDUCED_MOTION") != nullptr
+                            ? 1.0f
+                            : static_cast<float>(std::clamp((pageNow - s_pageSwitchTime) / 0.18, 0.0, 1.0));
 
     // ---- layered backdrop: Fusion Engine-style deep navy, dot grid, cyan/violet glows ----
     dl->AddRectFilledMultiColor(winMin, winMax, IM_COL32(15, 22, 38, 255), IM_COL32(10, 15, 26, 255),
@@ -652,85 +664,73 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
     DrawBackdropGrid(dl, winMin, winMax, 36.0f * s, IM_COL32(90, 140, 190, 11));
     const float tm = static_cast<float>(ImGui::GetTime());
     const float drift = 10.0f * s * std::sin(tm * 0.5f);
-    DrawGlow(dl, ImVec2(winMin.x + vp->Size.x * 0.18f + drift, winMin.y - 20.0f * s), 350.0f * s, 57,
-             211, 255, 34, 14);
+    DrawGlow(dl, ImVec2(winMin.x + vp->Size.x * 0.18f + drift, winMin.y - 30.0f * s), 340.0f * s, 57,
+             211, 255, 24, 14);
     DrawGlow(dl, ImVec2(winMin.x + vp->Size.x * 0.88f - drift * 0.6f,
-                        winMin.y + vp->Size.y * 0.90f),
-             320.0f * s, 139, 123, 255, 30, 14);
-    // Big soft rings on the right side of the header (decorative).
-    {
-        const ImVec2 c(winMin.x + vp->Size.x * 0.86f, winMin.y + 92.0f * s);
-        dl->AddCircle(c, 120.0f * s, IM_COL32(57, 211, 255, 18), 72, 2.0f * s);
-        dl->AddCircle(c, 88.0f * s, IM_COL32(139, 123, 255, 14), 72, 1.5f * s);
-        dl->AddCircleFilled(c, 4.0f * s, IM_COL32(57, 211, 255, 80), 16);
-    }
+                        winMin.y + vp->Size.y * 0.92f),
+             300.0f * s, 139, 123, 255, 20, 14);
     // Bottom fade for footer readability.
-    dl->AddRectFilledMultiColor(ImVec2(winMin.x, winMax.y - 130.0f * s), winMax, IM_COL32(6, 8, 12, 0),
-                                IM_COL32(6, 8, 12, 0), IM_COL32(6, 8, 12, 150), IM_COL32(6, 8, 12, 150));
+    dl->AddRectFilledMultiColor(ImVec2(winMin.x, winMax.y - 110.0f * s), winMax, IM_COL32(6, 8, 12, 0),
+                                IM_COL32(6, 8, 12, 0), IM_COL32(6, 8, 12, 120), IM_COL32(6, 8, 12, 120));
 
-    const float contentW = std::min(vp->Size.x * 0.84f, 1040.0f * s);
+    const float contentW = std::min(vp->Size.x * 0.88f, 1120.0f * s);
     const float x0 = (vp->Size.x - contentW) * 0.5f;
-    float y = 46.0f * s;
+    float y = 34.0f * s;
 
-    // ---- header: gradient logo badge + wordmark + version pill + tagline ----
+    // ---- compact top bar: logo badge + wordmark + version pill + account pill ----
     const ImVec2 logoPos(winMin.x + x0, winMin.y + y);
-    const float logoSize = 56.0f * s;
+    const float logoSize = 46.0f * s;
     const ImVec2 logoEnd(logoPos.x + logoSize, logoPos.y + logoSize);
     const ImVec2 logoMid(logoPos.x + logoSize * 0.5f, logoPos.y + logoSize * 0.5f);
-    // Fusion-style diamond emblem on a dark glass tile with a cyan → violet rim.
-    dl->AddRectFilled(ImVec2(logoPos.x + 2.0f * s, logoPos.y + 6.0f * s),
-                      ImVec2(logoEnd.x + 2.0f * s, logoEnd.y + 6.0f * s), IM_COL32(0, 0, 0, 80),
-                      14.0f * s);
-    dl->AddRectFilled(logoPos, logoEnd, IM_COL32(13, 20, 32, 255), 14.0f * s);
-    dl->AddRectFilled(logoPos, logoEnd, ToU32(ImVec4(ac.x, ac.y, ac.z, 0.10f)), 14.0f * s);
-    dl->AddRect(logoPos, logoEnd, ToU32(ImVec4(ac.x, ac.y, ac.z, 0.75f)), 14.0f * s, 0,
-                1.4f * s);
+    dl->AddRectFilled(ImVec2(logoPos.x + 2.0f * s, logoPos.y + 5.0f * s),
+                      ImVec2(logoEnd.x + 2.0f * s, logoEnd.y + 5.0f * s), IM_COL32(0, 0, 0, 72),
+                      12.0f * s);
+    dl->AddRectFilled(logoPos, logoEnd, IM_COL32(13, 20, 32, 255), 12.0f * s);
+    dl->AddRectFilled(logoPos, logoEnd, ToU32(ImVec4(ac.x, ac.y, ac.z, 0.10f)), 12.0f * s);
+    dl->AddRect(logoPos, logoEnd, ToU32(ImVec4(ac.x, ac.y, ac.z, 0.72f)), 12.0f * s, 0, 1.2f * s);
     {
         const ImVec2 c(logoMid.x, logoMid.y);
-        const float r = 17.0f * s;
+        const float r = 14.0f * s;
         const ImU32 topCol = IM_COL32(99, 221, 255, 250);
         const ImU32 botCol = IM_COL32(139, 123, 255, 250);
-        dl->AddTriangleFilled(ImVec2(c.x, c.y - r), ImVec2(c.x + r, c.y), ImVec2(c.x, c.y),
-                              topCol);
-        dl->AddTriangleFilled(ImVec2(c.x, c.y - r), ImVec2(c.x, c.y), ImVec2(c.x - r, c.y),
-                              topCol);
-        dl->AddTriangleFilled(ImVec2(c.x - r, c.y), ImVec2(c.x, c.y), ImVec2(c.x, c.y + r),
-                              botCol);
-        dl->AddTriangleFilled(ImVec2(c.x + r, c.y), ImVec2(c.x, c.y + r), ImVec2(c.x, c.y),
-                              botCol);
-        dl->AddCircleFilled(c, 4.0f * s, IM_COL32(8, 12, 20, 230), 20);
-        dl->AddCircleFilled(c, 2.0f * s, IM_COL32(215, 250, 255, 255), 16);
+        dl->AddTriangleFilled(ImVec2(c.x, c.y - r), ImVec2(c.x + r, c.y), ImVec2(c.x, c.y), topCol);
+        dl->AddTriangleFilled(ImVec2(c.x, c.y - r), ImVec2(c.x, c.y), ImVec2(c.x - r, c.y), topCol);
+        dl->AddTriangleFilled(ImVec2(c.x - r, c.y), ImVec2(c.x, c.y), ImVec2(c.x, c.y + r), botCol);
+        dl->AddTriangleFilled(ImVec2(c.x + r, c.y), ImVec2(c.x, c.y + r), ImVec2(c.x, c.y), botCol);
+        dl->AddCircleFilled(c, 3.4f * s, IM_COL32(8, 12, 20, 230), 20);
+        dl->AddCircleFilled(c, 1.7f * s, IM_COL32(215, 250, 255, 255), 16);
     }
 
+    const float brandTextX = winMin.x + x0 + logoSize + 14.0f * s;
     ImFont* titleFont = theme::GodotTheme::TitleFont();
     float wordmarkW = 0.0f;
     if (titleFont != nullptr) {
         ImGui::PushFont(titleFont);
         const ImVec2 ws = ImGui::CalcTextSize("GEngine");
         wordmarkW = ws.x;
-        dl->AddText(ImVec2(winMin.x + x0 + logoSize + 16.0f * s, winMin.y + y - 7.0f * s),
-                    IM_COL32(240, 246, 255, 255), "GEngine");
+        dl->AddText(ImVec2(brandTextX, winMin.y + y - 5.0f * s), IM_COL32(240, 246, 255, 255),
+                    "GEngine");
         ImGui::PopFont();
     } else {
-        dl->AddText(ImVec2(winMin.x + x0 + logoSize + 14.0f * s, winMin.y + y + 8.0f * s),
-                    IM_COL32(240, 246, 255, 255), "GEngine");
+        dl->AddText(ImVec2(brandTextX, winMin.y + y + 2.0f * s), IM_COL32(240, 246, 255, 255),
+                    "GEngine");
         wordmarkW = ImGui::CalcTextSize("GEngine").x;
     }
     // Version pill next to the wordmark.
     {
         const std::string ver = std::string("v") + kEngineVersion;
         const ImVec2 vs = ImGui::CalcTextSize(ver.c_str());
-        const ImVec2 pillMin(winMin.x + x0 + logoSize + 16.0f * s + wordmarkW + 14.0f * s,
-                             winMin.y + y + 6.0f * s);
-        const ImVec2 pillMax(pillMin.x + vs.x + 18.0f * s, pillMin.y + vs.y + 8.0f * s);
-        dl->AddRectFilled(pillMin, pillMax, ToU32(ImVec4(ac.x, ac.y, ac.z, 0.20f)), (vs.y + 8.0f * s) * 0.5f);
-        dl->AddRect(pillMin, pillMax, ToU32(ImVec4(ac.x, ac.y, ac.z, 0.70f)), (vs.y + 8.0f * s) * 0.5f, 0,
-                    1.0f * s);
-        dl->AddText(ImVec2(pillMin.x + 9.0f * s, pillMin.y + 4.0f * s), ToU32(ac, 1.0f), ver.c_str());
+        const ImVec2 pillMin(brandTextX + wordmarkW + 12.0f * s, winMin.y + y + 8.0f * s);
+        const ImVec2 pillMax(pillMin.x + vs.x + 16.0f * s, pillMin.y + vs.y + 6.0f * s);
+        const float pr = (pillMax.y - pillMin.y) * 0.5f;
+        dl->AddRectFilled(pillMin, pillMax, ToU32(ImVec4(ac.x, ac.y, ac.z, 0.16f)), pr);
+        dl->AddRect(pillMin, pillMax, ToU32(ImVec4(ac.x, ac.y, ac.z, 0.58f)), pr, 0, 1.0f * s);
+        dl->AddText(ImVec2(pillMin.x + 8.0f * s, pillMin.y + 3.0f * s), ToU32(ac, 0.95f),
+                    ver.c_str());
     }
+    // Typewriter tagline tucked under the wordmark (same reveal logic as before).
     {
-        const ImVec2 tagPos(winMin.x + x0 + logoSize + 16.0f * s,
-                            winMin.y + y + 40.0f * s);
+        const ImVec2 tagPos(brandTextX, winMin.y + y + 29.0f * s);
         const std::string taglineFull = tr("welcome.tagline");
         const WelcomeTypewriterSettings tw = GetWelcomeTypewriterSettings();
         const float lineH = ImGui::GetTextLineHeight();
@@ -762,7 +762,6 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
         const bool typeComplete = shown >= totalChars;
         const ImVec4 tagColor = TextDimColor();
 
-        // Per-character reveal: freshly typed glyphs fade in while sliding up a few pixels.
         float penX = tagPos.x;
         size_t byteIdx = 0;
         for (size_t ci = 0; ci < shown && byteIdx < taglineFull.size(); ++ci) {
@@ -774,21 +773,19 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
                 const double appear = kTypeStartDelay + static_cast<double>(ci) * perChar;
                 const double age = elapsed - appear;
                 alpha = static_cast<float>(std::clamp(age / 0.18, 0.0, 1.0));
-                rise = (1.0f - alpha) * 5.0f * s;
+                rise = (1.0f - alpha) * 4.0f * s;
             }
             dl->AddText(ImVec2(penX, tagPos.y + rise),
                         ToU32(tagColor, tagColor.w * alpha), ch.c_str());
             penX += ImGui::CalcTextSize(ch.c_str()).x;
             byteIdx += len;
         }
-        // Caret: solid while typing, blinking 2x/s after completion (hidden when disabled).
         if (tw.enabled) {
             const bool blinkOn = static_cast<int>(ImGui::GetTime() * 2.0) % 2 == 0;
             if (!typeComplete || blinkOn) {
-                dl->AddRectFilled(
-                    ImVec2(penX + 4.0f * s, tagPos.y + 3.0f * s),
-                    ImVec2(penX + 6.5f * s, tagPos.y + lineH - 3.0f * s),
-                    ToU32(ac, 0.9f));
+                dl->AddRectFilled(ImVec2(penX + 3.0f * s, tagPos.y + 3.0f * s),
+                                  ImVec2(penX + 5.5f * s, tagPos.y + lineH - 3.0f * s),
+                                  ToU32(ac, 0.9f));
             }
         }
     }
@@ -800,12 +797,12 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
                 ? (s_profile.synced ? (tr("ui.dev.signed_in") + " · " + s_profile.name)
                                     : (s_profile.name + " · " + tr("ui.dev.not_synced")))
                 : std::string(tr("ui.dev.register"));
-        const float btnW = 236.0f * s;
+        const float btnW = 228.0f * s;
         const float btnH = 32.0f * s;
-        ImGui::SetCursorPos(ImVec2(x0 + contentW - btnW, 46.0f * s + 10.0f * s));
+        ImGui::SetCursorPos(ImVec2(x0 + contentW - btnW, y + 7.0f * s));
         if (ui::IconTextButton("welcome_register", ui::Icon::Sparkle, regLabel.c_str(),
                                ImVec2(btnW, btnH), s_profile.registered, false, false,
-                               tr("ui.dev.title").c_str())) {
+                               tr("ui.dev.title").c_str(), true)) {
             if (s_regName[0] == '\0') std::snprintf(s_regName, sizeof(s_regName), "%s", s_profile.name.c_str());
             if (s_regEmail[0] == '\0') std::snprintf(s_regEmail, sizeof(s_regEmail), "%s", s_profile.email.c_str());
             if (s_regProject[0] == '\0') std::snprintf(s_regProject, sizeof(s_regProject), "%s", s_profile.project.c_str());
@@ -823,13 +820,12 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
         }
     }
 
-    y += logoSize + 24.0f * s;
+    y += logoSize + 16.0f * s;
     dl->AddLine(ImVec2(winMin.x + x0, winMin.y + y), ImVec2(winMin.x + x0 + contentW, winMin.y + y),
-                ToU32(SeparatorColor(), 0.9f), 1.0f * s);
-    // Accent lead-in on the separator.
-    dl->AddLine(ImVec2(winMin.x + x0, winMin.y + y), ImVec2(winMin.x + x0 + 90.0f * s, winMin.y + y),
-                ToU32(ac, 0.95f), 2.0f * s);
-    y += 18.0f * s;
+                ToU32(SeparatorColor(), 0.85f), 1.0f * s);
+    dl->AddLine(ImVec2(winMin.x + x0, winMin.y + y), ImVec2(winMin.x + x0 + 72.0f * s, winMin.y + y),
+                ToU32(ac, 0.90f), 2.0f * s);
+    y += 14.0f * s;
 
     bool enterEditor = false;
     auto tryOpenProject = [&](const std::string& rawDir) -> bool {
@@ -857,13 +853,11 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
     const float tallSpread = std::min(extraH * 0.10f, 46.0f * s);
 
     if (s_page == 0) {
-        dl->AddText(ImVec2(winMin.x + x0, winMin.y + y), ToU32(TextDimColor()),
-                    tr("welcome.subtitle").c_str());
-        y += 32.0f * s + tallSpread * 0.35f;
+        y += 4.0f * s + tallSpread * 0.2f;
 
         const float gap = 16.0f * s;
         const float cardW = (contentW - gap) * 0.5f;
-        const float cardH = 112.0f * s + std::min(extraH * 0.05f, 18.0f * s);
+        const float cardH = 104.0f * s + std::min(extraH * 0.05f, 16.0f * s);
         ImGui::SetCursorPos(ImVec2(x0, y));
         if (ActionCard("welcome_new", tr("welcome.new_project").c_str(),
                        tr("welcome.new_project_desc").c_str(), true, ImVec2(cardW, cardH), s, 0)) {
@@ -1013,9 +1007,9 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
 
         // ---- capability tiles: fill tall windows and summarize what the engine ships with ----
         {
-            const float tileH = 86.0f * s;
+            const float tileH = 78.0f * s;
             const float titleH = ImGui::GetTextLineHeight();
-            const float tileGap = 14.0f * s;
+            const float tileGap = 12.0f * s;
             const float needH = 12.0f * s + titleH + 10.0f * s + tileH;
             const float limit = footerY - 24.0f * s;
             if (limit - y >= needH) {
@@ -1567,6 +1561,11 @@ void DrawWelcomeScreen(EditorContext& ctx, bool& showWelcome) {
         ImGui::EndPopup();
     }
 
+    if (pageT < 1.0f) {
+        // Soft veil when swapping hub <-> new-project page.
+        dl->AddRectFilled(winMin, winMax,
+                          ToU32(GodotTheme::BaseColor(), (1.0f - ui::EaseOutCubic(pageT)) * 0.72f));
+    }
     ImGui::End();
     ImGui::PopStyleColor(4);
     ImGui::PopStyleVar(4);

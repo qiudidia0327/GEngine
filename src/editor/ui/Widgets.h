@@ -58,10 +58,23 @@ ImU32 ColorU32(const ImVec4& c, float alphaOverride = -1.0f);
 // `size.y <= 0` uses the current ImGui frame height.
 bool IconTextButton(const char* id, Icon icon, const char* label, const ImVec2& size,
                     bool active = false, bool primary = false, bool danger = false,
-                    const char* tooltip = nullptr);
+                    const char* tooltip = nullptr, bool flat = false);
 
 bool IconOnlyButton(const char* id, Icon icon, const ImVec2& size, bool active = false,
-                    const char* tooltip = nullptr, bool primary = false);
+                    const char* tooltip = nullptr, bool primary = false, bool flat = false);
+
+// Flat, borderless toolbar tab (icon + optional label). Used by the workspace tab strip where a
+// separate sliding highlight provides the active background; keeps the top bar visually calm.
+bool TabButton(const char* id, Icon icon, const char* label, const ImVec2& size, bool active,
+               const char* tooltip = nullptr);
+
+// Smoothly approaches 1 while `target` is true and 0 otherwise (exponential ease-out). Uses
+// ImGui state storage keyed by the current ID stack + `key`, so callers inside PushID(id) get
+// independent per-widget animation state. Frame-rate independent; safe in headless unit tests.
+float SmoothFactor(const char* key, bool target, float speed = 18.0f);
+
+// Standard ease-out-cubic curve for discrete transitions (workspace/page switch overlays).
+float EaseOutCubic(float t);
 
 // Pill-shaped animated toggle switch with an optional label on the right (replaces the ambiguous
 // round checkbox in dense toolbars). Returns true on the frame the value toggled.

@@ -42,6 +42,8 @@ private:
     void DrawDockHost(const ImGuiViewport* viewport, float topOffset, float statusHeight);
     void DrawWorkspace();
     void DrawStatusBar(const ImGuiViewport* viewport, float statusHeight);
+    void StartViewFade(float r, float g, float b, float duration);
+    void DrawViewFade();
 
     EditorContext m_ctx;
     bool m_active = false;
@@ -50,6 +52,12 @@ private:
     bool m_forceDefaultLayout = false; // "重置界面布局" menu action rebuilds the default dock tree
     bool m_showResetLayoutConfirm = false; // confirmation modal before rebuilding the dock layout
     bool m_useVulkan = false; // ImGui renderer + platform backend: Vulkan instead of OpenGL
+    // Soft fade transitions (theme switch, welcome <-> editor) drawn as a decaying full-viewport
+    // overlay on the foreground draw list. Kept as plain floats so the header stays ImGui-light.
+    float m_lastBase[3] = {0.031f, 0.047f, 0.078f};
+    float m_viewFadeColor[3] = {0.031f, 0.047f, 0.078f};
+    double m_viewFadeStart = -1.0;
+    float m_viewFadeDuration = 0.20f;
     std::vector<SaveHandler> m_saveHandlers;
     bool RequestSave(bool saveAs);
 };
