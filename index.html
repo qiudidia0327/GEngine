@@ -263,6 +263,16 @@ section{padding:92px 0;position:relative}
 .live-count{display:flex;align-items:baseline;gap:10px;margin:10px 0 4px}
 .live-count b{font-size:42px;letter-spacing:-.04em;font-weight:900;font-family:var(--font-mono);background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .live-count span{font-size:12px;color:var(--muted)}
+.acct-status{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--muted);background:rgba(5,8,18,.45);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin:12px 0 14px}
+.acct-status b{color:var(--cyan)}
+.acct-tabs{display:flex;gap:8px;margin:0 0 16px}
+.acct-tab{flex:1;background:rgba(255,255,255,.04);border:1px solid var(--line2);color:var(--muted);border-radius:10px;padding:9px 10px;font-size:13px;font-weight:700;cursor:pointer;transition:.2s}
+.acct-tab.active{background:rgba(96,165,250,.16);border-color:rgba(125,211,252,.55);color:#fff}
+.acct-panel{background:rgba(5,8,18,.45);border:1px solid rgba(94,234,212,.3);border-radius:14px;padding:14px;margin-bottom:10px}
+.acct-panel .row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.acct-panel small{color:var(--muted);font-size:12px;word-break:break-all}
+.nav-account{color:var(--cyan)!important;font-weight:700}
+[hidden]{display:none!important}
 .feedback-list{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:grid;gap:9px;max-height:190px;overflow:auto}
 .fb-item{background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:11px;padding:10px 12px;font-size:12.5px;color:#c5cfe9}
 .fb-item b{color:#fff;font-weight:600}
@@ -342,6 +352,7 @@ footer{border-top:1px solid var(--line);padding:46px 0 34px;background:rgba(5,8,
       <a href="#ai">AI · CLI</a>
       <a href="docs.html">文档</a>
       <a href="#community">社区</a>
+      <a href="#community" id="navAccount" class="nav-account">登录</a>
     </nav>
     <div class="nav-cta">
       <a class="btn btn-ghost btn-sm" href="https://github.com/qiudidia0327/GEngine" target="_blank" rel="noopener">GitHub</a>
@@ -707,19 +718,43 @@ footer{border-top:1px solid var(--line);padding:46px 0 34px;background:rgba(5,8,
       </div>
       <div class="comm-grid">
         <div class="form-card reveal">
-          <h3>注册 GEngine 开发者</h3>
-          <p>留下称呼与邮箱即可完成注册，无需服务器、无需付费。注册成功即生成开发者通行证，并实时点亮官网上的开发者计数。</p>
+          <h3>注册 / 登录 GEngine 开发者</h3>
+          <p>留下称呼与邮箱即可注册，账号会同步到 VeeStudio 官网与 GEngine 引擎的共享目录；在任意一端注册后，另一端都能用同一邮箱和开发者通行证登录。</p>
           <div class="live-count"><b id="liveCount">—</b><span>位开发者已加入 VeeStudio</span></div>
+          <div class="acct-status" id="acctStatus"><span>未登录</span><span>账号与 GEngine 引擎同步</span></div>
+          <div class="acct-panel" id="acctPanel" hidden>
+            <div class="row">
+              <div><b id="acctName">开发者</b><br><small id="acctMeta"></small></div>
+              <button type="button" class="btn btn-ghost btn-sm" id="acctLogout">退出登录</button>
+            </div>
+          </div>
+          <div class="acct-tabs" id="acctTabs">
+            <button type="button" class="acct-tab active" data-acct-tab="register">注册账号</button>
+            <button type="button" class="acct-tab" data-acct-tab="login">登录 / 同步</button>
+          </div>
           <form id="registerForm" novalidate>
             <div class="form-row">
               <div class="field"><label for="regName">称呼 *</label><input id="regName" name="name" maxlength="32" placeholder="怎么称呼你？" autocomplete="nickname"></div>
-              <div class="field"><label for="regRole">身份</label><select id="regRole" name="role"><option>独立开发者</option><option>学生 / 爱好者</option><option>游戏工作室</option><option>美术 / 音乐创作者</option><option>其他</option></select></div>
+              <div class="field"><label for="regRole">身份</label><select id="regRole" name="role">
+                <option value="0">独立开发者</option>
+                <option value="1">学生 / 爱好者</option>
+                <option value="2">游戏工作室</option>
+                <option value="3">美术 / 音乐创作者</option>
+                <option value="4">其他</option>
+              </select></div>
             </div>
             <div class="field"><label for="regEmail">邮箱 *</label><input id="regEmail" name="email" type="email" maxlength="96" placeholder="用于接收版本更新（不会公开）" autocomplete="email"></div>
             <div class="field"><label for="regProject">你打算用它做什么？（可选）</label><input id="regProject" name="project" maxlength="80" placeholder="例如：一款像素肉鸽 / 3D 冒险游戏"></div>
-            <button class="btn btn-primary" type="submit" style="width:100%">立即注册并点亮计数</button>
+            <button class="btn btn-primary" type="submit" style="width:100%">立即注册并同步账号</button>
             <div class="form-msg" id="regMsg"></div>
-            <p class="form-note">注册信息保存在本机浏览器，不会上传到第三方；公开人数由 Abacus 免费计数服务实时同步。如需接收版本更新或人工登记，可发邮件至 qiudidia@qq.com。</p>
+            <p class="form-note">账号会同步到 VeeStudio 官网共享目录，在 GEngine 主界面使用同一邮箱和通行证即可登录；公开人数由 Abacus 免费计数服务实时同步。如需人工登记，可发邮件至 qiudidia@qq.com。</p>
+          </form>
+          <form id="loginForm" novalidate hidden>
+            <div class="field"><label for="loginEmail">邮箱 *</label><input id="loginEmail" type="email" maxlength="96" placeholder="注册时填写的邮箱" autocomplete="email"></div>
+            <div class="field"><label for="loginPass">开发者通行证 *</label><input id="loginPass" maxlength="32" placeholder="例如 VEE-GE4-1234" autocomplete="off"></div>
+            <button class="btn btn-primary" type="submit" style="width:100%">登录并同步账号</button>
+            <div class="form-msg" id="loginMsg"></div>
+            <p class="form-note">在 GEngine 主界面注册的账号可直接用同一邮箱和通行证登录；官网注册的账号也可在引擎中登录。账号数据和人数统计由 Abacus 免费计数服务同步，无需服务器。</p>
           </form>
         </div>
         <div class="form-card reveal" id="feedback">
@@ -911,54 +946,289 @@ footer{border-top:1px solid var(--line);padding:46px 0 34px;background:rgba(5,8,
   refreshFeedbackCount();
 
   function validEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
-  function passId(count){
-    var n = (typeof count === 'number' && count > 0) ? count : 1;
+  function normalizeEmail(v){ return String(v || '').trim().toLowerCase(); }
+  function fnv1a32(str){
+    var bytes = new TextEncoder().encode(str), h = 2166136261 >>> 0;
+    for (var i = 0; i < bytes.length; i++) { h ^= bytes[i]; h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function emailHash(email){ return fnv1a32(normalizeEmail(email) + '|veestudio|gengine'); }
+  function passFromEmail(email){
+    var n = 1000 + (emailHash(email) % 9000);
     return 'VEE-GE4-' + String(n).padStart(4, '0');
   }
-  var savedReg = null;
-  try { savedReg = JSON.parse(localStorage.getItem('veestudio_registered') || 'null'); } catch(err){}
-  if (savedReg) {
-    var regMsg0 = document.getElementById('regMsg');
-    if (regMsg0 && savedReg.count) { regMsg0.className = 'form-msg ok'; regMsg0.textContent = '欢迎回来，' + (savedReg.name || '开发者') + ' · 开发者通行证 ' + (savedReg.pass || passId(savedReg.count)); }
+  function accountKey(email){
+    return 'g4u_' + ('00000000' + emailHash(email).toString(16)).slice(-8);
+  }
+  function abacusKeyUrl(kind, key){
+    return CONFIG.countBase + '/' + kind + '/' + CONFIG.countNs + '/' + encodeURIComponent(key);
+  }
+  function fetchJson(url, opts){
+    return new Promise(function(resolve, reject){
+      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var options = opts || {};
+      if (ctrl) options.signal = ctrl.signal;
+      var timer = setTimeout(function(){ if (ctrl) ctrl.abort(); }, 9000);
+      fetch(url, options).then(function(r){
+        return r.text().then(function(t){
+          clearTimeout(timer);
+          var j = {}; try { j = t ? JSON.parse(t) : {}; } catch(e){}
+          resolve({status:r.status, ok:r.ok, json:j});
+        });
+      }).catch(function(err){ clearTimeout(timer); reject(err); });
+    });
+  }
+  function abacusGet(key){
+    return fetchJson(abacusKeyUrl('get', key)).catch(function(){ return {status:0, ok:false, json:{}}; });
+  }
+  function abacusHit(key){
+    return fetchJson(abacusKeyUrl('hit', key)).catch(function(){ return {status:0, ok:false, json:{}}; });
+  }
+  function statusError(status){
+    if (status === 429) return 'rate_limited';
+    if (!status) return 'network';
+    if (status === 404) return 'not_found';
+    return 'server_' + status;
+  }
+  function friendlySyncError(slug){
+    if (slug === 'network') return '无法连接官网账号服务，请检查网络后重试。';
+    if (slug === 'rate_limited') return '官网账号服务繁忙（请求过于频繁），请稍后重试。';
+    if (slug === 'incomplete_profile') return '账号资料不完整，请重新注册或稍后重试。';
+    return '官网账号服务暂时不可用，请稍后重试。';
+  }
+  function encodeProfileChunks(name, roleIndex, project){
+    name = String(name || '').trim(); project = String(project || '').trim();
+    roleIndex = Math.max(0, Math.min(4, Number(roleIndex) || 0));
+    var units = [], i;
+    for (i = 0; i < name.length; i++) units.push(name.charCodeAt(i));
+    for (i = 0; i < project.length; i++) units.push(project.charCodeAt(i));
+    var meta = (name.length & 0xFF) | ((roleIndex & 0xF) << 8) | ((project.length & 0xFF) << 12);
+    var chunks = [];
+    for (i = 0; i < units.length; i += 3) {
+      var v = units[i];
+      if (i + 1 < units.length) v += units[i + 1] * 65536;
+      if (i + 2 < units.length) v += units[i + 2] * 4294967296;
+      chunks.push(v);
+    }
+    return {meta:meta, chunks:chunks, nameLen:name.length, projectLen:project.length};
+  }
+  function decodeProfileChunks(chunks, nameLen, projectLen){
+    var units = [], i;
+    for (i = 0; i < chunks.length; i++) {
+      var v = Number(chunks[i]) || 0;
+      units.push(v % 65536);
+      units.push(Math.floor(v / 65536) % 65536);
+      units.push(Math.floor(v / 4294967296) % 65536);
+    }
+    units = units.slice(0, nameLen + projectLen);
+    var name = '', project = '';
+    for (i = 0; i < nameLen; i++) name += String.fromCharCode(units[i] || 0);
+    for (i = nameLen; i < nameLen + projectLen; i++) project += String.fromCharCode(units[i] || 0);
+    return {name:name.trim(), project:project.trim()};
+  }
+  function createCounter(key, value){
+    return fetchJson(abacusKeyUrl('create', key) + '?initializer=' + encodeURIComponent(String(value)))
+      .then(function(r){
+        if (r.status === 201 || r.status === 409) return {ok:true};
+        if (r.status === 429) return {ok:false, error:'rate_limited'};
+        return {ok:false, error:statusError(r.status)};
+      }).catch(function(){ return {ok:false, error:'network'}; });
+  }
+  function fetchRemoteAccount(email){
+    email = normalizeEmail(email);
+    var key = accountKey(email);
+    return abacusGet(key).then(function(r){
+      if (r.status === 404) return {ok:false, notFound:true, error:'not_found'};
+      if (r.status !== 200) return {ok:false, error:statusError(r.status)};
+      return abacusGet(key + '_m').then(function(mr){
+        if (mr.status === 404) {
+          return {ok:true, account:{name:email.split('@')[0], email:email, roleIndex:0, role:'独立开发者', project:'', pass:passFromEmail(email), synced:true}};
+        }
+        if (mr.status !== 200) return {ok:false, error:statusError(mr.status)};
+        var meta = Number(mr.json && mr.json.value) || 0;
+        var nameLen = meta & 0xFF, roleIndex = (meta >> 8) & 0xF, projectLen = (meta >> 12) & 0xFF;
+        var count = Math.ceil((nameLen + projectLen) / 3), reqs = [];
+        for (var i = 0; i < count; i++) {
+          (function(idx){
+            reqs.push(abacusGet(key + '_' + idx).then(function(cr){
+              if (cr.status !== 200) return {ok:false, error:statusError(cr.status)};
+              return {ok:true, value:Number(cr.json && cr.json.value) || 0};
+            }));
+          })(i);
+        }
+        return Promise.all(reqs).then(function(results){
+          var vals = [];
+          for (var j = 0; j < results.length; j++) {
+            if (!results[j].ok) return {ok:false, error:results[j].error};
+            vals.push(results[j].value);
+          }
+          var dec = decodeProfileChunks(vals, nameLen, projectLen);
+          return {ok:true, account:{name:dec.name || email.split('@')[0], email:email, roleIndex:Math.min(4, roleIndex), role:'', project:dec.project, pass:passFromEmail(email), synced:true}};
+        });
+      });
+    }).catch(function(){ return {ok:false, error:'network'}; });
+  }
+  function publishRemoteAccount(account){
+    var email = normalizeEmail(account.email), key = accountKey(email);
+    var packed = encodeProfileChunks(account.name, account.roleIndex || 0, account.project || '');
+    var tasks = [[key + '_m', packed.meta]];
+    for (var i = 0; i < packed.chunks.length; i++) tasks.push([key + '_' + i, packed.chunks[i]]);
+    var chain = Promise.resolve();
+    tasks.forEach(function(t){
+      chain = chain.then(function(){ return createCounter(t[0], t[1]); })
+        .then(function(r){ if (r && !r.ok) throw new Error(r.error || 'network'); });
+    });
+    return chain.then(function(){ return abacusGet(key); }).then(function(r){
+      if (r.status === 200) {
+        return fetchRemoteAccount(email).then(function(fr){
+          return {ok:true, alreadyExisted:true, account:(fr.ok ? fr.account : account)};
+        });
+      }
+      if (r.status !== 404) return {ok:false, error:statusError(r.status)};
+      return abacusHit(key).then(function(hr){
+        if (hr.status !== 200) return {ok:false, error:statusError(hr.status)};
+        return abacusHit(CONFIG.countKey).then(function(cr){
+          var count = (cr.status === 200 && cr.json && typeof cr.json.value === 'number') ? cr.json.value : null;
+          if (typeof count === 'number') renderCount(count);
+          return {ok:true, alreadyExisted:false, account:account, count:count};
+        }).catch(function(){ return {ok:true, alreadyExisted:false, account:account, count:null}; });
+      });
+    }).catch(function(err){ return {ok:false, error:(err && err.message) || 'network'}; });
   }
 
-  // register form
+  var savedReg = null;
+  try { savedReg = JSON.parse(localStorage.getItem('veestudio_registered') || 'null'); } catch(err){}
+  var accountState = { loggedIn:false, account:null, pending:false };
+  var acctMode = 'register';
+  var acctStatusEl = document.getElementById('acctStatus');
+  var acctPanelEl = document.getElementById('acctPanel');
+  var acctTabsEl = document.getElementById('acctTabs');
   var regForm = document.getElementById('registerForm');
+  var loginForm = document.getElementById('loginForm');
+
+  function renderAccount(){
+    var navAcc = document.getElementById('navAccount');
+    if (accountState.loggedIn && accountState.account) {
+      var acc = accountState.account;
+      acctStatusEl.innerHTML = '<span>已登录 · <b>' + escapeHtml(acc.name || '开发者') + '</b></span><span>官网与 GEngine 引擎已同步</span>';
+      acctPanelEl.hidden = false; acctTabsEl.hidden = true; regForm.hidden = true; loginForm.hidden = true;
+      document.getElementById('acctName').textContent = acc.name || '开发者';
+      document.getElementById('acctMeta').textContent = (acc.email || '') + ' · 通行证 ' + (acc.pass || '') + (acc.project ? ' · ' + acc.project : '');
+      if (navAcc) navAcc.textContent = '已登录 · ' + (acc.name || '开发者');
+    } else {
+      if (!accountState.pending) acctStatusEl.innerHTML = '<span>未登录</span><span>账号与 GEngine 引擎同步</span>';
+      acctPanelEl.hidden = true; acctTabsEl.hidden = false;
+      regForm.hidden = (acctMode !== 'register');
+      loginForm.hidden = (acctMode !== 'login');
+      if (navAcc) navAcc.textContent = '登录';
+    }
+  }
+  function setAcctTab(mode){
+    acctMode = (mode === 'login') ? 'login' : 'register';
+    document.querySelectorAll('.acct-tab').forEach(function(btn){
+      btn.classList.toggle('active', btn.getAttribute('data-acct-tab') === acctMode);
+    });
+    renderAccount();
+  }
+  document.querySelectorAll('.acct-tab').forEach(function(btn){
+    btn.addEventListener('click', function(){ setAcctTab(btn.getAttribute('data-acct-tab')); });
+  });
+  function loginAccount(acc){
+    savedReg = acc;
+    try { localStorage.setItem('veestudio_registered', JSON.stringify(acc)); } catch(err){}
+    accountState.loggedIn = true; accountState.account = acc; accountState.pending = false;
+    renderAccount();
+  }
+  document.getElementById('acctLogout').addEventListener('click', function(){
+    savedReg = null;
+    accountState.loggedIn = false; accountState.account = null; accountState.pending = false;
+    try { localStorage.removeItem('veestudio_registered'); } catch(err){}
+    document.getElementById('regMsg').className = 'form-msg'; document.getElementById('regMsg').textContent = '';
+    document.getElementById('loginMsg').className = 'form-msg'; document.getElementById('loginMsg').textContent = '';
+    setAcctTab('register'); toast('已退出登录');
+  });
+
+  // Register form: create the shared account directory entry and sign in.
   regForm.addEventListener('submit', function(e){
     e.preventDefault();
     var name = document.getElementById('regName').value.trim();
-    var email = document.getElementById('regEmail').value.trim();
-    var role = document.getElementById('regRole').value;
+    var email = normalizeEmail(document.getElementById('regEmail').value);
+    var roleSel = document.getElementById('regRole');
+    var roleIndex = parseInt(roleSel.value, 10) || 0;
     var project = document.getElementById('regProject').value.trim();
     var msg = document.getElementById('regMsg');
     if (!name) { msg.className='form-msg err'; msg.textContent='请先填写称呼。'; document.getElementById('regName').focus(); return; }
     if (!validEmail(email)) { msg.className='form-msg err'; msg.textContent='请填写正确的邮箱地址。'; document.getElementById('regEmail').focus(); return; }
-    if (savedReg) { msg.className='form-msg ok'; msg.textContent='这台设备已注册：' + (savedReg.name || '开发者') + ' · 通行证 ' + (savedReg.pass || passId(savedReg.count)) + '。无需重复提交。'; return; }
-    var btn = regForm.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '正在注册…';
+    var btn = regForm.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '正在同步账号…';
     msg.className = 'form-msg'; msg.textContent = '';
-    var payload = {name:name, email:email, role:role, project:project, ts:new Date().toISOString()};
-    var done = function(count, mode){
-      payload.count = (typeof count === 'number') ? count : 1;
-      payload.pass = passId(payload.count);
-      payload.mode = mode || 'offline';
-      savedReg = payload;
-      try { localStorage.setItem('veestudio_registered', JSON.stringify(payload)); } catch(err){}
-      if (typeof count === 'number') { renderCount(count); msg.className='form-msg ok'; msg.textContent='注册成功！第 ' + count + ' 位 VeeStudio 开发者，通行证 ' + payload.pass + '。官网计数已实时同步。'; }
-      else { msg.className='form-msg ok'; msg.textContent='注册成功！开发者通行证 ' + payload.pass + '（离线生成，联网后自动同步计数）。'; }
-      regForm.reset(); btn.disabled = false; btn.textContent = '立即注册并点亮计数'; toast('欢迎加入 VeeStudio · 开发者通行证 ' + payload.pass + ' ✦');
-    };
-    if (CONFIG.apiBase) {
-      fetch(CONFIG.apiBase.replace(/\/$/,'') + '/api/register', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
-        .then(function(r){ if(!r.ok) throw new Error('bad'); return r.json(); })
-        .then(function(j){ if(typeof j.count === 'number') done(j.count, 'remote'); else throw new Error('bad'); })
-        .catch(function(){ localRegister(payload, done, btn); });
-    } else { localRegister(payload, done, btn); }
+    var account = {name:name, email:email, roleIndex:roleIndex, role:roleSel.options[roleIndex] ? roleSel.options[roleIndex].text : '', project:project, pass:passFromEmail(email), registeredAt:new Date().toISOString(), synced:true};
+    publishRemoteAccount(account).then(function(res){
+      btn.disabled = false; btn.textContent = '立即注册并同步账号';
+      if (!res.ok) { msg.className='form-msg err'; msg.textContent=friendlySyncError(res.error); return; }
+      var finalAcc = res.account || account;
+      finalAcc.email = email; finalAcc.pass = passFromEmail(email); finalAcc.synced = true;
+      if (!finalAcc.registeredAt) finalAcc.registeredAt = account.registeredAt;
+      loginAccount(finalAcc);
+      if (res.alreadyExisted) {
+        msg.className='form-msg ok'; msg.textContent='该邮箱已在官网注册，已同步登录 · 通行证 ' + finalAcc.pass + '。';
+      } else {
+        msg.className='form-msg ok'; msg.textContent='注册成功并已同步到官网！通行证 ' + finalAcc.pass + (typeof res.count === 'number' ? ' · 第 ' + res.count + ' 位开发者' : '') + '。';
+      }
+      regForm.reset(); toast('欢迎加入 VeeStudio · 通行证 ' + finalAcc.pass + ' ✦');
+    });
   });
-  function localRegister(payload, done, btn){
-    fetch(countUrl('hit'), {method:'GET', cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('bad'); return r.json(); })
-      .then(function(j){ done(Number(j.value), 'online'); })
-      .catch(function(){ btn.disabled = false; btn.textContent = '立即注册并点亮计数'; var msg=document.getElementById('regMsg'); msg.className='form-msg err'; msg.textContent='在线计数暂时不可用，请稍后重试或发邮件至 qiudidia@qq.com 登记。'; });
+
+  // Login form: verify the pass and load the shared profile.
+  loginForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    var email = normalizeEmail(document.getElementById('loginEmail').value);
+    var pass = document.getElementById('loginPass').value.trim().toUpperCase();
+    var msg = document.getElementById('loginMsg');
+    if (!validEmail(email)) { msg.className='form-msg err'; msg.textContent='请填写正确的邮箱地址。'; document.getElementById('loginEmail').focus(); return; }
+    if (pass !== passFromEmail(email)) { msg.className='form-msg err'; msg.textContent='开发者通行证不正确，请检查后重试。'; document.getElementById('loginPass').focus(); return; }
+    var btn = loginForm.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '正在登录…';
+    msg.className = 'form-msg'; msg.textContent = '';
+    fetchRemoteAccount(email).then(function(res){
+      btn.disabled = false; btn.textContent = '登录并同步账号';
+      if (res.notFound) { msg.className='form-msg err'; msg.textContent='该邮箱尚未在官网注册，请先注册账号（或先在 GEngine 主界面注册）。'; return; }
+      if (!res.ok) { msg.className='form-msg err'; msg.textContent=friendlySyncError(res.error); return; }
+      var acc = res.account; acc.pass = passFromEmail(email); acc.synced = true;
+      if (!acc.registeredAt) acc.registeredAt = new Date().toISOString();
+      loginAccount(acc); msg.className='form-msg ok'; msg.textContent='登录成功，已与官网同步 · 通行证 ' + acc.pass + '。';
+      loginForm.reset(); toast('已登录 · ' + (acc.name || '开发者'));
+    });
+  });
+
+  // Migrate a browser-only registration to the shared account directory and restore login.
+  function bootstrapAccount(){
+    if (!savedReg || typeof savedReg !== 'object' || !validEmail(savedReg.email || '')) { renderAccount(); return; }
+    var local = savedReg;
+    local.email = normalizeEmail(local.email);
+    local.name = String(local.name || '').trim() || local.email.split('@')[0];
+    local.pass = passFromEmail(local.email);
+    local.roleIndex = (typeof local.roleIndex === 'number') ? Math.max(0, Math.min(4, local.roleIndex)) : 0;
+    local.synced = true;
+    accountState.pending = true;
+    setAcctTab('register');
+    acctStatusEl.innerHTML = '<span>正在验证登录状态…</span><span>账号与 GEngine 引擎同步</span>';
+    fetchRemoteAccount(local.email).then(function(res){
+      if (res.ok) {
+        var acc = res.account;
+        if (!acc.registeredAt && local.registeredAt) acc.registeredAt = local.registeredAt;
+        loginAccount(acc); return;
+      }
+      if (res.notFound) {
+        return publishRemoteAccount(local).then(function(pr){
+          accountState.pending = false;
+          if (pr.ok) { var acc2 = pr.account || local; acc2.email = local.email; acc2.pass = local.pass; loginAccount(acc2); }
+          else { accountState.loggedIn = false; renderAccount(); setAcctTab('login'); var m=document.getElementById('loginMsg'); m.className='form-msg err'; m.textContent=friendlySyncError(pr.error); }
+        });
+      }
+      accountState.pending = false; accountState.loggedIn = false; renderAccount(); setAcctTab('login');
+      var lm = document.getElementById('loginMsg'); lm.className='form-msg err'; lm.textContent=friendlySyncError(res.error);
+    }).catch(function(){ accountState.pending = false; renderAccount(); });
   }
+  bootstrapAccount();
 
   // feedback form
   var fbForm = document.getElementById('feedbackForm');
